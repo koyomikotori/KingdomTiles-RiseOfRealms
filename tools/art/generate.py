@@ -12,6 +12,7 @@ import random
 from pixel import ASSETS, CLEAR, P, UI_SCALE, Canvas, hex_color, speckle, speckle_area
 import battle_art
 import foot_art
+import general_art
 import item_art
 import portrait_art
 import achievement_art
@@ -1014,6 +1015,7 @@ def main() -> None:
     tab(False).save("ui/tab_unselected.png", UI_SCALE)
     battle_art.draw_all()
     foot_art.draw_all()
+    general_art.draw_all()
     item_art.draw_all()
     portrait_art.draw_all()
     achievement_art.draw_all()

@@ -593,150 +593,8 @@ def artillery_frame(state: str, frame: int, barrel: str, length: int, thick: int
 # state for smoother motion. Effects (the 5–6★ aura) are drawn by the game, not in the sheet.
 OFFICER_FRAMES = 4
 OFFICER_TIERS = (1, 2, 3)
-# Per frame of a 4-frame loop: gallop leg positions, the body's lift, the cape's flutter.
-GALLOP_LEGS = ((10, 13, 19, 22), (9, 14, 18, 23), (10, 13, 19, 22), (11, 12, 20, 21))
+# The body's lift per frame of a 4-frame walk (the fighters on foot).
 WALK_LIFT = (0, 1, 1, 0)
-
-
-def general_frame(state: str, frame: int, female: bool = False, weapon_type: str = "", tier: int = 3) -> tuple:
-    """The commander (32×32), frame 0..OFFICER_FRAMES-1. Tier 1 (1–2★): leather armor, an iron cap
-    with a short plume, a plain saddle cloth. Tier 2 (3–4★): iron lamellar, a tasselled iron helmet,
-    scaled barding with a silver hem, an iron chamfron, a cape. Tier 3 (5–6★): gilded armor, a gold
-    helmet with two long pheasant feathers, gold-hemmed barding and a long cape. The weapon is the
-    one they wear (general_weapon: a plain sword without one). Clothes, barding and cape take the
-    side's color; hair and plume take the officer's colors."""
-    c = Canvas(32, 32)
-    moving = state in ("walk", "attack")
-    lift = WALK_LIFT[frame] if state in ("walk", "cheer") else 0
-    # Tail and legs behind the body.
-    swish = (0, 1, 1, 0)[frame]
-    for y, x in ((17, 7), (18, 6), (19, 5), (20, 5), (21, 5 + swish), (22, 6 + swish)):
-        c.px(x, y, C["mane"])
-        c.px(x + 1, y, C["mane"])
-    legs_x = GALLOP_LEGS[frame] if moving else GALLOP_LEGS[0]
-    for i, x in enumerate(legs_x):
-        bend = 1 if moving and frame in (1, 3) and i in (0, 3) else 0
-        c.vline(x, 23, 29 - bend, C["horse_dark"] if i in (1, 2) else C["horse"])
-        c.vline(x + 1, 23, 29 - bend, C["horse_dark"])
-        c.hline(x, x + 1, 30 - bend, C["boot"])
-    # Body, a short arched neck and a small head (kept one pixel inside the frame for its outline);
-    # the head nods while standing.
-    nod = 1 if state == "stand" and frame == 2 else 0
-    c.rect(8, 16, 16, 7, C["horse"])
-    c.hline(9, 22, 22, C["horse_dark"])
-    for row, x0 in enumerate((22, 22, 23, 23, 24)):  # neck rising forward
-        c.hline(x0, x0 + 2, 16 - row, C["horse"])
-    c.rect(24, 9 + nod, 4, 3, C["horse"])  # head
-    c.rect(27, 10 + nod, 2, 3, C["horse"])  # muzzle
-    c.px(29, 12 + nod, C["horse_dark"])
-    c.hline(27, 28, 12 + nod, C["horse_dark"])
-    c.px(26, 10 + nod, C["eye"])
-    c.px(24, 8 + nod, C["horse_dark"])  # ears
-    c.px(25, 8 + nod, C["horse_dark"])
-    if tier >= 2:  # chamfron
-        c.rect(24, 9 + nod, 2, 2, C["iron"] if tier == 2 else C["gold"])
-        c.px(25, 9 + nod, C["iron_light"] if tier == 2 else C["gold_light"])
-        for x, y in ((23, 10), (23, 11), (22, 12)):
-            c.px(x, y, C["tassel"])
-    for y in range(12, 17):  # mane along the neck
-        c.px(21 + (y - 12) // 3, y, C["mane"])
-    # Barding / saddle cloth in the side's color.
-    if tier == 1:
-        c.rect(11, 15, 9, 4, TEAM)
-        c.hline(11, 19, 15, TEAM_LIGHT)
-        c.hline(11, 19, 18, C["belt"])
-    else:
-        c.rect(9, 15, 13, 5, TEAM)
-        for y in (16, 18):
-            for x in range(10 + (y // 2) % 2, 21, 2):
-                c.px(x, y, TEAM_DARK)
-        c.hline(9, 21, 15, TEAM_LIGHT)
-        c.hline(9, 21, 20, C["gold"] if tier == 3 else C["steel_dark"])
-        for x in (10, 15, 20):
-            c.px(x, 21, C["tassel"])
-    # Cape behind the rider, fluttering; longer for higher tiers.
-    if tier >= 2:
-        sway = (0, 1, 2, 1)[frame]
-        rows = 5 if tier == 3 else 4
-        for i in range(rows):
-            x = 10 - i // 2 - (sway * i) // 3
-            c.hline(x, 12, 10 + i - lift, TEAM_DARK)
-    # Rider.
-    top = 9 - lift
-    c.rect(12, top, 6, 6, TEAM)
-    c.vline(12, top, top + 5, TEAM_DARK)
-    c.vline(16, top + 1, top + 3, TEAM_LIGHT)
-    if tier == 1:  # leather jerkin: a strap across the chest and a belt
-        for i in range(4):
-            c.px(16 - i, top + i, C["quiver"])
-        c.hline(12, 17, top + 4, C["belt"])
-    elif tier == 2:  # iron lamellar rows and pauldrons
-        for y in (top + 1, top + 3):
-            c.hline(13, 17, y, C["iron"])
-        c.px(15, top + 2, C["iron_light"])
-        c.hline(12, 17, top + 4, C["belt"])
-        c.hline(11, 13, top, C["iron"])
-        c.hline(16, 18, top, C["iron"])
-    else:  # gilded armor
-        c.hline(12, 17, top + 4, C["gold"])
-        c.hline(11, 13, top, C["gold"])
-        c.hline(16, 18, top, C["gold"])
-        c.px(17, top + 1, C["gold_dark"])
-        c.px(14, top + 2, C["gold"])
-    c.rect(13, top - 4, 4, 4, C["skin"])
-    c.vline(13, top - 4, top - 1, C["skin_dark"])
-    c.px(16, top - 2, C["eye"])
-    feather_sway = (0, 0, 1, 1)[frame]
-    if tier == 1:  # an iron cap with a short plume
-        c.hline(13, 16, top - 5, C["iron"])
-        c.px(14, top - 5, C["iron_light"])
-        c.px(12, top - 4, C["iron_dark"])
-        c.px(14, top - 6, ACCENT)
-        c.px(13 - feather_sway, top - 7, ACCENT_DARK)
-    elif tier == 2:  # an iron helmet with a red tassel and a plume
-        c.hline(12, 17, top - 5, C["iron"])
-        c.hline(13, 16, top - 6, C["iron"])
-        c.px(14, top - 6, C["iron_light"])
-        c.px(12, top - 4, C["iron_dark"])
-        c.px(15, top - 7, C["tassel"])
-        for i, (x, y) in enumerate(((13, top - 7), (12, top - 8), (11, top - 8 + feather_sway))):
-            c.px(x, y, ACCENT if i % 2 == 0 else ACCENT_DARK)
-    else:  # a gold helmet with two long pheasant feathers
-        c.hline(12, 17, top - 5, C["gold"])
-        c.hline(13, 16, top - 6, C["gold"])
-        c.px(14, top - 6, C["gold_light"])
-        c.px(12, top - 4, C["gold_dark"])
-        feathers = ((13, top - 7), (12, top - 8), (11, top - 8), (10, top - 9), (9, top - 9 + feather_sway),
-                    (8, top - 9 + feather_sway))
-        for i, (x, y) in enumerate(feathers):
-            c.px(x, y, ACCENT if i % 2 == 0 else ACCENT_DARK)
-            c.px(x + 1, y + 1, ACCENT_DARK)
-    if female:  # long hair flowing from under the helmet
-        hair_sway = (0, 1, 1, 0)[frame]
-        for y in range(top - 3, top + 4):
-            c.hline(10 - (y - top) // 3 - hair_sway, 12, y, HAIR if y < top + 2 else HAIR_DARK)
-    # The weapon is drawn upright once (general_weapon) and placed or turned for each pose so its
-    # proportions never change; `grip` is the row the hand holds. Attack: wind-up behind, raised
-    # overhead, swung forward, follow-through low.
-    weapon, grip = general_weapon(weapon_type, frame % 2)
-    if state == "attack" and frame == 0:
-        c.paste(weapon, 9, max(0, top + 1 - grip) if grip > 12 else 0)
-        c.px(12, top + 1, C["skin"])
-    elif state == "attack" and frame == 1:
-        c.paste(weapon, 14, max(0, top - 1 - grip))
-        c.px(15, top - 1, C["skin"])
-    elif state == "attack":
-        drop = 0 if frame == 2 else 2
-        # The hand stays at x 18; the tip never reaches the right edge (room for the outline).
-        c.paste(guandao_turned(weapon), max(1, min(18 - (weapon.height - 1 - grip), c.width - 1 - weapon.height)),
-                top + 1 + drop)
-        c.px(18, top + 2 + drop, C["skin"])
-    else:
-        bounce = (0, 1, 1, 0)[frame] if state == "cheer" else 0
-        hand_y = top + 3 - (2 + bounce if state == "cheer" else 0)
-        c.paste(weapon, 18, max(0, hand_y - grip))
-        c.px(19, hand_y, C["skin"])
-    return split_layers(c)
 
 
 def general_weapon(weapon_type: str, frame: int) -> tuple:
@@ -1085,13 +943,9 @@ def draw_all() -> None:
         save_sheet(name, sheet(lambda s, f, v=variant: cavalry_frame(s, f, v, "bow"), 24, 22))
     for name, spec in ARTILLERY.items():
         save_sheet(name, sheet(lambda s, f, sp=spec: artillery_frame(s, f, *sp), 24, 16))
-    # Officers: general_<m|f>[_<weapon>]_t<tier>, advisor_<m|f>_t<tier> (GameArt.officer_sprite).
+    # Strategists: advisor_<m|f>_t<tier> (GameArt.officer_sprite); generals are in general_art.py.
     for gender, female in (("m", False), ("f", True)):
         for tier in OFFICER_TIERS:
-            for weapon_type in GENERAL_WEAPONS:
-                name = f"general_{gender}" + (f"_{weapon_type}" if weapon_type else "") + f"_t{tier}"
-                save_sheet(name, sheet(lambda s, f, fe=female, w=weapon_type, ti=tier: general_frame(s, f, fe, w, ti),
-                                       32, 32, OFFICER_FRAMES))
             save_sheet(f"advisor_{gender}_t{tier}", sheet(lambda s, f, fe=female, ti=tier: advisor_frame(s, f, fe, ti),
                                                           20, 24, OFFICER_FRAMES))
     mountains().save("battle/mountains.png")

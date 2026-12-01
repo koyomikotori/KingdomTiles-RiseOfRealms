@@ -25,12 +25,8 @@ func test_presets_are_valid_and_drawn() -> void:
 				and look.brows < OfficerLook.BROW_STYLES and look.beard < OfficerLook.BEARD_STYLES
 				and look.accent < OfficerLook.ACCENT_COLORS.size(), "Preset %d: face parts exist" % i)
 		check(look.beard == 0 or not look.is_female(), "Preset %d: no beard on a woman" % i)
-		# The emperor (GDD §40) is built from portrait parts until its picture is drawn.
+		check(GameArt.ruler_portrait(i) != null, "Preset %d: a drawn portrait" % i)
 		if GameArt.ruler_portrait(i) == null:
-			check(Ruler.PRESETS[i].has("unlock"), "Preset %d: a drawn portrait" % i)
-			for entry: Array in PortraitView.layers(ruler, Color.WHITE):
-				check(GameArt.portrait_part(entry[0]) != null or entry[0].begins_with("frame") or entry[0].ends_with("_accent"),
-						"Preset %d: part %s exists" % [i, entry[0]])
 			continue
 		check_eq(GameArt.ruler_portrait(i).get_size(), Vector2(PortraitView.SIZE, PortraitView.SIZE),
 				"Preset %d: portrait is 96×96" % i)

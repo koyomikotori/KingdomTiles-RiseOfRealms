@@ -1,14 +1,13 @@
-"""Fighters on foot (M16h, GDD §24): generals without their horse and the sparring rivals (M16j),
-32×36 with OFFICER_FRAMES frames per state, for the spar mini game. Called by generate.py.
+"""Fighters on foot (M16h, GDD §24): the sparring rivals (M16j), 32×36 with OFFICER_FRAMES frames
+per state, for the spar mini game (the generals on foot are in general_art.py). Called by
+generate.py.
 
 Layers like the mounted officers (battle_art.split_layers): clothes in the side's color, hair and
-accent in the officer's colors. Generals come in the mounted tiers (1–2★ leather, 3–4★ lamellar,
-5–6★ gold) with their worn weapon; the rivals (NPC_FIGHTERS) wear their own fixed colors.
+accent in the officer's colors; the rivals (NPC_FIGHTERS) wear their own fixed colors.
 """
 
-from battle_art import (ACCENT, ACCENT_DARK, C, GENERAL_WEAPONS, HAIR, HAIR_DARK, OFFICER_FRAMES, OFFICER_TIERS,
-                        TEAM, TEAM_DARK, TEAM_LIGHT, WALK_LIFT, general_weapon, guandao_turned, save_sheet, sheet,
-                        split_layers)
+from battle_art import (C, HAIR, HAIR_DARK, OFFICER_FRAMES, TEAM_DARK, WALK_LIFT, general_weapon, guandao_turned,
+                        save_sheet, sheet, split_layers)
 from pixel import Canvas, hex_color
 
 W, H = 32, 36
@@ -51,63 +50,6 @@ def _head(c: Canvas, hy: int, female: bool, frame: int) -> None:
         sway = (0, 1, 1, 0)[frame]
         for y in range(hy, hy + 9):
             c.hline(10 - (y - hy) // 4 - sway * (y > hy + 4), 11, y, HAIR if y < hy + 5 else HAIR_DARK)
-
-
-def _general_helmet(c: Canvas, hy: int, tier: int, frame: int) -> None:
-    sway = (0, 0, 1, 1)[frame]
-    if tier == 1:  # an iron cap with a short plume
-        c.hline(12, 15, hy - 1, C["iron"])
-        c.px(13, hy - 1, C["iron_light"])
-        c.px(11, hy, C["iron_dark"])
-        c.px(13, hy - 2, ACCENT)
-        c.px(12 - sway, hy - 3, ACCENT_DARK)
-    elif tier == 2:  # an iron helmet with a red tassel and a plume
-        c.hline(11, 16, hy - 1, C["iron"])
-        c.hline(12, 15, hy - 2, C["iron"])
-        c.px(13, hy - 2, C["iron_light"])
-        c.px(11, hy, C["iron_dark"])
-        c.px(14, hy - 3, C["tassel"])
-        for i, (x, y) in enumerate(((12, hy - 3), (11, hy - 4), (10, hy - 4 + sway))):
-            c.px(x, y, ACCENT if i % 2 == 0 else ACCENT_DARK)
-    else:  # a gold helmet with two long pheasant feathers
-        c.hline(11, 16, hy - 1, C["gold"])
-        c.hline(12, 15, hy - 2, C["gold"])
-        c.px(13, hy - 2, C["gold_light"])
-        c.px(11, hy, C["gold_dark"])
-        feathers = ((12, hy - 3), (11, hy - 4), (10, hy - 4), (9, hy - 5), (8, hy - 5 + sway), (7, hy - 5 + sway))
-        for i, (x, y) in enumerate(feathers):
-            c.px(x, y, ACCENT if i % 2 == 0 else ACCENT_DARK)
-            c.px(x + 1, y + 1, ACCENT_DARK)
-
-
-def _armor(c: Canvas, top: int, tier: int) -> None:
-    """Tunic in the side's color from `top`, with the tier's armor over it."""
-    c.rect(11, top, 7, 9, TEAM)
-    c.vline(11, top, top + 8, TEAM_DARK)
-    c.vline(16, top + 1, top + 5, TEAM_LIGHT)
-    c.rect(10, top + 8, 9, 4, TEAM_DARK)  # skirt
-    if tier == 1:  # leather: a strap across the chest and a belt
-        for i in range(6):
-            c.px(16 - i, top + i, C["quiver"])
-        c.hline(11, 17, top + 7, C["belt"])
-    elif tier == 2:  # iron lamellar rows, pauldrons and tassets
-        for y in (top + 1, top + 3, top + 5):
-            c.hline(12, 17, y, C["iron"])
-        c.px(14, top + 2, C["iron_light"])
-        c.hline(11, 17, top + 7, C["belt"])
-        c.hline(10, 12, top, C["iron"])
-        c.hline(16, 18, top, C["iron"])
-        for x in range(10, 19, 2):
-            c.vline(x, top + 9, top + 11, C["iron"])
-    else:  # gilded armor
-        c.hline(11, 17, top + 7, C["gold"])
-        c.hline(10, 12, top, C["gold"])
-        c.hline(16, 18, top, C["gold"])
-        c.px(17, top + 1, C["gold_dark"])
-        c.rect(13, top + 2, 3, 3, C["gold"])
-        c.px(14, top + 3, C["gold_light"])
-        for x in range(10, 19, 2):
-            c.vline(x, top + 9, top + 11, C["gold"])
 
 
 def _cape(c: Canvas, top: int, frame: int, rows: int, color=TEAM_DARK) -> None:
@@ -157,23 +99,6 @@ def _fall(c: Canvas) -> Canvas:
         turned = turned.crop((turned.width - W, 0, turned.width, turned.height))
     fallen.image.alpha_composite(turned, ((W - turned.width) // 2, H - turned.height))
     return fallen
-
-
-def general_foot_frame(state: str, frame: int, female: bool = False, weapon_type: str = "", tier: int = 3) -> tuple:
-    """A general on foot: the mounted commander's armor, helmet and weapon by tier."""
-    c = Canvas(W, H)
-    lift, fallen = _pose(state, frame)
-    top = 16 - lift
-    if tier >= 2:
-        _cape(c, top, frame, 14 if tier == 3 else 10)
-    _legs(c, state, frame, lift, False)
-    _armor(c, top, tier)
-    c.vline(10, top + 1, top + 5, TEAM_DARK)  # back arm
-    hy = top - 6
-    _head(c, hy, female, frame)
-    _general_helmet(c, hy, tier, frame)
-    _weapon(c, state, frame, top, weapon_type)
-    return split_layers(_fall(c) if fallen else c)
 
 
 def _tunic(c: Canvas, top: int, fill, dark, light, wide: bool = False) -> None:
@@ -291,12 +216,6 @@ def npc_frame(state: str, frame: int, kind: str) -> tuple:
 
 
 def draw_all() -> None:
-    """general_foot_<m|f>[_<weapon>]_t<tier> (GameArt.foot_sprite) and npc_<kind> (Spar.RIVALS)."""
-    for gender, female in (("m", False), ("f", True)):
-        for tier in OFFICER_TIERS:
-            for weapon_type in GENERAL_WEAPONS:
-                name = f"general_foot_{gender}" + (f"_{weapon_type}" if weapon_type else "") + f"_t{tier}"
-                save_sheet(name, sheet(lambda s, f, fe=female, w=weapon_type, ti=tier:
-                                       general_foot_frame(s, f, fe, w, ti), W, H, OFFICER_FRAMES))
+    """npc_<kind> (Spar.RIVALS); the generals on foot are in general_art.py."""
     for kind in NPC_FIGHTERS:
         save_sheet(f"npc_{kind}", sheet(lambda s, f, k=kind: npc_frame(s, f, k), W, H, OFFICER_FRAMES))
