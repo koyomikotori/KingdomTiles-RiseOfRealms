@@ -303,6 +303,18 @@
 			["happy", "Chúa công. Thuộc hạ đã pha một ấm trà ngon nhất. Hôm nay, xin người ngồi uống cùng."]
 		]
 	},
+	"emperor": {
+		"linh_nhi": [
+			["happy", "Bệ hạ! Giờ phải gọi là Bệ hạ rồi! Linh Nhi tập mãi mới quen miệng đó ạ… Bệ hạ vạn tuế!"],
+			["happy", "Cả thiên hạ đều cúi đầu trước {kingdom} rồi! Từ cái thành nhỏ ngày đầu tới hôm nay… tiểu nữ không tin nổi luôn!"],
+			["surprised", "Bệ hạ, áo long bào may xong rồi ạ! Linh Nhi chọn màu vàng rực nhất, đứng trên cổng thành ai cũng thấy!"]
+		],
+		"tu_uyen": [
+			["happy", "Thần khấu kiến Bệ hạ. Năm nước không còn nước nào đứng ngoài: từ nay thiên hạ chỉ có một triều đình."],
+			["neutral", "Lập nghiệp đã khó, giữ nghiệp càng khó hơn. Nhưng hôm nay xin Bệ hạ cứ vui đã; việc triều chính, thần lo."],
+			["happy", "Từ gia tộc nhỏ thành đế quốc. Thần theo Bệ hạ đến ngày này, đời này không còn gì phải tiếc."]
+		]
+	},
 	"defeat": {
 		"linh_nhi": [
 			["concerned", "Thành mất rồi… Chúa công. Có xe ngựa chờ Chúa công ở cổng sau, chúng ta nên rời đi ngay."],

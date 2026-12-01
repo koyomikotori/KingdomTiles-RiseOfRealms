@@ -33,7 +33,7 @@ func _rng(seed_value: int) -> RandomNumberGenerator:
 
 func test_backgrounds_follow_the_outfit() -> void:
 	var expected: Array[StringName] = [RulerOrigin.EMPEROR, RulerOrigin.EMPEROR, RulerOrigin.WARLORD,
-			RulerOrigin.WARLORD, RulerOrigin.STRATEGIST, RulerOrigin.STRATEGIST]
+			RulerOrigin.WARLORD, RulerOrigin.STRATEGIST, RulerOrigin.STRATEGIST, RulerOrigin.EMPEROR]
 	for i in Ruler.PRESETS.size():
 		check_eq(Ruler.from_preset(i).origin(), expected[i], "Preset %d" % i)
 		check_eq(RulerOrigin.lines(expected[i]).size(), 3, "Preset %d: three advantages" % i)

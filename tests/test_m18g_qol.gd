@@ -77,6 +77,19 @@ func test_battle_speed_is_remembered() -> void:
 	GameSettings.use_file(TEST_SETTINGS)
 	check_eq(GameSettings.battle_speed(), 2, "Read back")
 	check(not GameSettings.end_turn_reminder(), "Off stays off")
+	# The slider in "Cài đặt" changes the same setting.
+	var window := SettingsWindow.new()
+	var row := window._speed_row()
+	var sliders := row.find_children("*", "HSlider", true, false)
+	check_eq(sliders.size(), 1, "A battle speed slider")
+	if sliders.size() == 1:
+		check_eq(sliders[0].max_value, float(BattlePlayback.SPEEDS.size() - 1), "One notch per speed")
+		check_eq(sliders[0].value, 2.0, "Shows the saved speed")
+		sliders[0].value = 1
+		sliders[0].value_changed.emit(1.0)  # not sent outside the scene tree
+		check_eq(GameSettings.battle_speed(), 1, "Dragging it changes the speed")
+	row.free()
+	window.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
 	GameSettings.use_file(GameSettings.PATH)
 

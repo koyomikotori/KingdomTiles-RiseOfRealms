@@ -87,11 +87,15 @@ static func raise_army(realm: Realm, state: KingdomState, nation: Realm.Nation) 
 
 
 ## How hard `town` is to take: its garrison and the armies of its owner in it behind the walls,
-## plus, for a town of the kingdom, our armies there and the militia.
-static func defense_of(realm: Realm, town: Realm.Town) -> float:
+## plus, for a town of the kingdom, our armies there and the militia (and at our capital, every
+## squad at home, GDD §40).
+static func defense_of(realm: Realm, town: Realm.Town, state: KingdomState = null) -> float:
 	var soldiers := 0.0
 	if town.owner == Realm.PLAYER:
 		soldiers += realm.militia_soldiers(town) + realm.vassal_guard(town)
+		if town.id == Realm.HOME_CAPITAL and state != null:
+			for squad in Realm.home_squads(state):
+				soldiers += squad.soldiers
 		for force in realm.forces_at(town.id):
 			soldiers += force.soldiers()
 		for army in realm.armies_at(town.id):
@@ -100,7 +104,7 @@ static func defense_of(realm: Realm, town: Realm.Town) -> float:
 		soldiers += town.garrison
 		for army in realm.armies_at(town.id):
 			soldiers += army.soldiers
-	return soldiers * (1.0 + (Realm.CAPITAL_WALL_DEFENSE if town.is_capital() else Realm.WALL_DEFENSE))
+	return soldiers * (1.0 + Realm.wall_defense(town))
 
 
 ## The nations' turn. Returns {"news": [String] (fights between nations), "threats": [{army, town}]
@@ -129,7 +133,7 @@ static func run_turn(realm: Realm, state: KingdomState) -> Dictionary:
 			continue
 		var target := realm.towns[army.target]
 		if not RealmMap.are_neighbors(army.town, target.id) or target.owner == army.nation \
-				or target.id == Realm.HOME_CAPITAL or not realm.diplomacy.at_war(army.nation, target.owner):
+				or not realm.diplomacy.at_war(army.nation, target.owner):
 			army.target = -1
 			continue
 		var key := "%s:%d" % [army.nation, target.id]
@@ -212,13 +216,14 @@ static func pick_target(realm: Realm, state: KingdomState, army: NationArmy) -> 
 	var best_score := 0.0
 	for id in RealmMap.neighbors(army.town):
 		var town := realm.towns[id]
-		if town.owner == army.nation or id == Realm.HOME_CAPITAL or not realm.diplomacy.at_war(army.nation, town.owner):
+		# Our capital too (GDD §40): taking it wins the war.
+		if town.owner == army.nation or not realm.diplomacy.at_war(army.nation, town.owner):
 			continue
 		var power := 0.0
 		for mate in realm.armies_at(army.town):
 			if mate.nation == army.nation and (not mate.has_target() or mate.target == id):
 				power += mate.soldiers
-		var ratio := power / maxf(1.0, defense_of(realm, town))
+		var ratio := power / maxf(1.0, defense_of(realm, town, state))
 		if ratio < (ATTACK_RATIO if town.owner == Realm.PLAYER else NATION_RATIO):
 			continue
 		var score := ratio

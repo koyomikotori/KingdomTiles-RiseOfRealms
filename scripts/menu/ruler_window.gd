@@ -24,7 +24,8 @@ var _frame_label: Label
 
 
 func open(preset: int, ruler_name: String, color: Color, honor: String = "", frame: String = "") -> void:
-	_preset = preset
+	# A locked preset (the emperor before crowning, GDD §40) falls back to the first one.
+	_preset = preset if Ruler.is_available(preset) else 0
 	_color = color
 	_honors.append_array(Achievements.unlocked_rewards("honor"))
 	_frames.append_array(Achievements.unlocked_rewards("frame"))
@@ -87,8 +88,12 @@ func _step_frame(by: int) -> void:
 	_refresh()
 
 
+## The next preset that can be chosen (locked ones are skipped, GDD §40).
 func _step(by: int) -> void:
-	_preset = posmod(_preset + by, Ruler.PRESETS.size())
+	for i in Ruler.PRESETS.size():
+		_preset = posmod(_preset + by, Ruler.PRESETS.size())
+		if Ruler.is_available(_preset):
+			break
 	_refresh()
 
 
@@ -99,7 +104,11 @@ func _refresh() -> void:
 	_honor_label.text = "%s  (%d/%d)" % [_honors[_honor] if _honor > 0 else "Không", _honor + 1, _honors.size()]
 	_frame_label.text = "%s  (%d/%d)" % [Achievements.frame_name(_frames[_frame]) if _frame > 0 else "Vàng (mặc định)",
 			_frame + 1, _frames.size()]
-	_title.text = "%s  (%d/%d)" % [ruler.describe(), _preset + 1, Ruler.PRESETS.size()]
+	var available: Array[int] = []
+	for i in Ruler.PRESETS.size():
+		if Ruler.is_available(i):
+			available.append(i)
+	_title.text = "%s  (%d/%d)" % [ruler.describe(), available.find(_preset) + 1, available.size()]
 	_origin.text = RulerOrigin.summary(ruler.origin())
 
 

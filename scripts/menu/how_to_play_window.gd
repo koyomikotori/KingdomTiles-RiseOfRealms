@@ -122,6 +122,9 @@ const PAGES := [
 		"Một nước giáp ranh ta chỉ còn tối đa 2 trấn và sức không quá một nửa ta có thể tự xin làm chư hầu (20% mỗi lượt, +2% mỗi điểm Ngoại giao của mưu sĩ giữ chức Ngoại giao). Đầu lượt hiện cửa sổ để Chấp nhận hoặc Từ chối (từ chối thì 5 lượt sau họ mới xin lại).",
 		"Chư hầu quy phục giữ các trấn của mình, đánh và hòa theo ta, có đạo quân riêng, cống nạp như chư hầu phong vương; trấn họ chiếm được là của họ. Họ có độ trung thành (bắt đầu 50): −5 mỗi lượt khi sức họ không kém ta, −10 khi ta mất một trấn, −20 khi ta mất một kinh đô, +3 khi ta thắng trận lớn, +10 khi mưu sĩ thăm hỏi. Về 0 thì họ ly khai và tuyên chiến.",
 		"Ly gián: trên bảng ngoại giao của một nước, chọn nước thứ hai; mưu sĩ Ngoại giao đi (5 lượt một lần), 20% + 4% mỗi điểm Ngoại giao, tối đa 75%. Thành: quan hệ giữa hai nước −50 ngay và −5 mỗi lượt trong 5 lượt, có thể làm khối rã hoặc họ đánh nhau. Lộ: cả hai nước −30 với ta.",
+		"# Lên ngôi Hoàng đế",
+		"Khi không còn nước độc lập nào (mỗi nước đã bị diệt hoặc làm chư hầu, kể cả chư hầu quy phục), Chúa công lên ngôi Hoàng đế và ván kết thúc. Lên ngôi mở thành tựu Thiên tử: màu quân Hoàng kim và chúa công Hoàng đế cho ván sau; lên ngôi ở Huyền thoại được thêm danh hiệu Thiên Cổ Nhất Đế.",
+		"Kinh đô của ta cũng có thể bị đánh (báo trước một lượt). Giữ kinh đô có các đạo quân đứng ở đó, mọi đội đang ở nhà, dân binh và thành đài vững nhất (phòng thủ +50%, tinh thần +6). Mất kinh đô là thua cả ván.",
 	]],
 ]
 

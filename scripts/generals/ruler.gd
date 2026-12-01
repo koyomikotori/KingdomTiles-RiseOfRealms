@@ -29,6 +29,9 @@ const PRESETS: Array[Dictionary] = [
 			"eyes": 1, "brows": 0, "beard": 0, "accent": 5},
 	{"title": "Nữ mưu chủ", "outfit": &"brocade", "gender": &"f", "skin": 0, "hair_style": 0, "hair_color": 4,
 			"eyes": 2, "brows": 0, "beard": 0, "accent": 2},
+	# Opened by the "Thiên tử" achievement (crowned emperor, GDD §40).
+	{"title": "Hoàng đế", "outfit": &"dragon", "gender": &"m", "skin": 0, "hair_style": 2, "hair_color": 0,
+			"eyes": 2, "brows": 1, "beard": 2, "accent": 1, "unlock": &"emperor"},
 ]
 
 var preset := 0
@@ -36,6 +39,12 @@ var preset := 0
 var honor := ""
 ## Portrait frame id from an achievement (M18b, PortraitView.frame_part), "" for the gold one.
 var frame := ""
+
+
+## Whether PRESETS[`index`] can be chosen: always, or once its "unlock" achievement is reached.
+static func is_available(index: int) -> bool:
+	var unlock: StringName = PRESETS[posmod(index, PRESETS.size())].get("unlock", &"")
+	return unlock == &"" or AchievementStore.is_unlocked(unlock)
 
 
 static func from_preset(index: int, ruler_name: String = "") -> Ruler:

@@ -43,6 +43,8 @@
 	{"id": "victory_fast", "category": "conquest", "title": "Thần tốc", "description": "Chiến thắng trước lượt 150.", "measure": "won_fast", "target": 1},
 	{"id": "victory_hard", "category": "conquest", "title": "Anh hùng loạn thế", "description": "Chiến thắng ở độ khó Khó trở lên.", "measure": "won_difficulty", "target": 3, "reward": {"frame": "silver", "name": "Bạch ngân"}},
 	{"id": "victory_legend", "category": "conquest", "title": "Huyền thoại", "description": "Chiến thắng ở độ khó Huyền thoại.", "measure": "won_difficulty", "target": 4, "reward": {"color": "e8e4dc", "name": "Bạch kim"}},
+	{"id": "emperor", "category": "conquest", "title": "Thiên tử", "description": "Lên ngôi Hoàng đế: không còn nước độc lập nào trong thiên hạ.", "measure": "emperor", "target": 1, "reward": {"color": "ffcf2e", "name": "Hoàng kim", "ruler": 6}},
+	{"id": "emperor_legend", "category": "conquest", "title": "Thiên cổ nhất đế", "description": "Lên ngôi Hoàng đế ở độ khó Huyền thoại.", "measure": "emperor_difficulty", "target": 4, "reward": {"honor": "Thiên Cổ Nhất Đế"}},
 
 	{"id": "deserters", "category": "military", "title": "Bụng đói đầu gối phải bò", "description": "Lính đào ngũ vì thiếu lương.", "measure": "deserted", "target": 1, "hidden": true},
 	{"id": "commander_lost", "category": "military", "title": "Tướng ngã ngựa", "description": "Tổng tướng tử trận.", "measure": "commanders_lost", "target": 1, "hidden": true},

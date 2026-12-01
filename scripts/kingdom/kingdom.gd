@@ -466,7 +466,7 @@ func _on_disband_requested(squad: Army.Squad) -> void:
 func _on_end_turn_pressed() -> void:
 	if _reminder != null:
 		return
-	if GameSettings.end_turn_reminder() and not state.tutorial.is_active() and not state.victory.lost:
+	if GameSettings.end_turn_reminder() and not state.tutorial.is_active() and not state.victory.is_over():
 		var items := EndTurnReminder.items(state)
 		if not items.is_empty():
 			_clear_selection()
@@ -857,6 +857,10 @@ func _continue_turn_start() -> void:
 		intro.open("Khởi nghiệp", _counsel(&"game_start"))
 		intro.closed.connect(_continue_turn_start)
 		return
+	# The capital fell (GDD §40) or the game is won for good: straight to the end screen.
+	if state.victory.is_over():
+		_show_end_game_if_any()
+		return
 	if not state.realm.pending_revolt.is_empty():
 		_play_revolt()
 		return
@@ -950,11 +954,17 @@ func _play_event_request() -> void:
 		_open_memory(request.officer, request.bonus, after)
 
 
-## Shows the defeat screen once the castle has fallen, or the victory screen for a path just won.
+## Shows the defeat screen once the castle (or the realm's capital) has fallen, the crowning once
+## no independent nation is left (GDD §40, checked here after the turn's battles; again on loading
+## a crowned game), or the victory screen for a path just won.
 func _show_end_game_if_any() -> void:
-	_check_achievements()
 	var path := _pending_victory
 	_pending_victory = Victory.NO_PATH
+	if path == Victory.NO_PATH:
+		path = state.victory.check(state)
+	if state.victory.emperor and not state.victory.lost:
+		path = Victory.Path.EMPEROR
+	_check_achievements()
 	if not state.victory.lost and path == Victory.NO_PATH:
 		return
 	_clear_selection()
