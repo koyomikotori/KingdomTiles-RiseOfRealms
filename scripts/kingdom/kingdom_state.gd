@@ -352,10 +352,10 @@ func _remove_police() -> Dictionary[StringName, int]:
 	return refund
 
 
-## What a save slot shows: {"turn", "cells", "soldiers"}.
+## What a save slot shows: {"turn", "cells", "soldiers", "difficulty", "kingdom_name", "emperor"}.
 func save_summary() -> Dictionary:
 	return {"turn": turn, "cells": board.count_owned_cells(), "soldiers": army.count_soldiers(), "difficulty": difficulty,
-			"kingdom_name": kingdom_name}
+			"kingdom_name": kingdom_name, "emperor": victory.emperor}
 
 
 ## Places the hand piece at `index`. The piece is used up only when placement succeeds.
@@ -1494,7 +1494,7 @@ func finish_attack(clan_id: StringName, record: BattleRecord) -> Dictionary:
 
 ## Whether the realm phase can start: the land is united and it has not started yet.
 func can_start_realm() -> bool:
-	return not realm.active and victory.won_path != Victory.NO_PATH and not victory.lost
+	return not realm.active and victory.won_path != Victory.NO_PATH and not victory.is_over()
 
 
 ## Starts the realm phase: every allied clan asks to join and is annexed, the bandit zone (unless

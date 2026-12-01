@@ -29,6 +29,17 @@ static func build(state: KingdomState, report: Dictionary, battle: Dictionary = 
 		broke_lines.append("Chư hầu %s ly khai và tuyên chiến với ta!" % name)
 	_add(result, "Chư hầu ly khai", broke_lines, &"news_war", {"clan": broke[0]} if not broke.is_empty() else {})
 
+	# An army announced an attack on our capital: losing it loses the game (GDD §40).
+	var capital_lines: Array[String] = []
+	var attacker := ""
+	for threat in report.get("realm", {}).get("threats", []):
+		var army := state.realm.army_by_id(int(threat.army))
+		if int(threat.town) == Realm.HOME_CAPITAL and army != null and attacker.is_empty():
+			attacker = state.realm.nations[army.nation].name
+			capital_lines.append("%s sắp đánh kinh đô %s! Mất kinh đô là mất cả thiên hạ: gọi các đạo quân về giữ thành." % [
+					attacker, state.realm.towns[Realm.HOME_CAPITAL].name])
+	_add(result, "Kinh đô bị đe dọa", capital_lines, &"news_war", {"clan": attacker})
+
 	var officers: Array[String] = []
 	var general: Dictionary = battle.get("general", {})
 	match general.get("fate", &"none"):

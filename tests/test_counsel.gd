@@ -9,7 +9,7 @@ const TOPICS := {
 	&"duel_lost": {"general": "Y"}, &"commander_fallen": {"general": "Y"}, &"expedition_stage_won": {},
 	&"expedition_cleared": {}, &"expedition_failed": {}, &"news_war": {"clan": "X"},
 	&"news_officer": {}, &"news_deserted": {}, &"news_ally_left": {}, &"news_uprising": {},
-	&"news_castle_danger": {}, &"black_market": {}, &"victory": {}, &"defeat": {},
+	&"news_castle_danger": {}, &"black_market": {}, &"victory": {}, &"emperor": {}, &"defeat": {},
 	&"event_good": {}, &"event_bad": {}, &"event_mixed": {}, &"event_neutral": {},
 	&"spar_won": {"general": "Y", "rival": "Z"}, &"spar_lost": {"general": "Y", "rival": "Z"}, &"memory_won": {"advisor": "Y"}, &"memory_lost": {"advisor": "Y"}, &"submission_offer": {"nation": "Y"},
 }

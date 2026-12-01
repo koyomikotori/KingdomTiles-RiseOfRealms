@@ -1,7 +1,7 @@
 class_name SettingsWindow
 extends ModalWindow
-## "Cài đặt" (M14a), from the in-game menu and the main menu: music and sound volumes, map effects,
-## full screen. Every change is saved at once (GameSettings) and applied by whoever listens to
+## "Cài đặt" (M14a), from the in-game menu and the main menu: music and sound volumes, battle
+## speed, map effects, full screen. Every change is saved at once (GameSettings) and applied by whoever listens to
 ## `GameSettings.notifier.changed`.
 
 const ACCENT := UiPalette.ACCENT
@@ -13,6 +13,7 @@ func open() -> void:
 	var body := build_frame("Cài đặt", ACCENT, 0.34)
 	body.add_child(_volume_row("Nhạc nền", GameSettings.music_volume(), GameSettings.set_music_volume, false))
 	body.add_child(_volume_row("Âm thanh hiệu ứng", GameSettings.sound_volume(), GameSettings.set_sound_volume, true))
+	body.add_child(_speed_row())
 	body.add_child(_toggle("Hiệu ứng bản đồ", GameSettings.map_effects, GameSettings.set_map_effects))
 	body.add_child(_toggle("Nhắc việc trước khi hết lượt", GameSettings.end_turn_reminder,
 			GameSettings.set_end_turn_reminder))
@@ -44,6 +45,32 @@ func _volume_row(title: String, value: float, setter: Callable, sample: bool) ->
 	if sample:
 		# Let go of the sound slider: hear how loud it is now.
 		slider.drag_ended.connect(func(_changed: bool) -> void: Sfx.play(&"coins"))
+	return _row([name_label, slider, amount])
+
+
+## "Tốc độ trận đánh": a slider over BattlePlayback.SPEEDS (x1, x2, x4), the same setting the speed
+## buttons in a battle or an expedition change.
+func _speed_row() -> Control:
+	var name_label := _label("Tốc độ trận đánh", 16, false)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var amount := _label("", 16, false)
+	amount.custom_minimum_size = Vector2(52, 0)
+	amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var slider := HSlider.new()
+	slider.min_value = 0
+	slider.max_value = BattlePlayback.SPEEDS.size() - 1
+	slider.step = 1
+	slider.tick_count = BattlePlayback.SPEEDS.size()
+	slider.ticks_on_borders = true
+	slider.value = mini(GameSettings.battle_speed(), BattlePlayback.SPEEDS.size() - 1)
+	slider.custom_minimum_size = Vector2(SLIDER_WIDTH, 24)
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slider.focus_mode = Control.FOCUS_NONE
+	var show := func(index: float) -> void: amount.text = "x%d" % roundi(BattlePlayback.SPEEDS[roundi(index)])
+	show.call(slider.value)
+	slider.value_changed.connect(func(index: float) -> void:
+		GameSettings.set_battle_speed(roundi(index))
+		show.call(index))
 	return _row([name_label, slider, amount])
 
 

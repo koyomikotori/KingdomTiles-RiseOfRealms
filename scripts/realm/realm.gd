@@ -62,6 +62,10 @@ const WALL_DEFENSE := 0.15
 const CAPITAL_WALL_DEFENSE := 0.3
 const WALL_MORALE := 2.0
 const CAPITAL_WALL_MORALE := 4.0
+## The kingdom's own capital (GDD §40): the nations may strike it, its walls are the strongest,
+## and losing it loses the game.
+const HOME_WALL_DEFENSE := 0.5
+const HOME_WALL_MORALE := 6.0
 ## The share of a squad's full size an army regains a turn on a town of ours: the kingdom's own
 ## replenishment × TOWN_REPLENISH_SHARE up to TOWN_REPLENISH_CAP, on a capital (ours or taken) the
 ## whole of it up to CAPITAL_REPLENISH_CAP. TOWN_REPLENISH per captured town is added to the
@@ -723,8 +727,24 @@ static func _add_weighted(side: BattleSide, weights: Dictionary, soldiers: int, 
 ## The walls: every defender (lent or not) fights better and holds longer.
 static func man_walls(side: BattleSide, town: Town) -> void:
 	for unit in side.units:
-		unit.defense_mult += CAPITAL_WALL_DEFENSE if town.is_capital() else WALL_DEFENSE
-		unit.morale += CAPITAL_WALL_MORALE if town.is_capital() else WALL_MORALE
+		unit.defense_mult += wall_defense(town)
+		unit.morale += HOME_WALL_MORALE if town.id == HOME_CAPITAL else (CAPITAL_WALL_MORALE if town.is_capital() else WALL_MORALE)
+
+
+## The defense multiplier `town`'s walls add: our own capital most, then capitals, then towns.
+static func wall_defense(town: Town) -> float:
+	if town.id == HOME_CAPITAL:
+		return HOME_WALL_DEFENSE
+	return CAPITAL_WALL_DEFENSE if town.is_capital() else WALL_DEFENSE
+
+
+## The kingdom's squads in no army and on no mission: they guard the capital (GDD §40).
+static func home_squads(state: KingdomState) -> Array[Army.Squad]:
+	var result: Array[Army.Squad] = []
+	for squad in state.army.squads:
+		if not squad.away and squad.soldiers > 0:
+			result.append(squad)
+	return result
 
 
 ## Applies a finished siege by the armies of `group`. Returns BattleOutcome.apply_to_army's report
@@ -1280,6 +1300,9 @@ func finish_enemy_attack(state: KingdomState, record: BattleRecord) -> Dictionar
 	var nation: StringName = group[0].nation if not group.is_empty() else town.nation
 	var enemy_lost := BattleOutcome.soldiers_lost(record, BattleRecord.ATTACKER)
 	var result := _finish_town_battle(state, town, record, enemy_lost, false, nation)
+	if town.id == HOME_CAPITAL and not result.won:
+		# The capital fell: the game is lost (GDD §40).
+		state.victory.lost = true
 	for army in group:
 		army.target = -1
 	RealmWar.spread_losses(self, group, enemy_lost)
@@ -1384,6 +1407,15 @@ func town_defenders(state: KingdomState, town: Town) -> BattleSide:
 	else:
 		defenders = BattleSide.new("Dân binh %s" % town.name)
 		defenders.color = state.player_color
+	if town.id == HOME_CAPITAL:
+		# Every squad at home holds the capital's walls with the armies there (GDD §40).
+		var guards := BattleSide.new("")
+		for squad in home_squads(state):
+			guards.add_unit(state.units[squad.unit_id], squad.soldiers, squad)
+		state.bless_army(guards)
+		defenders.units.append_array(guards.units)
+		if here.is_empty() and not guards.units.is_empty():
+			defenders.display_name = "Kinh đô %s" % town.name
 	var militia := {}
 	for unit_id in MILITIA_UNITS:
 		militia[unit_id] = MILITIA_UNITS[unit_id] / MILITIA_UNITS.size()

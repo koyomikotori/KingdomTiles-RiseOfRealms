@@ -83,6 +83,7 @@ func slot_info(slot: String) -> Dictionary:
 	for key in ["turn", "cells", "soldiers"]:
 		info[key] = int(data.summary.get(key, 0))
 	info["difficulty"] = int(data.summary.get("difficulty", Difficulty.Level.NORMAL))
+	info["emperor"] = bool(data.summary.get("emperor", false))
 	info["saved_at"] = int(data.get("saved_at", 0))
 	return info
 

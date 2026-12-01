@@ -5,7 +5,9 @@ extends RefCounted
 ## when `measure(entry.measure, state)` ≥ `target` in a game being played. What is unlocked is kept
 ## by AchievementStore, across every game. Rewards are looks only, chosen on the new game screen:
 ## {"color": "rrggbb", "name"} an army color, {"honor": "…"} a title under the ruler's name,
-## {"frame": id, "name"} a portrait frame for the ruler (assets/portraits/frame_ruler_<id>.png).
+## {"frame": id, "name"} a portrait frame for the ruler (assets/portraits/frame_ruler_<id>.png),
+## {"ruler": preset} a Ruler.PRESETS entry that is locked until then (the emperor, GDD §40); a reward
+## may hold a color and a ruler together.
 
 const PATH := "res://data/achievements/achievements.json"
 ## Display order and names; every category has a medal assets/icons/achievement_<category>.png.
@@ -116,6 +118,10 @@ static func measure(what: StringName, state: KingdomState) -> int:
 			return 1 if state.victory.won_path != Victory.NO_PATH and state.turn <= FAST_WIN_TURN else 0
 		&"lost":
 			return 1 if state.victory.lost else 0
+		&"emperor":
+			return 1 if state.victory.emperor else 0
+		&"emperor_difficulty":
+			return state.difficulty + 1 if state.victory.emperor else 0
 	push_warning("Unknown achievement measure: %s" % what)
 	return 0
 
@@ -146,16 +152,20 @@ static func check(state: KingdomState) -> Array[Dictionary]:
 	return unlocked
 
 
-## "Màu quân: Đất son", "Danh hiệu: Chiến Thần", "Khung chân dung: Ngọc bích", or "".
+## "Màu quân: Đất son", "Danh hiệu: Chiến Thần", "Khung chân dung: Ngọc bích",
+## "Màu quân: Hoàng kim · Chúa công: Hoàng đế", or "".
 static func reward_text(entry: Dictionary) -> String:
 	var reward: Dictionary = entry.get("reward", {})
+	var parts: Array[String] = []
 	if reward.has("color"):
-		return "Màu quân: " + String(reward.name)
+		parts.append("Màu quân: " + String(reward.name))
 	if reward.has("honor"):
-		return "Danh hiệu: " + String(reward.honor)
+		parts.append("Danh hiệu: " + String(reward.honor))
 	if reward.has("frame"):
-		return "Khung chân dung chúa công: " + String(reward.name)
-	return ""
+		parts.append("Khung chân dung chúa công: " + String(reward.name))
+	if reward.has("ruler"):
+		parts.append("Chúa công: " + String(Ruler.PRESETS[posmod(int(reward.ruler), Ruler.PRESETS.size())].title))
+	return " · ".join(parts)
 
 
 ## Achievements whose reward is of this kind ("color", "honor", "frame"), unlocked or not.

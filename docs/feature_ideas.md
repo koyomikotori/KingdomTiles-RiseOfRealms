@@ -38,8 +38,8 @@ Bản Android (M15c: điện thoại thật, APK v0.3) để sau đợt này. Th
 | M18f-b1b (xong, chờ chơi thử) | Hồi quân đạo quân theo % (½ tỉ lệ nhà, trần 15% / kinh đô 30%), tab Quân đội gập theo nhóm, cửa sổ lập đạo quân có thẻ tướng + tab loại lính | Vừa | GDD §35b |
 | M18f-b2a (xong, chờ chơi thử) | Chư hầu: phong vương 1 tướng cho nước đã diệt, nổi loạn giảm dần 2% → 1% − Thống suất, quân giữ trấn 40 + 5 × Võ lực, đạo quân chư hầu tự giữ vùng / đánh chặn / đánh trấn giáp ranh, cống nạp theo sao | Khó | GDD §36 |
 | M18f-b2b (xong, chờ chơi thử) | Ngoại giao với các nước: chiến tranh lúc đầu, cầu hòa qua mưu sĩ (cống phẩm / trả trấn), quan hệ trôi về các yếu tố (e dè kẻ mạnh), bất tương xâm, liên minh chung kẻ thù + đạo quân đồng minh, khối chống ta theo độ khó tự rã, các nước AI tuyên chiến / hòa nhau | Rất khó | GDD §37 |
-| M18f-b2c | Nước yếu tự xin quy phục (trung thành, ly khai), ly gián hai nước | Khó | GDD §38 (đã chốt) |
-| M18f-c | Chiến thắng Hoàng đế, cân bằng, hướng dẫn chơi giai đoạn thiên hạ | Khó | GDD §33 |
+| M18f-b2c (xong, chờ chơi thử) | Nước yếu tự xin quy phục (trung thành, ly khai), ly gián hai nước; chống lag quân AI (tối đa 12 đơn vị một phe) | Khó | GDD §38, §39 |
+| M18f-c | Lên ngôi Hoàng đế (kết thúc ván), mất kinh đô là thua, thành tựu Thiên tử (màu Hoàng kim, chân dung Hoàng đế), hướng dẫn chơi | Khó | GDD §40 (đã chốt) |
 
 Cần chuẩn bị trước:
 - Portrait gã chợ đen (M16d) và hai cố vấn với 4+ biểu cảm (M16i): bạn làm bằng AI như pool portrait, hoặc mình vẽ bằng script.

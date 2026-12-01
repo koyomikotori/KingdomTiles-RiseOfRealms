@@ -13,7 +13,7 @@ func _state(settings: Dictionary = {}) -> KingdomState:
 
 
 func test_presets_are_valid_and_drawn() -> void:
-	check_eq(Ruler.PRESETS.size(), 6, "Six rulers to choose from")
+	check_eq(Ruler.PRESETS.size(), 7, "Six rulers to choose from, and the emperor unlocked by crowning")
 	var genders := {}
 	for i in Ruler.PRESETS.size():
 		var ruler := Ruler.from_preset(i)
@@ -25,12 +25,18 @@ func test_presets_are_valid_and_drawn() -> void:
 				and look.brows < OfficerLook.BROW_STYLES and look.beard < OfficerLook.BEARD_STYLES
 				and look.accent < OfficerLook.ACCENT_COLORS.size(), "Preset %d: face parts exist" % i)
 		check(look.beard == 0 or not look.is_female(), "Preset %d: no beard on a woman" % i)
-		check(GameArt.ruler_portrait(i) != null, "Preset %d: a drawn portrait" % i)
+		# The emperor (GDD §40) is built from portrait parts until its picture is drawn.
+		if GameArt.ruler_portrait(i) == null:
+			check(Ruler.PRESETS[i].has("unlock"), "Preset %d: a drawn portrait" % i)
+			for entry: Array in PortraitView.layers(ruler, Color.WHITE):
+				check(GameArt.portrait_part(entry[0]) != null or entry[0].begins_with("frame") or entry[0].ends_with("_accent"),
+						"Preset %d: part %s exists" % [i, entry[0]])
+			continue
 		check_eq(GameArt.ruler_portrait(i).get_size(), Vector2(PortraitView.SIZE, PortraitView.SIZE),
 				"Preset %d: portrait is 96×96" % i)
 		for entry: Array in PortraitView.layers(ruler, Color.WHITE):
 			check(GameArt.portrait_part(entry[0]) != null, "Preset %d: portrait part %s" % [i, entry[0]])
-	check_eq(genders, {&"m": 3, &"f": 3}, "Three men and three women")
+	check_eq(genders, {&"m": 4, &"f": 3}, "Four men (with the emperor) and three women")
 	check_eq(Ruler.from_preset(2).look.hair_tint(), Ruler.BLOND, "Warriors are blond")
 	check_eq(Ruler.from_preset(0).look.hair_tint(), OfficerLook.HAIR_COLORS[0], "Emperors have black hair")
 
@@ -61,3 +67,12 @@ func test_generals_have_foot_sprites() -> void:
 				for layer in GameArt.LAYERS:
 					check(ResourceLoader.exists(GameArt.UNIT_DIR + String(id) + layer + ".png"), "%s%s" % [id, layer])
 				check_eq(GameArt.frames_of(id), GameArt.OFFICER_FRAMES, "%s has 4 frames" % id)
+
+
+func test_emperor_preset_is_locked_until_crowned() -> void:
+	var emperor := Ruler.PRESETS.size() - 1
+	check_eq(Ruler.PRESETS[emperor].title, "Hoàng đế", "The last preset is the emperor")
+	for i in emperor:
+		check(Ruler.is_available(i), "Preset %d: always available" % i)
+	check_eq(Ruler.is_available(emperor), AchievementStore.is_unlocked(&"emperor"), "Opened by Thiên tử")
+	check_eq(Ruler.from_preset(emperor).origin(), RulerOrigin.EMPEROR, "Long bào background")

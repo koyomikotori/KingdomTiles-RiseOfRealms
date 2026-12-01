@@ -1454,3 +1454,14 @@ Phần còn lại của M18f-b2 chia đôi: **b2b** (phần này: quan hệ, hò
 - **Hình người:** mỗi đơn vị vẽ tối đa 10 hình; đơn vị to thì mỗi hình đại diện nhiều lính hơn (ít nhất 7).
 - **Số đạo quân mỗi nước:** 1 + 1 đạo mỗi 4 trấn, tối đa 4 đạo (cả chư hầu).
 - Quân của người chơi không bị gộp (mỗi đội vẫn là một đơn vị).
+
+## 40. Lên ngôi Hoàng đế (M18f-c, đã chốt)
+
+- **Điều kiện:** trong giai đoạn Phân Chia Thiên Hạ, không còn nước độc lập nào: mỗi nước đều đã bị diệt (kể cả nước đã phong vương chư hầu) hoặc đã quy phục (mọi chư hầu quy phục đều tính, bất kể trung thành). Trấn trong tay quân phản loạn không tính. Kiểm tra ở cuối chuỗi đầu lượt (sau các trận, cửa sổ quy phục), nên nước cuối cùng quy phục hay bị diệt đều dẫn tới lễ đăng quang ngay lượt đó.
+- **Lễ đăng quang, kết thúc ván:** màn hình "Lên ngôi Hoàng đế!" với lời quân sư (gọi "Bệ hạ"), thống kê cả ván (độ khó, số lượt, trận thắng / thua, trấn đang giữ, nước đã diệt, chư hầu, quân), những gì vừa mở khóa. Chỉ còn nút **Về menu chính**: ván kết thúc. Tải lại ván đã lên ngôi thì màn hình này hiện lại (như ván đã thua).
+- **Danh hiệu Hoàng đế:** màn hình kết thúc ghi "Hoàng đế <tên chúa công>", dòng lưu (ô lưu và bảng tóm tắt) ghi "Hoàng đế".
+- **Thành tựu (nhóm Chinh phục):**
+  - "Thiên tử": lên ngôi Hoàng đế. Phần thưởng: **màu quân Hoàng kim** và **chân dung chúa công Hoàng đế** cho ván sau.
+  - "Thiên cổ nhất đế": lên ngôi ở độ khó Huyền thoại. Phần thưởng: danh hiệu "Thiên Cổ Nhất Đế".
+- **Chân dung Hoàng đế:** một kiểu chúa công thứ bảy (long bào, mũ miện; xuất thân như Long bào) chỉ chọn được khi đã mở "Thiên tử". Trong cửa sổ chọn chúa công, kiểu chưa mở bị bỏ qua.
+- **Mất kinh đô = thua:** các nước AI được nhắm vào kinh đô của ta như mọi trấn khác (báo trước một lượt, cần mạnh ≥ 1,5 lần sức thủ). Kinh đô thủ bằng: các đạo quân đứng ở đó, **mọi đội không thuộc đạo quân nào** (đang ở nhà), dân binh, và **thành đài kinh đô rất mạnh** (phòng thủ +50%, tinh thần +6, thay cho +30% / +4 của kinh đô thường). Thua trận giữ kinh đô là thua ván (như thành chính thất thủ). Khi kinh đô bị nhắm, bảng tin quan trọng cảnh báo riêng.
