@@ -154,7 +154,7 @@ static func finish(state: KingdomState, battle: Dictionary, record: BattleRecord
 		BANDIT_DUEL:
 			result["general"] = _finish_bandit_duel(state, battle.general, won, lines)
 		BREAKOUT:
-			state._record_battle(won)
+			state.record_battle(record, side)
 			if not won:
 				# A lost breakout always brings the commander down (dead or wounded).
 				record.sides[side].general_fallen = true
@@ -168,7 +168,7 @@ static func finish(state: KingdomState, battle: Dictionary, record: BattleRecord
 			lines.append("Quân %s mất %d lính." % [_clan_name(state, clan_id), enemy_lost])
 			lines.append("Tổng tướng đã thoát khỏi vòng vây." if won else "Các đơn vị theo tổng tướng đều đã mất.")
 		RESCUE:
-			state._record_battle(won)
+			state.record_battle(record, side)
 			state.generals.survival = state.building_effect(&"commander_survival")
 			result["general"] = state.general_after_battle(record, side)
 			result.merge(BattleOutcome.apply_to_army(state.army, record, side, false,
@@ -185,7 +185,7 @@ static func finish(state: KingdomState, battle: Dictionary, record: BattleRecord
 				lines.append("Quan chức bị đạo tặc giết, các gia tộc chê trách.")
 				lines.append("Quan hệ với mọi gia tộc %+d." % RESCUE_LOSS_RELATION)
 		AID:
-			state._record_battle(won)
+			state.record_battle(record, side)
 			state.generals.survival = state.building_effect(&"commander_survival")
 			result["general"] = state.general_after_battle(record, side)
 			result.merge(BattleOutcome.apply_to_army(state.army, record, side, false,

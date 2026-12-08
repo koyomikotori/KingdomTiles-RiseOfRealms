@@ -54,6 +54,7 @@ func open(state: KingdomState, path: int, system: SaveSystem, host: Node) -> voi
 	body.add_child(_label(_statistics(), 15))
 	if crowned:
 		body.add_child(_label(_realm_statistics(), 15))
+	add_action("Xem thống kê", _open_stats)
 	if won and state.can_start_realm():
 		var realm_note := _label("Năm quốc gia lớn vẫn đứng ngoài kia. Chinh phạt thiên hạ để mở giai đoạn Phân Chia Thiên Hạ, hoặc chơi tiếp như cũ (mở sau bằng nút Thiên hạ).", 15)
 		realm_note.add_theme_color_override("font_color", VICTORY_COLOR)
@@ -124,6 +125,13 @@ func _unlock_notes() -> Array[String]:
 	if _state.difficulty == Difficulty.Level.LEGENDARY:
 		notes.append("Danh hiệu mới: Thiên Cổ Nhất Đế.")
 	return notes
+
+
+## The full statistics (StatsWindow, GDD §41) over this window.
+func _open_stats() -> void:
+	var window := StatsWindow.new()
+	_host.add_child(window)
+	window.open(_state)
 
 
 func _open_load() -> void:

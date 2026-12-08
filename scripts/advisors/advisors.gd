@@ -6,6 +6,8 @@ extends RefCounted
 ## Recruitment goes through the shared candidate list in Generals.
 
 signal changed
+## An advisor joined (recruited, an event, the start); for the statistics (M18h).
+signal joined(advisor: Advisor)
 
 const MAX_ADVISORS := 3
 const POSTS: Array[StringName] = [&"admin", &"diplomacy", &"military"]
@@ -93,6 +95,7 @@ func add(advisor: Advisor) -> bool:
 			advisor.post = post_id
 			break
 	changed.emit()
+	joined.emit(advisor)
 	return true
 
 

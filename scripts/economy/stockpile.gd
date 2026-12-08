@@ -3,6 +3,8 @@ extends RefCounted
 ## Resources the kingdom currently holds. Amounts never go below zero.
 
 signal changed
+## Resources came in (`gained`) or went out, for the statistics (M18h). Not sent on loading.
+signal moved(amounts: Dictionary, gained: bool)
 
 var _amounts: Dictionary[StringName, int] = {}
 
@@ -21,6 +23,7 @@ func add(amounts: Dictionary[StringName, int]) -> void:
 		assert(amounts[resource_id] >= 0, "Use spend() to remove resources")
 		_amounts[resource_id] = get_amount(resource_id) + amounts[resource_id]
 	changed.emit()
+	moved.emit(amounts, true)
 
 
 func can_afford(cost: Dictionary[StringName, int]) -> bool:
@@ -37,6 +40,7 @@ func spend(cost: Dictionary[StringName, int]) -> bool:
 	for resource_id in cost:
 		_amounts[resource_id] = _amounts.get(resource_id, 0) - cost[resource_id]
 	changed.emit()
+	moved.emit(cost, false)
 	return true
 
 
