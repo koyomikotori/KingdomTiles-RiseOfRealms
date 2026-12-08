@@ -1249,7 +1249,7 @@ Hai sự kiện ngẫu nhiên (nhóm "Trong vương quốc"), mỗi sự kiện 
   - 8 **danh hiệu** (Trường Thọ, Chiến Thần, Minh Chủ, Khai Quốc, Minh Quân, Bá Chủ Thiên Hạ, Võ Thánh...): hiện sau tên chúa công (màn Ván mới, cửa sổ Thành chính).
   - 3 **khung chân dung** chúa công (Ngọc bích, Son đỏ, Bạch ngân), thay khung vàng mặc định.
   - Danh hiệu và khung chọn trong cửa sổ Chúa công (← / →); lưu theo ván cùng chúa công.
-- Thống kê cuối ván để sau.
+- Thống kê cuối ván: xem §41 (M18h).
 
 ## 31. Chơi lại đa dạng: xuất thân chúa công, xáo gia tộc (M18d, đã chốt)
 
@@ -1465,3 +1465,15 @@ Phần còn lại của M18f-b2 chia đôi: **b2b** (phần này: quan hệ, hò
   - "Thiên cổ nhất đế": lên ngôi ở độ khó Huyền thoại. Phần thưởng: danh hiệu "Thiên Cổ Nhất Đế".
 - **Chân dung Hoàng đế:** một kiểu chúa công thứ bảy (long bào, mũ miện; xuất thân như Long bào) chỉ chọn được khi đã mở "Thiên tử". Trong cửa sổ chọn chúa công, kiểu chưa mở bị bỏ qua.
 - **Mất kinh đô = thua:** các nước AI được nhắm vào kinh đô của ta như mọi trấn khác (báo trước một lượt, cần mạnh ≥ 1,5 lần sức thủ). Kinh đô thủ bằng: các đạo quân đứng ở đó, **mọi đội không thuộc đạo quân nào** (đang ở nhà), dân binh, và **thành đài kinh đô rất mạnh** (phòng thủ +50%, tinh thần +6, thay cho +30% / +4 của kinh đô thường). Thua trận giữ kinh đô là thua ván (như thành chính thất thủ). Khi kinh đô bị nhắm, bảng tin quan trọng cảnh báo riêng.
+
+## 41. Thống kê cuối ván (M18h, đã chốt)
+
+- **Mở ở đâu:** màn kết thúc (thắng, lên ngôi, thua) có thêm nút **"Xem thống kê"**. Chỉ xem lúc kết thúc ván, không có nút giữa ván.
+- **Cửa sổ "Thống kê ván chơi"** có 5 tab:
+  - **Diễn biến:** 3 biểu đồ đường theo lượt: lãnh thổ (ô đất), quân số (lính), tổng tài nguyên trong kho. Mỗi cuối lượt ghi một điểm. Chưa đủ 2 điểm thì ghi "Chưa đủ dữ liệu".
+  - **Quân sự:** trận thắng / thua và tỉ lệ thắng, lính địch hạ được, lính ta mất, trận lớn nhất (tổng lính hai bên lúc vào trận), đội lính đã tuyển, tổng tướng tử trận, số lần lính đào ngũ.
+  - **Kinh tế:** mảnh đất đã đặt, công trình đã xây, cấp thành, rồi bảng từng loại tài nguyên: tổng thu vào và tổng chi ra (gồm cả bị cướp).
+  - **Tướng sĩ:** tướng và mưu sĩ đã thu nạp, đồ đã rèn, tỉ thí và đấu trí thắng, rồi **Tướng xuất sắc nhất** (chân dung, tên, sao, số trận thắng khi cầm quân, số lính địch quân mình hạ). Tính cả tướng đã tử trận hoặc rời đi.
+  - **Ngoại giao & Thiên hạ:** gia tộc sáp nhập / đồng minh, sự kiện đã giải quyết, lần mua ở chợ đen, thảo phạt trọn, đấu tay đôi thắng; ở giai đoạn Thiên hạ thêm trấn đang giữ, trấn đã chiếm, nước đã diệt, chư hầu.
+- **Ghi số liệu:** mọi trận của người chơi (giữ thành, tấn công, thảo phạt, sự kiện, công thành, đánh chặn, giữ trấn) đều cộng vào thống kê quân sự và vào thành tích của tướng cầm quân. Tài nguyên được tính mỗi khi kho tăng hay giảm.
+- **Bản lưu cũ:** các số liệu mới hiện "—" (không đoán từ 0). Các bộ đếm đã có từ thành tựu M18b vẫn hiện như trước. Biểu đồ có từ lượt tải bản lưu trở đi.

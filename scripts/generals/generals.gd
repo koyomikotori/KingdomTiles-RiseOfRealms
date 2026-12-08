@@ -5,6 +5,10 @@ extends RefCounted
 ## bonuses. Owned by KingdomState; takes what it needs as arguments (no reference back to the state).
 
 signal changed
+## A general joined the roster (recruited, an event, the start); for the statistics (M18h).
+signal joined(general: General)
+## A general left the roster (fell in battle, dismissed, crowned king); for the statistics.
+signal departed(general: General)
 
 enum RecruitResult { OK, NO_ROOM, CANNOT_AFFORD, GONE }
 
@@ -161,6 +165,7 @@ func add(general: General) -> bool:
 	if commander == null:
 		commander = general
 	changed.emit()
+	joined.emit(general)
 	return true
 
 
@@ -169,6 +174,7 @@ func dismiss(general: General) -> void:
 	if commander == general:
 		commander = null
 	changed.emit()
+	departed.emit(general)
 
 
 ## Adds one of the general's level points to &"might" (Võ lực) or &"command" (Thống suất).
@@ -347,6 +353,7 @@ func after_battle_of(general: General, record: BattleRecord, side: int) -> Dicti
 	var battle_side := record.sides[side]
 	if battle_side.general_name.is_empty() or general == null:
 		return {"name": "", "fate": &"none", "xp": 0, "levels": 0}
+	record_battle(general, record, side)
 	var fate := &"none"
 	if battle_side.general_fallen:
 		if rng.randf() < death_chance(general, survival):
@@ -362,6 +369,14 @@ func after_battle_of(general: General, record: BattleRecord, side: int) -> Dicti
 	var levels := general.gain_xp(xp)
 	changed.emit()
 	return {"name": general.name, "fate": fate, "xp": xp, "levels": levels}
+
+
+## Adds the battle to `general`'s record (GDD §41): led, won, and the soldiers the other side lost.
+static func record_battle(general: General, record: BattleRecord, side: int) -> void:
+	general.battles_led += 1
+	if record.winner == side:
+		general.battles_won += 1
+	general.kills += GameStats.soldiers_down(record, 1 - side)
 
 
 ## The chance a fallen commander dies: less with armor and survival items, and `extra` less

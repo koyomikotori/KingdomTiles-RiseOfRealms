@@ -91,6 +91,8 @@ var tutorial := Tutorial.new()
 var stats := {"battles_won": 0, "battles_lost": 0, "items_forged": 0, "expeditions_cleared": 0,
 		"spars_won": 0, "memories_won": 0, "market_buys": 0, "events_answered": 0, "tutorial_finished": 0,
 		"commanders_lost": 0, "deserted": 0, "duels_won": 0}
+## The end-of-game statistics (GDD §41, M18h): more counters, the charts' history, the best general.
+var game_stats := GameStats.new()
 ## False when building upkeep could not be paid last turn; building effects pause.
 var buildings_supplied := true
 ## Castle level, 1..castle_levels.size() (GDD §8, M11c).
@@ -143,6 +145,10 @@ func _init(p_board: BoardData, p_hand: PieceHand, p_terrains: Dictionary[StringN
 	generals.changed.connect(_apply_origin)
 	advisors.changed.connect(_apply_origin)
 	_apply_origin()
+	stockpile.moved.connect(game_stats.note_resources)
+	generals.joined.connect(func(_general: General) -> void: game_stats.add("generals_joined"))
+	advisors.joined.connect(func(_advisor: Advisor) -> void: game_stats.add("advisors_joined"))
+	generals.departed.connect(func(general: General) -> void: game_stats.note_departed(general))
 
 
 ## The ruler's background (RulerOrigin), &"" while origins_on is off.
@@ -204,6 +210,7 @@ func give_starting_army() -> void:
 func start() -> void:
 	generals.refresh_candidates(castle_level, turn)
 	hand.deal_new_hand()
+	sample_history()
 	turn_started.emit(turn)
 
 
@@ -215,8 +222,18 @@ func resume() -> void:
 
 # --- Save (GDD §10.1) ---------------------------------------------------------------------
 
-func _record_battle(won: bool) -> void:
-	stats["battles_won" if won else "battles_lost"] += 1
+## Counts one of the player's battles, fought on `side`: won / lost (M18b) and the statistics.
+func record_battle(record: BattleRecord, side: int) -> void:
+	stats["battles_won" if record.winner == side else "battles_lost"] += 1
+	game_stats.note_battle(record, side)
+
+
+## A point of the statistics' charts: the kingdom at the start of this turn (GDD §41).
+func sample_history() -> void:
+	var wealth := 0
+	for amount in stockpile.get_all().values():
+		wealth += amount
+	game_stats.sample(turn, {"land": board.count_owned_cells(), "soldiers": army.count_soldiers(), "wealth": wealth})
 
 
 ## Adds to one of `stats` (M18b).
@@ -264,7 +281,7 @@ func to_save() -> Dictionary:
 	return {"turn": turn, "buildings_supplied": buildings_supplied, "castle_level": castle_level,
 			"castle_turns": castle_turns, "board": board.to_save(),
 			"hand": hand.to_save(), "stockpile": stockpile.to_save(), "army": army.to_save(),
-			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(),
+			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(),
 			"events": events.to_save(), "generals": generals.to_save(), "advisors": advisors.to_save(),
 			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(),
 			"difficulty": difficulty, "kingdom_name": kingdom_name, "player_color": player_color.to_html(false), "ruler": ruler.to_save(), "counselor": counselor,
@@ -302,6 +319,8 @@ func load_save(data: Dictionary) -> void:
 		victory.load_save(data.victory)
 	for key in stats:
 		stats[key] = int(data.get("stats", {}).get(key, 0))
+	# Saves from before M18h: the new counters show "—", the charts start here.
+	game_stats.load_save(data.get("game_stats", {}))
 	if data.has("events"):
 		events.load_save(data.events)
 	# Saves from before M11d have no generals; a new candidate list is made.
@@ -363,6 +382,7 @@ func place_piece(index: int, origin: Vector2i) -> PlacementRules.Result:
 	var result := PlacementRules.apply(board, hand.pieces[index], origin)
 	if result == PlacementRules.Result.OK:
 		hand.take(index)
+		game_stats.add("pieces_placed")
 	return result
 
 
@@ -377,6 +397,8 @@ func build(building_id: StringName, origin: Vector2i) -> BuildRules.Result:
 	var building := buildings[building_id]
 	var result := BuildRules.apply(board, stockpile, building, origin, castle_level, building_cost(building),
 			has_free_builder())
+	if result == BuildRules.Result.OK:
+		game_stats.add("buildings_built")
 	if result == BuildRules.Result.OK and instant_construction:
 		finish_construction(origin)
 	return result
@@ -609,7 +631,10 @@ func half_refund(amounts: Dictionary[StringName, int]) -> Dictionary[StringName,
 
 
 func recruit(unit_id: StringName) -> RecruitmentRules.Result:
-	return RecruitmentRules.apply(board, stockpile, army, get_squad_capacity(), units[unit_id], recruit_cost(unit_id))
+	var result := RecruitmentRules.apply(board, stockpile, army, get_squad_capacity(), units[unit_id], recruit_cost(unit_id))
+	if result == RecruitmentRules.Result.OK:
+		game_stats.add("squads_recruited")
+	return result
 
 
 ## How many squads of `unit_id` the stockpile and the free squad slots allow now (M18g batches;
@@ -1125,6 +1150,7 @@ func end_turn() -> Dictionary:
 	if BlackMarket.is_visit_turn(turn) and not victory.lost:
 		black_market.arrive(equipment)
 		report["black_market"] = true
+	sample_history()
 	turn_started.emit(turn)
 	return report
 
@@ -1202,6 +1228,7 @@ func _advance_expedition() -> Dictionary:
 	var result := expedition.run_stage(self, rng)
 	# A general who lost a duel (M16e) has already left the expedition.
 	var general: General = result.get("fallen", expedition.general)
+	_count_expedition_battles(result, general)
 	if result.get("duel", {}).get("won", false):
 		count_stat("duels_won")
 	if result.general_fate == &"dead" and general != null:
@@ -1220,6 +1247,18 @@ func _advance_expedition() -> Dictionary:
 		result["advisor_name"] = expedition.advisor.name if expedition.advisor != null else ""
 		expedition = null
 	return result
+
+
+## The stage's battles in the statistics (GDD §41; not in the achievements' battle counts) and in
+## the general's record: `duelist` fought the duel, the expedition's general (if any left) the rest.
+func _count_expedition_battles(result: Dictionary, duelist: General) -> void:
+	var duel_index: int = result.get("duel", {}).get("index", -1)
+	for i in result.battles.size():
+		var record: BattleRecord = result.battles[i]
+		game_stats.note_battle(record, BattleRecord.ATTACKER)
+		var general: General = duelist if i == duel_index else expedition.general
+		if general != null:
+			Generals.record_battle(general, record, BattleRecord.ATTACKER)
 
 
 ## Whether `officer` can break through their limit now (LimitBreak, M16c).
@@ -1318,7 +1357,7 @@ func create_kingdom_side(enemy_clan: StringName, defending: bool = true) -> Batt
 ## report plus "allies" / "helpers" (Alliances.apply_battle) and "general" (Generals.after_battle).
 func finish_raid(record: BattleRecord) -> Dictionary:
 	var result := RaidSystem.apply_outcome(self, raid, record)
-	_record_battle(result.won)
+	record_battle(record, BattleRecord.DEFENDER)
 	morale_effects.after_battle(ClanOfficers.BANDITS)
 	result["enemy_officers"] = clan_officers.after_battle(record, BattleRecord.ATTACKER, ClanOfficers.BANDITS)
 	generals.survival = building_effect(&"commander_survival")
@@ -1389,7 +1428,7 @@ func get_threat() -> int:
 ##          "castle_fallen": bool}.
 func finish_invasion(clan_id: StringName, record: BattleRecord) -> Dictionary:
 	var won := record.winner == BattleRecord.DEFENDER
-	_record_battle(won)
+	record_battle(record, BattleRecord.DEFENDER)
 	morale_effects.after_battle(clan_id)
 	generals.survival = building_effect(&"commander_survival")
 	var general := general_after_battle(record, BattleRecord.DEFENDER)
@@ -1451,7 +1490,7 @@ func create_attack(clan_id: StringName, soldiers: int, enemy_morale: int = 0) ->
 ##          "allies", "helpers"}.
 func finish_attack(clan_id: StringName, record: BattleRecord) -> Dictionary:
 	var won := record.winner == BattleRecord.ATTACKER
-	_record_battle(won)
+	record_battle(record, BattleRecord.ATTACKER)
 	morale_effects.after_battle(clan_id)
 	generals.survival = building_effect(&"commander_survival")
 	var general := general_after_battle(record, BattleRecord.ATTACKER)

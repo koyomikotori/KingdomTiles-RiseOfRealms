@@ -754,7 +754,7 @@ static func home_squads(state: KingdomState) -> Array[Army.Squad]:
 func finish_siege(state: KingdomState, group: Array, town_id: int, record: BattleRecord) -> Dictionary:
 	var town := towns[town_id]
 	var won := record.winner == BattleRecord.ATTACKER
-	state.count_stat("battles_won" if won else "battles_lost")
+	state.record_battle(record, BattleRecord.ATTACKER)
 	var result := BattleOutcome.apply_to_army(state.army, record, BattleRecord.ATTACKER, false,
 			state.building_effect(&"retreat_keep"))
 	var general := _general_after(state, leader_of(group), record, BattleRecord.ATTACKER)
@@ -772,6 +772,7 @@ func finish_siege(state: KingdomState, group: Array, town_id: int, record: Battl
 		var old_owner := town.owner
 		diplomacy.note_capture(PLAYER, old_owner, state.turn)
 		loot = capture(state, town)
+		state.game_stats.add("towns_taken")
 		change_loyalty(LOYALTY_WIN)
 		if town.is_capital() and old_owner != PLAYER and old_owner != REBELS \
 				and nations[old_owner].capital() == town_id:
@@ -1373,7 +1374,7 @@ func create_intercept(state: KingdomState, group: Array, army_id: int) -> Battle
 func finish_intercept(state: KingdomState, group: Array, army_id: int, record: BattleRecord) -> Dictionary:
 	var army := army_by_id(army_id)
 	var won := record.winner == BattleRecord.ATTACKER
-	state.count_stat("battles_won" if won else "battles_lost")
+	state.record_battle(record, BattleRecord.ATTACKER)
 	var result := BattleOutcome.apply_to_army(state.army, record, BattleRecord.ATTACKER, false,
 			state.building_effect(&"retreat_keep"))
 	var general := _general_after(state, leader_of(group), record, BattleRecord.ATTACKER)
@@ -1455,7 +1456,7 @@ func finish_revolt(state: KingdomState, record: BattleRecord) -> Dictionary:
 func _finish_town_battle(state: KingdomState, town: Town, record: BattleRecord, attackers: int,
 		revolt: bool, to: StringName = &"") -> Dictionary:
 	var won := record.winner == BattleRecord.DEFENDER
-	state.count_stat("battles_won" if won else "battles_lost")
+	state.record_battle(record, BattleRecord.DEFENDER)
 	var here := forces_at(town.id)
 	var result := BattleOutcome.apply_to_army(state.army, record, BattleRecord.DEFENDER, false,
 			state.building_effect(&"retreat_keep"))
