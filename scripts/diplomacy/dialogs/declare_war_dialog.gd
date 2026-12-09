@@ -43,10 +43,14 @@ func _refresh() -> void:
 	# 23 clans are too many to list: the friends by name, everyone else in one line.
 	lines.append("  • Các gia tộc khác:")
 	var others_penalty := 0
+	var common_enemy := state.diplomacy.enemy_in_clan_war(clan_id)
 	for other in state.diplomacy.clans:
-		if other == clan_id or state.diplomacy.clans[other].annexed:
+		if other == clan_id or state.diplomacy.clans[other].is_gone():
 			continue
-		if clan.data.friends.has(other):
+		if other == common_enemy:
+			lines.append("      %s (đang đánh họ, kẻ thù chung): quan hệ +%d" % [_clan_name(other),
+					ClanWars.COMMON_ENEMY_RELATION])
+		elif clan.data.friends.has(other):
 			lines.append("      %s (bạn của họ): quan hệ %d" % [_clan_name(other), state.wars.declare_penalty(clan_id, other)])
 		else:
 			others_penalty = state.wars.declare_penalty(clan_id, other)

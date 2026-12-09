@@ -71,6 +71,7 @@ func open(state: KingdomState, resource_types: Array[ResourceTypeData]) -> void:
 	_map.clan_selected.connect(func(clan_id: StringName) -> void: clan_shown.emit(clan_id))
 	_panel.attack_requested.connect(func(clan_id: StringName) -> void: attack_requested.emit(clan_id))
 	_map.setup_wars(state.wars)
+	_map.setup_clan_wars(state.clan_wars)
 
 
 ## Opens with this clan already selected (used by tests and previews).

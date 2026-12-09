@@ -97,7 +97,7 @@ func _due_thanks(state: KingdomState) -> Array[Dictionary]:
 		thanks.erase(entry)
 		var clan_id: StringName = entry.clan_id
 		if not events.has(CLAN_THANKS_EVENT) or not state.diplomacy.clans.has(clan_id) \
-				or state.diplomacy.clans[clan_id].annexed or state.wars.at_war_with(clan_id):
+				or state.diplomacy.clans[clan_id].is_gone() or state.wars.at_war_with(clan_id):
 			continue
 		var thanked := {"event_id": CLAN_THANKS_EVENT, "clan_id": clan_id}
 		pending.append(thanked)
@@ -268,7 +268,7 @@ func _matching_clans(state: KingdomState, event: EventData) -> Array[StringName]
 	for clan_id in clan_ids:
 		var clan := state.diplomacy.clans[clan_id]
 		var tier := state.diplomacy.get_tier(clan_id)
-		if clan.annexed or tier < event.clan_min_tier or tier > event.clan_max_tier:
+		if clan.is_gone() or tier < event.clan_min_tier or tier > event.clan_max_tier:
 			continue
 		if event.clan_must_be_allied and not clan.is_allied():
 			continue
@@ -287,11 +287,18 @@ func _matching_clans(state: KingdomState, event: EventData) -> Array[StringName]
 			continue
 		if event.clan_no_pact and (clan.has_pact() or clan.tribute_peace > 0):
 			continue
+		if event.clan_must_defend_clan_war and not _defends_clan_war(state, clan_id):
+			continue
 		if event.clan_cooldown > 0 and state.turn - clan_last_turn.get(_clan_key(event.event_id, clan_id), -1000) \
 				< event.clan_cooldown:
 			continue
 		result.append(clan_id)
 	return result
+
+
+static func _defends_clan_war(state: KingdomState, clan_id: StringName) -> bool:
+	var war := state.clan_wars.war_of(clan_id)
+	return war != null and war.defender == clan_id
 
 
 func _fields_general(state: KingdomState, clan_id: StringName) -> bool:
@@ -350,7 +357,12 @@ func current_clan() -> StringName:
 ## The event's text with its clan's name and (M16k-b) its officer's name filled in.
 func fill(state: KingdomState, text: String, clan_id: StringName) -> String:
 	text = text.replace("{officer}", current_officer_name())
-	return text.replace("{clan}", state.diplomacy.clans[clan_id].data.display_name) if clan_id != &"" else text
+	if clan_id == &"":
+		return text
+	var enemy := state.diplomacy.enemy_in_clan_war(clan_id)
+	if enemy != &"":
+		text = text.replace("{enemy}", state.diplomacy.clans[enemy].data.display_name)
+	return text.replace("{clan}", state.diplomacy.clans[clan_id].data.display_name)
 
 
 func can_choose(state: KingdomState, choice: EventChoiceData, clan_id: StringName = &"") -> bool:
@@ -519,7 +531,7 @@ func _apply(state: KingdomState, outcome: EventOutcomeData, clan_id: StringName,
 		changes.append("Quan hệ với %s %+d" % [_clan_name(state, clan_id), outcome.relation])
 	if outcome.relation_all != 0:
 		for other in state.diplomacy.clans:
-			if not state.diplomacy.clans[other].annexed:
+			if not state.diplomacy.clans[other].is_gone():
 				state.diplomacy.change_relation(other, outcome.relation_all, Diplomacy.MEMORY_EVENT)
 		changes.append("Quan hệ với mọi gia tộc %+d" % outcome.relation_all)
 	if outcome.add_unit != &"" and outcome.add_soldiers > 0 and state.units.has(outcome.add_unit):
@@ -753,7 +765,7 @@ func take_forced_invasion(wars: Wars) -> StringName:
 	if clan_id == &"" or not wars.fronts.has(clan_id):
 		return &""
 	var front := wars.fronts[clan_id]
-	if not front.at_war or front.annexed or front.strength <= 0 or not wars.is_neighbor(clan_id):
+	if not front.at_war or wars.is_gone(clan_id) or front.strength <= 0 or not wars.is_neighbor(clan_id):
 		return &""
 	front.turns_since_invasion = 0
 	return clan_id

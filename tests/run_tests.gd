@@ -53,6 +53,7 @@ const TEST_FILES := [
 	"res://tests/test_m18f_b2c_submission.gd",
 	"res://tests/test_m18f_c_emperor.gd",
 	"res://tests/test_m18h_stats.gd",
+	"res://tests/test_m19a_clan_wars.gd",
 ]
 
 

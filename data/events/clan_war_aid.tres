@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://scripts/events/event_data.gd" id="1_event"]
+[ext_resource type="Script" path="res://scripts/events/event_choice_data.gd" id="2_choice"]
+[ext_resource type="Script" path="res://scripts/events/event_outcome_data.gd" id="3_outcome"]
+
+[sub_resource type="Resource" id="outcome_0_0"]
+script = ExtResource("3_outcome")
+weight = 1.0
+text = "Một toán quân lên đường sang đất {clan}, chặn đánh một cánh quân của {enemy}."
+battle = &"clan_aid"
+
+[sub_resource type="Resource" id="choice_0"]
+script = ExtResource("2_choice")
+text = "Gửi viện binh"
+hint = "3 đến 5 đơn vị ở nhà đánh một cánh quân {enemy} (30% sức mạnh của họ). Thắng: {enemy} mất thêm 25% sức mạnh, quan hệ với {clan} +15. Thua: quan hệ +4."
+outcomes = Array[ExtResource("3_outcome")]([SubResource("outcome_0_0")])
+min_squads_home = 3
+
+[sub_resource type="Resource" id="outcome_1_0"]
+script = ExtResource("3_outcome")
+weight = 1.0
+text = "Sứ giả {clan} thất vọng ra về."
+relation = -5
+
+[sub_resource type="Resource" id="choice_1"]
+script = ExtResource("2_choice")
+text = "Đứng ngoài"
+hint = "Quan hệ với {clan} −5."
+outcomes = Array[ExtResource("3_outcome")]([SubResource("outcome_1_0")])
+
+[resource]
+script = ExtResource("1_event")
+event_id = &"clan_war_aid"
+title = "{clan} cầu viện"
+text = "{enemy} kéo quân đánh {clan}. Sứ giả {clan} xin vương quốc gửi viện binh."
+category = 2
+weight = 4.0
+cooldown = 5
+min_squads = 3
+needs_clan = true
+clan_min_tier = 3
+clan_cooldown = 8
+clan_must_defend_clan_war = true
+choices = Array[ExtResource("2_choice")]([SubResource("choice_0"), SubResource("choice_1")])

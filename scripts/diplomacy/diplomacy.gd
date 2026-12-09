@@ -37,9 +37,11 @@ const MEMORY_EVENT: StringName = &"event"
 const MEMORY_AGENT: StringName = &"agent"
 const MEMORY_EXPEDITION: StringName = &"expedition"
 const MEMORY_TRIBUTE: StringName = &"tribute"
+const MEMORY_COMMON_ENEMY: StringName = &"common_enemy"
 const MEMORY_OTHER: StringName = &"other"
 ## Lasting factors in relation_factors(), in display order.
-const LASTING_FACTORS: Array[StringName] = [&"base", &"wariness", &"agreement_bonus", &"alliance_bonus", &"pact_bonus"]
+const LASTING_FACTORS: Array[StringName] = [&"base", &"wariness", &"agreement_bonus", &"alliance_bonus", &"pact_bonus",
+		&"ambition"]
 ## Display names of the lasting factors, the memory sources and the clamp ("limit").
 const FACTOR_NAMES: Dictionary[StringName, String] = {
 	&"base": "Thiện cảm gốc",
@@ -47,6 +49,7 @@ const FACTOR_NAMES: Dictionary[StringName, String] = {
 	&"agreement_bonus": "Đang có hợp đồng giao thương",
 	&"alliance_bonus": "Đang liên minh",
 	&"pact_bonus": "Đang có hiệp định bất tương xâm",
+	&"ambition": "Tham vọng (đã thôn tính gia tộc khác)",
 	&"limit": "Giới hạn −100 → 100",
 	&"first_impression": "Ấn tượng ban đầu",
 	&"gift": "Quà tặng",
@@ -60,6 +63,7 @@ const FACTOR_NAMES: Dictionary[StringName, String] = {
 	&"agent": "Đặc vụ",
 	&"expedition": "Dẹp loạn đạo tặc",
 	&"tribute": "Cống nạp",
+	&"common_enemy": "Kẻ thù chung",
 	&"other": "Khác",
 }
 ## Gift value per relation point before the personality multiplier.
@@ -107,6 +111,13 @@ const REACH := 2
 ## How strongly each personality reacts to the kingdom's threat (GDD §9.3):
 ## PEACEFUL, AGGRESSIVE, MERCHANT, ISOLATED.
 const WARINESS: Array[float] = [0.5, 1.0, 0.4, 0.8]
+## M19a (GDD §42): a clan grown by absorbing others trusts the kingdom less: AMBITION_PER_SQUARE for
+## every square beyond its own, at most MAX_AMBITION.
+const AMBITION_PER_SQUARE := 6
+const MAX_AMBITION := 24
+## Clans fighting another clan pay this much more for WAR_GOODS (GDD §42).
+const WAR_DEMAND_BONUS := 1.25
+const WAR_GOODS: Array[StringName] = [&"food", &"horses", &"ore"]
 ## Most relation wariness can take away (M16a: late in the game the threat kept growing and pushed
 ## every clan to Hostile whatever the player did).
 const MAX_WARINESS := 40
@@ -193,6 +204,20 @@ class ClanState:
 	var tribute_cooldown := 0
 	## Turns the clan keeps the peace after the kingdom paid it tribute (an event): it declares no war.
 	var tribute_peace := 0
+	## M19a (GDD §42). Squares taken from clans it absorbed (its own square is data.grid).
+	var extra_squares: Array[Vector2i] = []
+	## The clan that absorbed this one (&"" = still standing): it is gone from the map.
+	var absorbed_by: StringName = &""
+
+	## Every square the clan holds, its own first.
+	func squares() -> Array[Vector2i]:
+		var result: Array[Vector2i] = [data.grid]
+		result.append_array(extra_squares)
+		return result
+
+	## Annexed by the kingdom or absorbed by another clan: no longer a party on the map.
+	func is_gone() -> bool:
+		return annexed or absorbed_by != &""
 
 	func is_allied() -> bool:
 		return alliance_turns > 0
@@ -210,7 +235,8 @@ class ClanState:
 		return {&"base": data.base_relation, &"wariness": -wariness,
 				&"agreement_bonus": AGREEMENT_BASE_BONUS if agreement != null else 0,
 				&"alliance_bonus": ALLIANCE_BASE_BONUS if is_allied() else 0,
-				&"pact_bonus": PACT_BASE_BONUS if has_pact() else 0}
+				&"pact_bonus": PACT_BASE_BONUS if has_pact() else 0,
+				&"ambition": -mini(MAX_AMBITION, AMBITION_PER_SQUARE * extra_squares.size())}
 
 	func unclamped_relation() -> int:
 		var total := 0
@@ -261,6 +287,9 @@ var gift_bonus := 0.0
 var threat := 0
 ## The clan's Wars.Tier (0 weak, 1 medium, 2 strong) for its stock; unset = weak (tests).
 var clan_tier: Callable
+## M19a. The clan another clan is fighting, or &"" (ClanWars.enemy_of; set by KingdomState); unset
+## in tests that build a Diplomacy alone.
+var clan_enemy: Callable
 ## M18c. Picks each clan's urgent need; seeded by KingdomState (seed + 9).
 var rng := RandomNumberGenerator.new()
 var _trade_values: Dictionary[StringName, int] = {}
@@ -283,50 +312,83 @@ static func tier_for(relation: int) -> Tier:
 
 # --- The campaign map (GDD §15) ---------------------------------------------------------
 
-## The squares the kingdom holds: its home and every annexed clan.
+## The squares the kingdom holds: its home and every square of every annexed clan.
 func territory() -> Array[Vector2i]:
 	var result: Array[Vector2i] = [home]
 	for clan_id in clans:
 		if clans[clan_id].annexed:
-			result.append(clans[clan_id].data.grid)
+			result.append_array(clans[clan_id].squares())
 	return result
 
 
-## Steps on the campaign map from the kingdom's territory to the clan (0 once annexed).
+## Steps on the campaign map from the kingdom's territory to the clan's nearest square (0 once
+## annexed).
 func distance(clan_id: StringName) -> int:
-	var grid := clans[clan_id].data.grid
 	var best := ClanData.GRID_SIZE * 2
-	for square in territory():
-		best = mini(best, ClanData.grid_distance(square, grid))
+	var held := territory()
+	for grid in clans[clan_id].squares():
+		for square in held:
+			best = mini(best, ClanData.grid_distance(square, grid))
 	return best
+
+
+## Steps between the nearest squares of two clans (M19a).
+func clan_distance(a: StringName, b: StringName) -> int:
+	var best := ClanData.GRID_SIZE * 2
+	for first in clans[a].squares():
+		for second in clans[b].squares():
+			best = mini(best, ClanData.grid_distance(first, second))
+	return best
+
+
+## Who holds the clan's own square now (M19a): the clan itself, or the clan that absorbed it (or
+## the one that absorbed that one…). An annexed result means the kingdom holds it.
+func holder_of(clan_id: StringName) -> StringName:
+	var current := clan_id
+	while clans[current].absorbed_by != &"" and clans.has(clans[current].absorbed_by):
+		current = clans[current].absorbed_by
+	return current
+
+
+## The standing clan holding `square`, or &"" (the kingdom's or nobody's).
+func clan_at(square: Vector2i) -> StringName:
+	for clan_id in clans:
+		if not clans[clan_id].is_gone() and clans[clan_id].squares().has(square):
+			return clan_id
+	return &""
 
 
 ## Close enough to trade, give gifts, sign agreements and ally (not annexed).
 func in_reach(clan_id: StringName) -> bool:
-	return not clans[clan_id].annexed and distance(clan_id) <= REACH
+	return not clans[clan_id].is_gone() and distance(clan_id) <= REACH
 
 
 ## Next to the kingdom's territory: war can be declared either way, and it can invade.
 func borders(clan_id: StringName) -> bool:
-	return not clans[clan_id].annexed and distance(clan_id) == 1
+	return not clans[clan_id].is_gone() and distance(clan_id) == 1
 
 
-## The kingdom board's side facing the clan: from the nearest held square toward it.
+## The kingdom board's side facing the clan: from the nearest held square toward its nearest square.
 func direction_to(clan_id: StringName) -> ClanData.Direction:
-	var grid := clans[clan_id].data.grid
-	var nearest := home
-	for square in territory():
-		if ClanData.grid_distance(square, grid) < ClanData.grid_distance(nearest, grid):
-			nearest = square
-	return ClanData.direction_of(grid - nearest)
+	var best := ClanData.GRID_SIZE * 4
+	var offset := Vector2i.RIGHT
+	for grid in clans[clan_id].squares():
+		for square in territory():
+			var steps := ClanData.grid_distance(square, grid)
+			if steps < best:
+				best = steps
+				offset = grid - square
+	return ClanData.direction_of(offset)
 
 
-## Clans annexed or allied: they count toward the castle's levels and the victory (GDD §15).
+## Squares of clans annexed or allied: they count toward the castle's levels (GDD §15, M19a: a clan
+## that absorbed others counts every square it holds).
 func count_united() -> int:
 	var total := 0
 	for clan_id in clans:
-		if clans[clan_id].annexed or clans[clan_id].is_allied():
-			total += 1
+		var clan := clans[clan_id]
+		if clan.annexed or (clan.absorbed_by == &"" and clan.is_allied()):
+			total += clan.squares().size()
 	return total
 
 
@@ -355,7 +417,7 @@ func change_relation(clan_id: StringName, amount: int, source: StringName = MEMO
 func end_turn() -> void:
 	for clan_id in clans:
 		var clan := clans[clan_id]
-		if clan.annexed:
+		if clan.is_gone():
 			continue
 		var step: int = DRIFT_PER_TURN[clan.data.personality]
 		clan.wariness = int(move_toward(mini(clan.wariness, MAX_WARINESS), wariness_target(clan_id), step))
@@ -553,7 +615,20 @@ func trade_quote(clan_id: StringName, give_id: StringName, give_amount: int, get
 func demand_factor(clan_id: StringName, give_id: StringName) -> float:
 	var clan := clans[clan_id]
 	var factor := 1.0 - DEMAND_DROP * minf(1.0, clan.sold.get(give_id, 0) / DEMAND_VALUE)
-	return factor * (URGENT_BONUS if clan.urgent == give_id else 1.0)
+	factor *= URGENT_BONUS if clan.urgent == give_id else 1.0
+	if WAR_GOODS.has(give_id) and in_clan_war(clan_id):
+		factor *= WAR_DEMAND_BONUS
+	return factor
+
+
+## M19a: the clan is at war with another clan right now.
+func in_clan_war(clan_id: StringName) -> bool:
+	return enemy_in_clan_war(clan_id) != &""
+
+
+## M19a: the clan fighting `clan_id` now, or &"".
+func enemy_in_clan_war(clan_id: StringName) -> StringName:
+	return StringName(clan_enemy.call(clan_id)) if clan_enemy.is_valid() else &""
 
 
 ## M18c: the most of `resource_id` the clan keeps for trading (hidden from the player).
@@ -877,6 +952,13 @@ func to_save() -> Dictionary:
 		entry["stock"] = _plain_amounts(clan.stock)
 		entry["sold"] = _plain_amounts(clan.sold)
 		entry["urgent"] = String(clan.urgent)
+		if not clan.extra_squares.is_empty():
+			var squares := []
+			for square in clan.extra_squares:
+				squares.append([square.x, square.y])
+			entry["extra_squares"] = squares
+		if clan.absorbed_by != &"":
+			entry["absorbed_by"] = String(clan.absorbed_by)
 		if clan.agreement != null:
 			var agreement := {"give_id": String(clan.agreement.give_id), "get_id": String(clan.agreement.get_id)}
 			for field in SAVED_AGREEMENT_FIELDS:
@@ -905,6 +987,11 @@ func load_save(data: Dictionary) -> void:
 		clan.stock = _loaded_amounts(entry.get("stock", {}))
 		clan.sold = _loaded_amounts(entry.get("sold", {}))
 		clan.urgent = StringName(entry.get("urgent", ""))
+		# M19a fields: older saves hold one square per clan, nobody absorbed.
+		clan.extra_squares.clear()
+		for square: Array in entry.get("extra_squares", []):
+			clan.extra_squares.append(Vector2i(int(square[0]), int(square[1])))
+		clan.absorbed_by = StringName(entry.get("absorbed_by", ""))
 		clan.agreement = null
 		if entry.has("agreement"):
 			var saved: Dictionary = entry.agreement

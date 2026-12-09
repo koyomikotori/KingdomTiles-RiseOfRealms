@@ -54,6 +54,8 @@ const FAR_BANNER := Color(0.55, 0.52, 0.48)
 
 var _diplomacy: Diplomacy
 var _wars: Wars
+## Wars between the clans (M19a), for the crossed swords; null in previews without them.
+var _clan_wars: ClanWars
 var _selected: StringName = &""
 ## Top-left of the view in map coordinates (dragging moves it).
 var _offset := Vector2.ZERO
@@ -105,6 +107,12 @@ func setup_wars(wars: Wars) -> void:
 	queue_redraw()
 
 
+## Shows crossed swords between clans at war with each other (M19a).
+func setup_clan_wars(clan_wars: ClanWars) -> void:
+	_clan_wars = clan_wars
+	queue_redraw()
+
+
 func select(clan_id: StringName) -> void:
 	_selected = clan_id
 	queue_redraw()
@@ -148,8 +156,10 @@ func _click(screen_position: Vector2) -> void:
 	var at := screen_position + _offset
 	for clan_id in _diplomacy.clans:
 		if at.distance_to(_position_of(clan_id)) <= NODE_RADIUS + 14:
-			select(clan_id)
-			clan_selected.emit(clan_id)
+			# An absorbed clan's square belongs to its holder now (M19a).
+			var holder := _diplomacy.holder_of(clan_id)
+			select(holder)
+			clan_selected.emit(holder)
 			return
 
 
@@ -279,24 +289,32 @@ func _draw() -> void:
 		_draw_piece(decoration[0], decoration[1])
 	_draw_node(_position_of(KINGDOM_ID), kingdom_color, KINGDOM_COLOR, kingdom_name, false)
 	for clan_id in _diplomacy.clans:
-		var clan := _diplomacy.clans[clan_id]
 		var center := _position_of(clan_id)
-		var front: Wars.Front = _wars.fronts[clan_id] if _wars != null else null
+		# M19a: an absorbed clan's square flies its holder's colors and shows its holder.
+		var holder_id := _diplomacy.holder_of(clan_id)
+		var clan := _diplomacy.clans[holder_id]
+		var front: Wars.Front = _wars.fronts[holder_id] if _wars != null else null
 		if clan.annexed:
-			_draw_node(center, kingdom_color, KINGDOM_COLOR, clan.data.display_name, clan_id == _selected)
+			_draw_node(center, kingdom_color, KINGDOM_COLOR, _diplomacy.clans[clan_id].data.display_name,
+					holder_id == _selected)
 			continue
 		var tier_color := TIER_COLORS[Diplomacy.tier_for(clan.relation)]
 		var far := not _diplomacy.in_reach(clan_id)
 		var label := clan.data.display_name
 		if clan.is_allied():
 			label += " · đồng minh"
-		_draw_node(center, FAR_BANNER if far else clan.data.color, tier_color, label, clan_id == _selected,
+		if holder_id != clan_id:
+			label = "%s (%s)" % [_diplomacy.clans[clan_id].data.display_name, clan.data.display_name]
+		_draw_node(center, FAR_BANNER if far else clan.data.color, tier_color, label, holder_id == _selected,
 				FAR_ALPHA if far else 1.0)
+		if holder_id != clan_id:
+			continue
 		var corner := Vector2(NODE_RADIUS + 4, -NODE_RADIUS - 4)
 		if front != null and front.at_war:
 			_draw_piece(&"icon_war", center + corner)
 		if clan.is_allied():
 			_draw_piece(&"icon_alliance", center + Vector2(-corner.x, corner.y))
+	_draw_clan_wars()
 	draw_set_transform(Vector2.ZERO)
 	_draw_edges()
 	var font := ThemeDB.fallback_font
@@ -304,6 +322,24 @@ func _draw() -> void:
 	var at := Vector2(14, size.y - 14)
 	draw_string_outline(font, at, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, HINT_FONT_SIZE, 5, LABEL_OUTLINE)
 	draw_string(font, at, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, HINT_FONT_SIZE, UiPalette.MUTED)
+
+
+## M19a: crossed swords halfway between the nearest squares of every two clans at war.
+func _draw_clan_wars() -> void:
+	if _clan_wars == null:
+		return
+	for war in _clan_wars.wars:
+		var best := INF
+		var middle := Vector2.ZERO
+		for first in _diplomacy.clans[war.attacker].squares():
+			for second in _diplomacy.clans[war.defender].squares():
+				var gap := square_position(first).distance_to(square_position(second))
+				if gap < best:
+					best = gap
+					middle = (square_position(first) + square_position(second)) * 0.5
+		draw_circle(middle, 18.0, Color(LABEL_OUTLINE, 0.85))
+		draw_circle(middle, 18.0, TIER_COLORS[0], false, 2.0)
+		_draw_piece(&"icon_war", middle)
 
 
 ## Tiled paper, scrolling with the map.

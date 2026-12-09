@@ -127,7 +127,7 @@ func fielded_advisor(clan_id: StringName, _wars: Wars, _level: int) -> Advisor:
 
 ## Puts the clan's officers at the head of its army on `side` (its own units, not lent ones).
 func lead(side: BattleSide, clan_id: StringName, wars: Wars, level: int) -> void:
-	if wars.fronts[clan_id].annexed:
+	if wars.is_gone(clan_id):
 		return
 	ensure(clan_id, wars, level)
 	var general := fielded_general(clan_id, wars, level)
@@ -166,7 +166,7 @@ func after_battle(record: BattleRecord, side: int, clan_id: StringName) -> Dicti
 ## Wounds heal and vacancies close; annexed clans lose their staff.
 func end_turn(wars: Wars) -> void:
 	for clan_id in staffs.keys():
-		if wars.fronts.has(clan_id) and wars.fronts[clan_id].annexed:
+		if wars.fronts.has(clan_id) and wars.is_gone(clan_id):
 			staffs.erase(clan_id)
 			continue
 		var s := staffs[clan_id]
@@ -197,7 +197,7 @@ func assassinate(clan_id: StringName, kind: StringName, killed: bool) -> String:
 
 ## One line for the clan panel ("" when the clan fields nobody now).
 func describe(clan_id: StringName, wars: Wars, level: int) -> String:
-	if wars.fronts[clan_id].annexed:
+	if wars.is_gone(clan_id):
 		return ""
 	ensure(clan_id, wars, level)
 	var parts: Array[String] = []

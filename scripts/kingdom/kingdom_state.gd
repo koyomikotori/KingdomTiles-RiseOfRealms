@@ -58,6 +58,8 @@ var advisors := Advisors.new()
 var equipment := Equipment.new()
 ## The clans' generals and advisors (GDD §15 M14h).
 var clan_officers := ClanOfficers.new()
+## Wars between the AI clans (GDD §42, M19a).
+var clan_wars := ClanWars.new()
 ## The bandit and rebel zone and the expedition against it (GDD §15 M14i); `rebels` makes and
 ## leads the rebel generals met at the end of a stage.
 var uprising := Uprising.new()
@@ -137,6 +139,8 @@ func _init(p_board: BoardData, p_hand: PieceHand, p_terrains: Dictionary[StringN
 	black_market.rng.seed = seed_value + 8
 	diplomacy.rng.seed = seed_value + 9
 	realm.rng.seed = seed_value + 11
+	clan_wars.rng.seed = seed_value + 12
+	diplomacy.clan_enemy = clan_wars.enemy_of
 	diplomacy.admin_effect = building_effect
 	diplomacy.clan_tier = wars.tier
 	generals.advisors = advisors
@@ -283,7 +287,7 @@ func to_save() -> Dictionary:
 			"hand": hand.to_save(), "stockpile": stockpile.to_save(), "army": army.to_save(),
 			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(),
 			"events": events.to_save(), "generals": generals.to_save(), "advisors": advisors.to_save(),
-			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(),
+			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "clan_wars": clan_wars.to_save(),
 			"difficulty": difficulty, "kingdom_name": kingdom_name, "player_color": player_color.to_html(false), "ruler": ruler.to_save(), "counselor": counselor,
 			"tutorial": tutorial.to_save(), "clan_layout": clan_layout, "scrolls": scrolls, "black_market": black_market.to_save(), "morale_effects": morale_effects.to_save(), "raid_pressure": raid_pressure.to_save(), "uprising": uprising.to_save(), "realm": realm.to_save(self), "expedition": expedition.to_save(self) if expedition != null else {}}
 
@@ -335,6 +339,8 @@ func load_save(data: Dictionary) -> void:
 	# Agents are gone (M18f-a balance): a saved "agents" entry is ignored, the Sở cảnh sát demolished.
 	_remove_police()
 	clan_officers.load_save(data.get("clan_officers", {}))
+	# Saves from before M19a: no clan wars.
+	clan_wars.load_save(data.get("clan_wars", {}), diplomacy)
 	# Saves from before M16c have no scrolls.
 	scrolls = int(data.get("scrolls", 0))
 	# Saves from before M16d have no black market.
@@ -1089,6 +1095,7 @@ func end_turn() -> Dictionary:
 	diplomacy.end_turn()
 	var treaties := alliances.end_turn()
 	var declared := wars.end_turn(rng, turn)
+	var clan_war_news := clan_wars.end_turn(self, turn) if not realm.active else {}
 	var expedition_report := _advance_expedition()
 	# No more bandit zones in the realm phase (GDD §33a); revolting towns replace them later.
 	var uprising_news := uprising.end_turn(board, turn + 1, expedition != null) if not realm.active else &""
@@ -1113,6 +1120,7 @@ func end_turn() -> Dictionary:
 	report["forged"] = forged
 	report["treaties"] = treaties
 	report["war_declared"] = declared
+	report["clan_wars"] = clan_war_news
 	report["generals_healed"] = healed
 	report["expedition"] = expedition_report
 	report["uprising"] = uprising_news
@@ -1339,7 +1347,7 @@ func finish_memory(advisor: Advisor, ruler_won: bool, bonus: float = 1.0) -> Dic
 ## Clearing the bandits pleases every clan still standing (M16a).
 func _thank_for_expedition() -> void:
 	for clan_id in diplomacy.clans:
-		if not diplomacy.clans[clan_id].annexed:
+		if not diplomacy.clans[clan_id].is_gone():
 			diplomacy.change_relation(clan_id, EXPEDITION_RELATION, Diplomacy.MEMORY_EXPEDITION)
 
 
@@ -1486,7 +1494,7 @@ func create_attack(clan_id: StringName, soldiers: int, enemy_morale: int = 0) ->
 ## annexed and the board grows (Wars.annex: clockwise from the top, 16 times at most). Losing costs the whole army (half of the unbroken
 ## squads if the player retreated) and a compensation of every resource.
 ## Returns {"record", "won", "clan_id", "casualties", "scattered", "retreat_losses", "enemy_lost",
-##          "loot", "compensation", "annexed": bool, "expanded": Vector2i (board side grown, ZERO = none),
+##          "loot", "compensation", "annexed": bool, "expanded": Vector2i (last board side grown, ZERO = none), "expansions" (every side grown, M19a),
 ##          "allies", "helpers"}.
 func finish_attack(clan_id: StringName, record: BattleRecord) -> Dictionary:
 	var won := record.winner == BattleRecord.ATTACKER
@@ -1507,13 +1515,8 @@ func finish_attack(clan_id: StringName, record: BattleRecord) -> Dictionary:
 			loot[resource_id] = Wars.LOOT_PER_SOLDIER[resource_id] * enemy_lost
 		stockpile.add(loot)
 		if wars.should_annex(clan_id):
-			var side := wars.annex(clan_id)
-			if side != Vector2i.ZERO:
-				board.expand(side, Wars.ANNEX_EXPANSION)
-				# Growing up or left moves every coordinate (BoardData.expand).
-				uprising.shift(board, Vector2i(Wars.ANNEX_EXPANSION if side == Vector2i.LEFT else 0,
-						Wars.ANNEX_EXPANSION if side == Vector2i.UP else 0))
-			result["expanded"] = side
+			result["expanded"] = annex_clan(clan_id)
+			result["expansions"] = wars.last_expansions.duplicate()
 			annexed = true
 			events.annexed_turn = turn
 	else:
@@ -1527,6 +1530,18 @@ func finish_attack(clan_id: StringName, record: BattleRecord) -> Dictionary:
 			"item": equipment.roll_loot(true, stockpile) if won else {},
 			"enemy_officers": clan_officers.after_battle(record, BattleRecord.DEFENDER, clan_id)})
 	return result
+
+
+## The clan joins the kingdom (Wars.annex) and the board grows on every side that annexation earned
+## (several for a clan holding several squares, M19a). Returns the last side grown or ZERO.
+func annex_clan(clan_id: StringName) -> Vector2i:
+	var last := wars.annex(clan_id)
+	for side in wars.last_expansions:
+		board.expand(side, Wars.ANNEX_EXPANSION)
+		# Growing up or left moves every coordinate (BoardData.expand).
+		uprising.shift(board, Vector2i(Wars.ANNEX_EXPANSION if side == Vector2i.LEFT else 0,
+				Wars.ANNEX_EXPANSION if side == Vector2i.UP else 0))
+	return last
 
 
 # --- Realm phase (Phân Chia Thiên Hạ, GDD §33, M18f) ----------------------------------------
@@ -1544,12 +1559,8 @@ func start_realm() -> Array[StringName]:
 	if realm.active:
 		return joined
 	for clan_id in diplomacy.clans:
-		if not diplomacy.clans[clan_id].annexed and diplomacy.clans[clan_id].is_allied():
-			var side := wars.annex(clan_id)
-			if side != Vector2i.ZERO:
-				board.expand(side, Wars.ANNEX_EXPANSION)
-				uprising.shift(board, Vector2i(Wars.ANNEX_EXPANSION if side == Vector2i.LEFT else 0,
-						Wars.ANNEX_EXPANSION if side == Vector2i.UP else 0))
+		if not diplomacy.clans[clan_id].is_gone() and diplomacy.clans[clan_id].is_allied():
+			annex_clan(clan_id)
 			joined.append(clan_id)
 	if uprising.is_active() and expedition == null:
 		uprising.clear(board, turn)

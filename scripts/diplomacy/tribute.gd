@@ -34,7 +34,7 @@ static func ratio(state: KingdomState, clan_id: StringName) -> float:
 
 static func check(state: KingdomState, clan_id: StringName) -> Result:
 	var clan := state.diplomacy.clans[clan_id]
-	if clan.annexed:
+	if clan.is_gone():
 		return Result.ANNEXED
 	if not state.wars.is_neighbor(clan_id):
 		return Result.NOT_NEIGHBOR
@@ -91,7 +91,7 @@ static func demand(state: KingdomState, clan_id: StringName, rng: RandomNumberGe
 		state.stockpile.add(goods)
 		diplomacy.change_relation(clan_id, ACCEPT_RELATION, Diplomacy.MEMORY_TRIBUTE)
 		for other in diplomacy.clans:
-			if other != clan_id and not diplomacy.clans[other].annexed:
+			if other != clan_id and not diplomacy.clans[other].is_gone():
 				diplomacy.change_relation(other, OTHERS_RELATION, Diplomacy.MEMORY_AGGRESSION)
 	else:
 		diplomacy.change_relation(clan_id, REFUSE_RELATION, Diplomacy.MEMORY_TRIBUTE)

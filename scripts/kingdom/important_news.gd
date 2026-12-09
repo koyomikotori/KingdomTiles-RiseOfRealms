@@ -58,6 +58,15 @@ static func build(state: KingdomState, report: Dictionary, battle: Dictionary = 
 		deserted.append("%d %s bỏ đi vì thiếu lương thực." % [gone[unit_id], state.units[unit_id].display_name])
 	_add(result, "Lính đào ngũ", deserted, &"news_deserted")
 
+	# M19a: a neighbor or an ally swallowed by another clan.
+	var absorbed: Array[String] = []
+	for entry: Dictionary in report.get("clan_wars", {}).get("absorbed", []):
+		if entry.get("allied", false) or entry.get("neighbor", false):
+			absorbed.append("%s%s đã bị %s thôn tính! Lãnh thổ %s lớn thêm, quân lực mạnh hơn." % [
+					"Đồng minh " if entry.get("allied", false) else "", clans[entry.loser].data.display_name,
+					clans[entry.winner].data.display_name, clans[entry.winner].data.display_name])
+	_add(result, "Gia tộc bị thôn tính", absorbed)
+
 	var allies: Array[String] = []
 	for entry: Dictionary in report.get("treaties", []):
 		if entry.event == &"alliance_broken":

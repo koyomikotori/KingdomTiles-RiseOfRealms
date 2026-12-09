@@ -19,6 +19,10 @@ extends RefCounted
 ## - AID (M18c): a detachment helps a friendly clan against bandits. Win: relation
 ##   +AID_WIN_RELATION and maybe their thanks later (EventSystem.add_thanks); loss: they still
 ##   remember the help (+AID_LOSS_RELATION).
+## - CLAN_AID (M19a): a detachment helps a friendly clan attacked by another clan, against
+##   ClanWars.AID_ENEMY_SHARE of the attacker's strength. Win: the attacker loses
+##   ClanWars.AID_WIN_DAMAGE more, relation +ClanWars.AID_WON_RELATION and maybe thanks later;
+##   loss: +ClanWars.AID_LOST_RELATION.
 ## Stateless: everything goes through the KingdomState passed in.
 
 const DUEL := &"duel"
@@ -27,7 +31,8 @@ const BREAKOUT := &"breakout"
 const SURPRISE := &"surprise"
 const RESCUE := &"rescue"
 const AID := &"aid"
-const KINDS: Array[StringName] = [DUEL, BREAKOUT, SURPRISE, RESCUE, BANDIT_DUEL, AID]
+const CLAN_AID := &"clan_aid"
+const KINDS: Array[StringName] = [DUEL, BREAKOUT, SURPRISE, RESCUE, BANDIT_DUEL, AID, CLAN_AID]
 
 const DETACHMENT_MIN := 3
 const DETACHMENT_MAX := 5
@@ -52,7 +57,7 @@ const AID_THANKS_CHANCE := 0.4
 
 ## Which side the kingdom fights on.
 static func player_side(kind: StringName) -> int:
-	return BattleRecord.ATTACKER if kind in [SURPRISE, RESCUE, AID] else BattleRecord.DEFENDER
+	return BattleRecord.ATTACKER if kind in [SURPRISE, RESCUE, AID, CLAN_AID] else BattleRecord.DEFENDER
 
 
 static func title(state: KingdomState, battle: Dictionary) -> String:
@@ -70,6 +75,9 @@ static func title(state: KingdomState, battle: Dictionary) -> String:
 			return "Tay đôi với thủ lĩnh đạo tặc!"
 		AID:
 			return "Giúp %s đánh đạo tặc!" % clan
+		CLAN_AID:
+			var enemy := state.diplomacy.enemy_in_clan_war(battle.clan_id)
+			return "Viện binh cho %s chống %s!" % [clan, _clan_name(state, enemy) if enemy != &"" else "kẻ địch"]
 	return ""
 
 
@@ -132,6 +140,22 @@ static func start(state: KingdomState, battle: Dictionary, rng: RandomNumberGene
 			var bandits := _bandit_side(state, rng, roundi(kingdom.start_total() * share))
 			state.morale_effects.apply(kingdom, bandits, ClanOfficers.BANDITS)
 			return BattleSimulator.new(kingdom, bandits, rng.randi())
+		CLAN_AID:
+			var war := state.clan_wars.war_of(clan_id)
+			if war == null or war.defender != clan_id:
+				return null
+			var attacker := war.attacker
+			var soldiers := roundi(state.wars.fronts[attacker].strength * ClanWars.AID_ENEMY_SHARE)
+			if soldiers <= 0:
+				return null
+			var kingdom := _detachment_side(state, battle, rng, false)
+			if kingdom == null:
+				return null
+			battle["enemy"] = attacker
+			var enemy := state.wars.create_clan_side(attacker, soldiers, state.units)
+			state.clan_officers.lead(enemy, attacker, state.wars, state.difficulty)
+			state.morale_effects.apply(kingdom, enemy, attacker)
+			return BattleSimulator.new(kingdom, enemy, rng.randi())
 	return null
 
 
@@ -198,8 +222,39 @@ static func finish(state: KingdomState, battle: Dictionary, record: BattleRecord
 			lines.append("Quan hệ với %s %+d." % [clan, gain])
 			if won and state.rng.randf() < AID_THANKS_CHANCE:
 				state.events.add_thanks(state, clan_id, state.rng)
+		CLAN_AID:
+			_finish_clan_aid(state, battle, record, side, won, result, lines)
 	result["lines"] = lines
 	return result
+
+
+## M19a: the detachment fought the attacker of a clan war beside the defender `battle.clan_id`.
+static func _finish_clan_aid(state: KingdomState, battle: Dictionary, record: BattleRecord, side: int, won: bool,
+		result: Dictionary, lines: Array[String]) -> void:
+	var clan_id: StringName = battle.clan_id
+	var attacker: StringName = battle.get("enemy", &"")
+	state.record_battle(record, side)
+	state.generals.survival = state.building_effect(&"commander_survival")
+	result["general"] = state.general_after_battle(record, side)
+	result.merge(BattleOutcome.apply_to_army(state.army, record, side, false,
+			state.building_effect(&"retreat_keep")), true)
+	var clan := _clan_name(state, clan_id)
+	if attacker != &"":
+		var enemy_lost := BattleOutcome.soldiers_lost(record, 1 - side)
+		state.wars.lose_soldiers(attacker, enemy_lost)
+		state.morale_effects.after_battle(attacker)
+		result["enemy_officers"] = state.clan_officers.after_battle(record, 1 - side, attacker)
+		lines.append("Quân %s mất %d lính." % [_clan_name(state, attacker), enemy_lost])
+		if won:
+			state.clan_wars.aid_won(state, attacker)
+			lines.append("%s rối loạn, mất thêm %d%% sức mạnh." % [_clan_name(state, attacker),
+					roundi(ClanWars.AID_WIN_DAMAGE * 100)])
+	var gain := ClanWars.AID_WON_RELATION if won else ClanWars.AID_LOST_RELATION
+	state.diplomacy.change_relation(clan_id, gain, Diplomacy.MEMORY_EVENT)
+	lines.append(("%s vô cùng cảm kích viện binh của ta." if won else "Không thắng nổi, nhưng %s vẫn nhớ ơn ta đã đến.") % clan)
+	lines.append("Quan hệ với %s %+d." % [clan, gain])
+	if won and state.rng.randf() < AID_THANKS_CHANCE:
+		state.events.add_thanks(state, clan_id, state.rng)
 
 
 ## The duel's loser dies; the other side's army takes heart for their next battle. Returns the
@@ -283,7 +338,7 @@ static func _luck(rng: RandomNumberGenerator) -> float:
 
 static func _relation_all(state: KingdomState, amount: int) -> void:
 	for clan_id in state.diplomacy.clans:
-		if not state.diplomacy.clans[clan_id].annexed:
+		if not state.diplomacy.clans[clan_id].is_gone():
 			state.diplomacy.change_relation(clan_id, amount, Diplomacy.MEMORY_EVENT)
 
 
