@@ -484,7 +484,7 @@ func _on_end_turn_pressed() -> void:
 func _on_notice_pressed(section_id: StringName, item_id: StringName) -> void:
 	if _has_selection():
 		_clear_selection()
-	if section_id == &"diplomacy":
+	if section_id in [&"diplomacy", &"clan_wars"]:
 		_open_world_map()
 		return
 	if section_id == &"realm":
@@ -665,7 +665,7 @@ func _show_attack_report(clan_id: StringName, result: Dictionary) -> void:
 	if not compensation.is_empty():
 		lines.append("Bồi thường chiến phí: %s." % compensation)
 	if result.annexed:
-		lines.append(_annex_line(clan_id, result.get("expanded", Vector2i.ZERO)))
+		lines.append(_annex_line(clan_id, result.get("expansions", [])))
 	var title_text := "Chiến thắng!" if result.won else "Thất bại!"
 	if result.annexed:
 		title_text = "%s đã bị sáp nhập!" % _clan_name(clan_id)
@@ -773,18 +773,21 @@ func _focus_camera() -> void:
 
 
 ## The report line for an annexation and the land it added (Wars.annex: every second one, 8 times at most).
-func _annex_line(clan_id: StringName, side: Vector2i) -> String:
-	var united := "%s đầu hàng và sáp nhập vào vương quốc! Đã thống nhất %d/%d gia tộc." % [_clan_name(clan_id),
+func _annex_line(clan_id: StringName, sides: Array) -> String:
+	var united := "%s đầu hàng và sáp nhập vào vương quốc! Đã thống nhất %d/%d vùng." % [_clan_name(clan_id),
 			state.diplomacy.count_united(), state.diplomacy.clans.size()]
-	if side == Vector2i.ZERO:
+	if sides.is_empty():
 		var needed := state.wars.annexations_to_expand()
 		if needed > 0:
 			return united + " Sáp nhập thêm %d gia tộc nữa để mở rộng bản đồ." % needed
 		return united + " Bản đồ vương quốc đã rộng hết cỡ."
-	var line_name := "cột" if side.x != 0 else "hàng"
+	# A clan holding several squares can grow the board on several sides at once (M19a).
 	var side_names := {Vector2i.UP: "phía trên", Vector2i.RIGHT: "bên phải", Vector2i.DOWN: "phía dưới",
 			Vector2i.LEFT: "bên trái"}
-	return united + " Bản đồ mở rộng thêm %d %s đất hoang %s." % [Wars.ANNEX_EXPANSION, line_name, side_names[side]]
+	var parts: Array[String] = []
+	for side: Vector2i in sides:
+		parts.append("%d %s %s" % [Wars.ANNEX_EXPANSION, "cột" if side.x != 0 else "hàng", side_names[side]])
+	return united + " Bản đồ mở rộng thêm %s đất hoang." % ", ".join(parts)
 
 
 ## Rebuilds the notice column from the state and the last turn's report.

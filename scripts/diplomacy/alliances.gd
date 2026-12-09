@@ -67,7 +67,7 @@ func alliance_chance(clan_id: StringName) -> float:
 
 func check_alliance(clan_id: StringName) -> AllianceResult:
 	var clan := _diplomacy.clans[clan_id]
-	if clan.annexed:
+	if clan.is_gone():
 		return AllianceResult.ANNEXED
 	if _wars.at_war_with(clan_id):
 		return AllianceResult.AT_WAR
@@ -121,7 +121,7 @@ func pact_chance(clan_id: StringName) -> float:
 
 func check_pact(clan_id: StringName) -> PactResult:
 	var clan := _diplomacy.clans[clan_id]
-	if clan.annexed:
+	if clan.is_gone():
 		return PactResult.ANNEXED
 	if _wars.at_war_with(clan_id):
 		return PactResult.AT_WAR
@@ -161,7 +161,7 @@ func end_turn() -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	for clan_id in _sorted_ids():
 		var clan := _diplomacy.clans[clan_id]
-		if clan.annexed:
+		if clan.is_gone():
 			continue
 		clan.alliance_cooldown = maxi(0, clan.alliance_cooldown - 1)
 		clan.pact_cooldown = maxi(0, clan.pact_cooldown - 1)
@@ -185,7 +185,7 @@ func end_turn() -> Array[Dictionary]:
 
 func help_size(clan_id: StringName) -> int:
 	var front := _wars.fronts[clan_id]
-	if front.annexed or front.strength < front.max_strength * HELP_MIN_STRENGTH:
+	if _wars.is_gone(clan_id) or front.strength < front.max_strength * HELP_MIN_STRENGTH:
 		return 0
 	return roundi(front.strength * HELP_SHARE)
 

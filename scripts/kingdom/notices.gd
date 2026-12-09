@@ -5,11 +5,12 @@ extends RefCounted
 ## and detail lines the player can fold away. Resources collected are left out on purpose.
 ## Pure: built from the state and the last end_turn() report (empty after loading a game).
 
-const SECTIONS: Array[StringName] = [&"realm", &"buildings", &"diplomacy", &"army"]
+const SECTIONS: Array[StringName] = [&"realm", &"buildings", &"diplomacy", &"clan_wars", &"army"]
 const SECTION_TITLES: Dictionary[StringName, String] = {
 	&"realm": "Thiên hạ",
 	&"buildings": "Công trình",
 	&"diplomacy": "Ngoại giao",
+	&"clan_wars": "Chiến sự các gia tộc",
 	&"army": "Quân đội & tướng sĩ",
 }
 
@@ -27,6 +28,8 @@ static func build(state: KingdomState, report: Dictionary) -> Array[Dictionary]:
 				items = _building_items(state, report)
 			&"diplomacy":
 				items = _diplomacy_items(state, report)
+			&"clan_wars":
+				items = _clan_war_items(state, report)
 			&"army":
 				items = _army_items(state, report)
 		items = items.filter(func(item: Dictionary) -> bool: return not item.lines.is_empty())
@@ -130,7 +133,7 @@ static func _diplomacy_items(state: KingdomState, report: Dictionary) -> Array[D
 	for clan_id in _sorted(clans.keys()):
 		var front := state.wars.fronts[clan_id]
 		var clan_name := clans[clan_id].data.display_name
-		if front.annexed:
+		if state.wars.is_gone(clan_id):
 			continue
 		if front.at_war:
 			wars.append("%s: quân %d/%d" % [clan_name, front.strength, front.max_strength])
@@ -168,6 +171,28 @@ static func _diplomacy_items(state: KingdomState, report: Dictionary) -> Array[D
 	return [_item(&"declared", "Vừa bị tuyên chiến", declared, true), _item(&"wars", "Đang chiến tranh", wars, true),
 			_item(&"truces", "Đình chiến", truces), _item(&"trade", "Hợp đồng giao thương", trade),
 			_item(&"allies", "Đang liên minh", allies), _item(&"treaty_news", "Liên minh thay đổi", treaty_news)]
+
+
+## M19a (GDD §42): wars between the clans that started, ended or swallowed a clan last turn, and
+## the wars still going.
+static func _clan_war_items(state: KingdomState, report: Dictionary) -> Array[Dictionary]:
+	var clans := state.diplomacy.clans
+	var news: Dictionary = report.get("clan_wars", {})
+	var happened: Array[String] = []
+	for pair: Array in news.get("declared", []):
+		happened.append("%s khởi binh đánh %s." % [clans[pair[0]].data.display_name, clans[pair[1]].data.display_name])
+	for pair: Array in news.get("truces", []):
+		happened.append("%s và %s đình chiến." % [clans[pair[0]].data.display_name, clans[pair[1]].data.display_name])
+	var absorbed: Array[String] = []
+	for entry: Dictionary in news.get("absorbed", []):
+		absorbed.append("%s đã thôn tính %s." % [clans[entry.winner].data.display_name, clans[entry.loser].data.display_name])
+	var going: Array[String] = []
+	for war in state.clan_wars.wars:
+		going.append("%s đánh %s (%d lượt): %d so với %d" % [clans[war.attacker].data.display_name,
+				clans[war.defender].data.display_name, war.turns, state.wars.fronts[war.attacker].strength,
+				state.wars.fronts[war.defender].strength])
+	return [_item(&"absorbed", "Gia tộc bị thôn tính", absorbed, true), _item(&"news", "Tin chiến sự", happened),
+			_item(&"going", "Đang giao chiến", going)]
 
 
 static func _army_items(state: KingdomState, report: Dictionary) -> Array[Dictionary]:

@@ -438,5 +438,15 @@
 			["happy", "{clan} gửi quà đáp lễ lần ta ra tay giúp đỡ. Ơn nghĩa đã có hồi đáp, Chúa công."],
 			["neutral", "Chúa công, sứ giả {clan} tới tạ ơn kèm lễ vật. Thuộc hạ đã cho người kiểm hàng."]
 		]
+	},
+	"clan_war_aid": {
+		"linh_nhi": [
+			["concerned", "{enemy} kéo quân đánh {clan} rồi! Sứ giả {clan} đang chờ ngoài điện, xin mình gửi viện binh đó Chúa công."],
+			["surprised", "Chúa công ơi, {clan} bị {enemy} tấn công! Mình mà giúp họ lúc này thì họ nhớ ơn mãi luôn á."]
+		],
+		"tu_uyen": [
+			["neutral", "{clan} bị {enemy} đánh, xin ta viện binh. Đánh một cánh quân của {enemy} sẽ làm chúng suy yếu, nhưng quân đi thì nhà vắng."],
+			["neutral", "Chúa công, {enemy} đang lấn {clan}. Giúp kẻ yếu giữ đất cũng là ngăn kẻ mạnh lớn thêm."]
+		]
 	}
 }

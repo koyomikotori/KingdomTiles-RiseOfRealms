@@ -128,7 +128,9 @@ func _context(clan_id: StringName, officer_name: String = "") -> Dictionary:
 	var clan_name := _state.diplomacy.clans[clan_id].data.display_name if clan_id != &"" else ""
 	if officer_name == "":
 		officer_name = _state.events.current_officer_name()
-	return Counsel.context(_state, {"clan": clan_name, "officer": officer_name})
+	var enemy := _state.diplomacy.enemy_in_clan_war(clan_id) if clan_id != &"" else &""
+	var enemy_name := _state.diplomacy.clans[enemy].data.display_name if enemy != &"" else ""
+	return Counsel.context(_state, {"clan": clan_name, "officer": officer_name, "enemy": enemy_name})
 
 
 func _counsel_box(lines: Array[Dictionary]) -> CounselBox:

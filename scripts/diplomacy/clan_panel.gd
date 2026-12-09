@@ -150,7 +150,28 @@ func _standing_text() -> String:
 	var agreement := clan.agreement
 	if agreement != null:
 		parts.append("Hợp đồng (còn %d lượt)" % agreement.turns_left)
-	return " · ".join(parts)
+	var text := " · ".join(parts)
+	var extra := _clan_war_lines()
+	return text if extra.is_empty() else text + "
+" + "
+".join(extra)
+
+
+## M19a (GDD §42): the clan's war with another clan (both strengths) and the clans it absorbed.
+func _clan_war_lines() -> Array[String]:
+	var lines: Array[String] = []
+	var war := _state.clan_wars.war_of(_clan_id) if _state != null else null
+	if war != null:
+		var enemy := war.enemy_of(_clan_id)
+		lines.append("Đang giao chiến với %s (%s, %d lượt): sức mạnh %d so với %d." % [
+				_diplomacy.clans[enemy].data.display_name,
+				"bị tấn công" if war.defender == _clan_id else "đi đánh", war.turns,
+				_wars.fronts[_clan_id].strength, _wars.fronts[enemy].strength])
+	var absorbed := ClanWars.absorbed_by(_diplomacy, _clan_id)
+	if not absorbed.is_empty():
+		lines.append("Đã thôn tính: %s (giữ %d vùng)." % [_clan_names(absorbed),
+				_diplomacy.clans[_clan_id].squares().size()])
+	return lines
 
 
 ## Every point of the relation, gains first then losses (Diplomacy.relation_factors), summing to it.

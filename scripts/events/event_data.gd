@@ -79,6 +79,9 @@ const CATEGORY_NAMES: Array[String] = ["Kinh tế", "Ngoại giao", "Quân sự"
 @export var clan_min_strength_ratio: float = 0.0
 ## M18c: skips clans under a non-aggression pact or keeping the peace for a tribute.
 @export var clan_no_pact: bool = false
+## M19a: only clans attacked by another clan right now (the defender of a ClanWars war); "{enemy}"
+## in the texts names the attacker.
+@export var clan_must_defend_clan_war: bool = false
 @export_group("Scripted (M18c)")
 ## Never rolled at random: EventSystem adds it itself (a clan's thanks, CLAN_THANKS_EVENT).
 @export var scripted: bool = false

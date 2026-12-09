@@ -153,3 +153,10 @@ Chung: chỉ cho tướng / mưu sĩ từ 3 sao trở lên, mỗi người 1 l�
   - Mật thư bị đánh cắp: Thay đổi kế hoạch (mất thêm tài nguyên) / Bỏ qua (80% trận tiếp theo địch +2 nhuệ khí tối đa).
   - Đặc vụ báo tin khẩn cấp (cần có đặc vụ): Tin tưởng (50% tin thật: địch tấn công lượt sau, ta +3 nhuệ khí tối đa; tin giả: ta giao tranh với −3) / Mặc kệ (50% không sao, 50% địch tấn công lượt sau, ta −1).
   - Đã làm ở M16e (GDD §21). Thêm sau khi chơi thử: thủ lĩnh đạo tặc theo lượt, event thủ lĩnh thách đấu (cử tướng bất kỳ), thách đấu khi thảo phạt.
+
+## Đợt 3 (sau M18h, 08/12/2026): Thế giới sống động hơn
+
+| Milestone | Nội dung | Độ khó | Ghi chú |
+|---|---|---|---|
+| M19a | Gia tộc đánh nhau trên bản đồ 6×6: thôn tính (gia tộc giữ nhiều ô), sự kiện cầu viện có trận thật, hưởng lợi khi họ đánh nhau, đồng minh lớn mạnh thì kiêu ("Tham vọng"), cấp thành đếm theo ô | Khó | GDD §42 (đã chốt) |
+| M19b | Thêm nước ở giai đoạn Thiên hạ (5 → khoảng 7–8), bản đồ Thiên hạ lớn hơn | Khó | Cần bàn chi tiết |

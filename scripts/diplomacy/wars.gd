@@ -28,6 +28,8 @@ const AI_DECLARE_CHANCE: Array[float] = [0.02, 0.15, 0.05, 0.05]
 const AI_DECLARE_CHANCE_TENSE: Array[float] = [0.0, 0.05, 0.0, 0.0]
 ## Share of its (current) maximum a clan's army regrows every turn.
 const STRENGTH_REGEN_SHARE := 0.1
+## M19a: regrowth is multiplied by this while the clan fights another clan.
+const CLAN_WAR_REGEN := 0.5
 ## Every clan's maximum grows by this share of its starting strength per turn, up to MAX_GROWTH more.
 const GROWTH_PER_TURN := 0.01
 const MAX_GROWTH := 1.0
@@ -52,6 +54,8 @@ const ANNEX_EXPANSION := 2
 const CLANS_PER_EXPANSION := 2
 const EXPANSION_ORDER: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const EXPANSION_LIMIT := 12
+## M19a (GDD §42): every square a clan absorbs makes it this much stronger (maximum ×, current +share).
+const SQUARE_GROWTH := 1.1
 const PEACE_BASE_CHANCE := 0.1
 const PEACE_LOSSES_WEIGHT := 0.8
 const PEACE_TRIBUTE_PER_POINT := 100.0
@@ -82,6 +86,8 @@ class Front:
 
 
 var fronts: Dictionary[StringName, Front] = {}
+## Board sides grown by the last annex() (not saved).
+var last_expansions: Array[Vector2i] = []
 ## Soldiers per clan unit and in each clan's army against the standard squad (Difficulty, M14h).
 var enemy_scale := 1.0
 
@@ -113,10 +119,17 @@ func is_neighbor(clan_id: StringName) -> bool:
 	return _diplomacy.borders(clan_id)
 
 
-## The clan's maximum strength on `turn`: its starting strength, GROWTH_PER_TURN more every turn.
+## The clan's maximum strength on `turn`: its starting strength, GROWTH_PER_TURN more every turn,
+## ×SQUARE_GROWTH for every square it took from another clan (M19a).
 func max_strength_at(clan_id: StringName, turn: int) -> int:
-	var base := _diplomacy.clans[clan_id].data.military_strength * enemy_scale
+	var clan := _diplomacy.clans[clan_id]
+	var base := clan.data.military_strength * enemy_scale * pow(SQUARE_GROWTH, clan.extra_squares.size())
 	return roundi(base * (1.0 + minf(MAX_GROWTH, GROWTH_PER_TURN * maxi(0, turn - 1))))
+
+
+## Annexed by the kingdom or absorbed by another clan (M19a).
+func is_gone(clan_id: StringName) -> bool:
+	return _diplomacy.clans[clan_id].is_gone()
 
 
 ## A new game's difficulty: every clan starts at its scaled strength.
@@ -139,10 +152,12 @@ func squad_size(unit: UnitData) -> int:
 	return maxi(1, roundi(unit.squad_size * enemy_scale))
 
 
+## Squares the kingdom took from clans (a clan that had absorbed others brings all of them, M19a).
 func count_annexed() -> int:
 	var total := 0
-	for front in fronts.values():
-		total += 1 if front.annexed else 0
+	for clan_id in fronts:
+		if fronts[clan_id].annexed:
+			total += _diplomacy.clans[clan_id].squares().size()
 	return total
 
 
@@ -150,7 +165,7 @@ func count_annexed() -> int:
 
 func check_declare(clan_id: StringName) -> DeclareResult:
 	var front := fronts[clan_id]
-	if front.annexed:
+	if is_gone(clan_id):
 		return DeclareResult.ANNEXED
 	if not is_neighbor(clan_id):
 		return DeclareResult.NOT_NEIGHBOR
@@ -170,8 +185,14 @@ func declare_war(clan_id: StringName) -> DeclareResult:
 	var clan := _diplomacy.clans[clan_id]
 	_diplomacy.change_relation(clan_id, mini(clan.relation - DECLARE_RELATION_DROP, DECLARE_RELATION) - clan.relation,
 			Diplomacy.MEMORY_WAR)
+	var common_enemy := _diplomacy.enemy_in_clan_war(clan_id)
 	for other in _diplomacy.clans:
-		if other != clan_id:
+		if other == clan_id or _diplomacy.clans[other].is_gone():
+			continue
+		# M19a: the clan it is fighting welcomes the help instead (GDD §42).
+		if other == common_enemy:
+			_diplomacy.change_relation(other, ClanWars.COMMON_ENEMY_RELATION, Diplomacy.MEMORY_COMMON_ENEMY)
+		else:
 			_diplomacy.change_relation(other, declare_penalty(clan_id, other), Diplomacy.MEMORY_AGGRESSION)
 	_start_war(clan_id)
 	return DeclareResult.OK
@@ -215,10 +236,10 @@ func end_turn(rng: RandomNumberGenerator, turn: int = 1) -> Array[StringName]:
 	var declared: Array[StringName] = []
 	for clan_id in fronts:
 		var front := fronts[clan_id]
-		if front.annexed:
+		if is_gone(clan_id):
 			continue
 		front.max_strength = max_strength_at(clan_id, turn + 1)
-		var regen := STRENGTH_REGEN_SHARE
+		var regen := STRENGTH_REGEN_SHARE * (CLAN_WAR_REGEN if _diplomacy.in_clan_war(clan_id) else 1.0)
 		front.strength = mini(front.max_strength, front.strength + ceili(front.max_strength * regen))
 		front.truce_turns = maxi(0, front.truce_turns - 1)
 		front.turns_since_invasion += 1
@@ -343,7 +364,7 @@ func lose_soldiers(clan_id: StringName, amount: int) -> void:
 ## `has_army`: whether the kingdom has at least one squad.
 func check_attack(clan_id: StringName, has_army: bool) -> AttackResult:
 	var front := fronts[clan_id]
-	if front.annexed:
+	if is_gone(clan_id):
 		return AttackResult.ANNEXED
 	if not front.at_war:
 		return AttackResult.NOT_AT_WAR
@@ -366,22 +387,25 @@ func should_annex(clan_id: StringName) -> bool:
 	return front.at_war and front.strength < front.max_strength * ANNEX_THRESHOLD
 
 
-## The clan surrenders and joins the kingdom; the clans around its square now border the kingdom.
-## Returns the board side to add land to (EXPANSION_ORDER, clockwise from the top) on every
-## CLANS_PER_EXPANSION-th annexation, otherwise (and once the board has grown EXPANSION_LIMIT
-## times) Vector2i.ZERO.
+## The clan surrenders and joins the kingdom with every square it holds; the clans around them now
+## border the kingdom. The board grows on every CLANS_PER_EXPANSION-th square taken (EXPANSION_ORDER,
+## clockwise from the top, EXPANSION_LIMIT times at most): `last_expansions` lists the sides grown
+## by this annexation (several for a clan holding several squares, M19a). Returns the last of them,
+## or Vector2i.ZERO when the board does not grow.
 func annex(clan_id: StringName) -> Vector2i:
 	var front := fronts[clan_id]
+	var before := count_annexed()
 	front.annexed = true
 	front.at_war = false
 	_diplomacy.clans[clan_id].annexed = true
 	_diplomacy.clans[clan_id].alliance_turns = 0
 	_diplomacy.remove_agreement(clan_id)
 	changed.emit()
-	var annexed := count_annexed()
-	if annexed % CLANS_PER_EXPANSION != 0:
-		return Vector2i.ZERO
-	return expansion_side(annexed / CLANS_PER_EXPANSION - 1)
+	last_expansions.clear()
+	for index in range(before / CLANS_PER_EXPANSION, count_annexed() / CLANS_PER_EXPANSION):
+		if expansion_side(index) != Vector2i.ZERO:
+			last_expansions.append(expansion_side(index))
+	return last_expansions.back() if not last_expansions.is_empty() else Vector2i.ZERO
 
 
 ## Annexations still needed before the board next grows (0 once it has grown EXPANSION_LIMIT times).

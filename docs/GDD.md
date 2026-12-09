@@ -1477,3 +1477,69 @@ Phần còn lại của M18f-b2 chia đôi: **b2b** (phần này: quan hệ, hò
   - **Ngoại giao & Thiên hạ:** gia tộc sáp nhập / đồng minh, sự kiện đã giải quyết, lần mua ở chợ đen, thảo phạt trọn, đấu tay đôi thắng; ở giai đoạn Thiên hạ thêm trấn đang giữ, trấn đã chiếm, nước đã diệt, chư hầu.
 - **Ghi số liệu:** mọi trận của người chơi (giữ thành, tấn công, thảo phạt, sự kiện, công thành, đánh chặn, giữ trấn) đều cộng vào thống kê quân sự và vào thành tích của tướng cầm quân. Tài nguyên được tính mỗi khi kho tăng hay giảm.
 - **Bản lưu cũ:** các số liệu mới hiện "—" (không đoán từ 0). Các bộ đếm đã có từ thành tựu M18b vẫn hiện như trước. Biểu đồ có từ lượt tải bản lưu trở đi.
+
+## 42. Gia tộc đánh nhau trên bản đồ 6×6 (M19a, đã chốt)
+
+### Chiến tranh giữa các gia tộc
+- Hai gia tộc AI **giáp ranh** nhau (chưa bị ta sáp nhập) có thể đánh nhau. Hai gia tộc là bạn bè (`friends`) không bao giờ đánh nhau.
+- **Mức độ vừa phải:** trên bản đồ cùng lúc có tối đa **3 cuộc chiến**.
+- **Tuyên chiến:** mỗi lượt, mỗi gia tộc có thể khởi chiến với một láng giềng yếu hơn (sức mạnh ≥ 1,2 lần). Tỉ lệ theo tính cách:
+
+  | Tính cách | Tỉ lệ khởi chiến |
+  |---|---|
+  | Hiếu chiến | 4% |
+  | Thương nhân | 1% |
+  | Ôn hòa | 0,5% |
+  | Cô lập | 0% |
+
+  Láng giềng càng yếu, tỉ lệ càng tăng.
+- **Mỗi lượt giao chiến** (tự tính, không có màn đánh, để không lag):
+  - Mỗi bên mất khoảng 8% sức mạnh của bên kia, nhân ngẫu nhiên 0,5–1,5.
+  - Gia tộc đang có chiến tranh chỉ hồi sức một nửa.
+- **Kết thúc chiến tranh:**
+  - Bên thua tụt dưới 15% sức mạnh tối đa thì **bị thôn tính**.
+  - Sau 15 lượt, mỗi lượt có 10% hai bên tự đình chiến. Đình chiến kéo dài 10 lượt.
+
+### Thôn tính
+- Kẻ thắng **nuốt ô** của kẻ thua trên bản đồ 6×6. Một gia tộc nay có thể giữ **nhiều ô**: ô gốc cộng các ô đã nuốt.
+- Mỗi ô nuốt được làm kẻ thắng mạnh thêm **10%**: sức mạnh hiện tại +10% và sức mạnh tối đa ×1,1. Kẻ thua biến mất khỏi bản đồ, tướng và mưu sĩ của họ cũng mất theo.
+- Mọi hiệp định của ta với kẻ thua (giao thương, bất tương xâm, liên minh, chiến tranh) chấm dứt.
+- Láng giềng mới có thể xuất hiện ở biên giới của ta.
+- Khoảng cách, giáp ranh, hướng xâm lược tính theo ô gần ta nhất của gia tộc đó.
+- **Ta sáp nhập một gia tộc nhiều ô** thì nhận hết các ô của họ.
+- **Cấp thành đếm theo ô lãnh thổ:** ngưỡng vẫn là 1 / 4 / 8 / 14 / 21 ô ngoài ô của ta. Lượt nới rộng bàn cờ cũng đếm theo ô.
+- **Chiến thắng:** mọi gia tộc **còn tồn tại** đều đã bị ta sáp nhập hoặc là đồng minh.
+
+### Người chơi can thiệp
+- **Viện binh (sự kiện "Cầu viện"):**
+  - Điều kiện: một gia tộc Thân thiện trở lên hoặc đồng minh của ta đang **bị đánh** trong một cuộc chiến giữa các gia tộc.
+  - Họ xin viện binh. Đồng ý: chọn 3–5 đội và đánh một **trận thật** với một cánh quân của kẻ tấn công (30% sức mạnh của họ).
+  - Thắng: kẻ tấn công mất 25% sức mạnh, quan hệ +15, có thể có quà cảm ơn về sau.
+  - Thua: mất lính theo trận, quan hệ +4.
+  - Từ chối: quan hệ −5.
+- **Đứng ngoài hưởng lợi:**
+  - Gia tộc đang đánh nhau yếu đi và hồi sức chậm, nên ta đánh họ dễ hơn.
+  - Ta tấn công một gia tộc đang có chiến tranh thì kẻ thù của họ **không phạt** quan hệ ta mà còn +10 (kẻ thù chung).
+  - Gia tộc đang có chiến tranh **cần lương thực, ngựa, khoáng sản** (mua đắt hơn 25%).
+- **Đồng minh lớn mạnh thì kiêu:**
+  - Yếu tố quan hệ lâu dài mới **"Tham vọng"**: −6 cho mỗi ô họ giữ ngoài ô gốc, tối đa −24.
+  - Đồng minh nuốt nhiều đất thì quan hệ tụt dần. Dưới mức Thân thiện thì liên minh tự vỡ như luật cũ.
+  - Ta không được chia chiến lợi phẩm.
+
+### Hiển thị
+- **Bản đồ Ngoại giao:**
+  - Ô bị nuốt mang màu của kẻ thắng.
+  - Có biểu tượng hai thanh kiếm chéo giữa hai gia tộc đang đánh nhau.
+- **Bảng gia tộc:**
+  - "Đang giao chiến với …", kèm sức mạnh hai bên.
+  - "Đã thôn tính: …".
+- **Tin tức:**
+  - Cột thông báo có mục "Chiến sự các gia tộc": khởi chiến, đình chiến, thôn tính.
+  - Bảng tin quan trọng báo khi một láng giềng hoặc đồng minh của ta bị thôn tính.
+- **Bản lưu cũ:** bắt đầu không có cuộc chiến nào, mỗi gia tộc một ô.
+
+### Ghi chú khi code (M19a)
+- Không có chiến tranh gia tộc trước **lượt 10**. Mỗi gia tộc chỉ đánh một cuộc chiến một lúc; kẻ tấn công nhắm láng giềng yếu nhất mà nó được phép đánh. Tỉ lệ khởi chiến nhân thêm (tỉ lệ sức mạnh / 1,2), tối đa ×3.
+- Đánh nhau tính sau khi hồi sức của lượt; bên thua là bên tụt dưới 15% sức mạnh tối đa (nếu cả hai thì bên thấp hơn).
+- Sự kiện "Cầu viện" (`clan_war_aid`): cánh quân địch là 30% sức mạnh kẻ tấn công, có tướng của họ dẫn. Thắng có 40% được quà cảm ơn về sau (như `bandit_aid`).
+- Cấp thành, thanh thống nhất và chiến thắng đếm **vùng** (ô): tổng số vùng không đổi khi gia tộc nuốt nhau, nên "mọi gia tộc còn tồn tại bị sáp nhập hoặc là đồng minh" = đủ mọi vùng.

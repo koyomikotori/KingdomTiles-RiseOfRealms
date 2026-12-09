@@ -78,7 +78,10 @@ const PAGES := [
 		"Gia tộc giáp ranh đông quân hơn hẳn có thể đòi ta cống nạp: nộp thì yên ổn một thời gian, khước từ thì có thể bị tuyên chiến. Khi quân ta đông gấp đôi một gia tộc giáp ranh, ta cũng có thể đòi họ cống nạp, đổi lại quan hệ giảm.",
 		"# Chiến tranh",
 		"Tuyên chiến với gia tộc giáp ranh (hoặc bị họ tuyên chiến), rồi tấn công họ từ bản đồ. Thắng thì được chiến lợi phẩm và làm gia tộc yếu đi; khi quân số của họ xuống thấp, họ đầu hàng và bị thôn tính.",
-		"Cứ thôn tính 2 gia tộc, bản đồ vương quốc rộng thêm. Thua trận xâm lược thì mất đất ở rìa.",
+		"Cứ thôn tính 2 vùng gia tộc, bản đồ vương quốc rộng thêm. Thua trận xâm lược thì mất đất ở rìa.",
+		"# Gia tộc đánh nhau",
+		"Từ lượt 10, gia tộc mạnh có thể đánh láng giềng yếu hơn (hai thanh kiếm chéo trên bản đồ). Kẻ thua bị thôn tính: kẻ thắng nuốt cả vùng đất và mạnh thêm 10% mỗi vùng. Sáp nhập một gia tộc nhiều vùng thì ta nhận hết.",
+		"Gia tộc thân thiện bị đánh có thể xin viện binh. Đánh một gia tộc đang có chiến tranh thì kẻ thù của họ quý ta hơn; gia tộc đang đánh nhau cũng mua lương thực, ngựa, khoáng sản đắt hơn. Gia tộc nuốt nhiều đất sinh tham vọng, bớt thân với ta.",
 	]],
 	["Thảo phạt", [
 		"# Quân nổi loạn",

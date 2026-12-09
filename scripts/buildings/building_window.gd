@@ -288,7 +288,7 @@ func _refresh_castle_upgrade() -> void:
 	view.header("Yêu cầu")
 	if next.required_clans > 0 and KingdomState.castle_needs_clans:
 		var united := _state.diplomacy.count_united()
-		view.requirement("Thôn tính hoặc liên minh %d gia tộc (đang có %d)" % [next.required_clans, united],
+		view.requirement("Thôn tính hoặc liên minh %d vùng gia tộc (đang có %d)" % [next.required_clans, united],
 				united >= next.required_clans)
 	_builders_requirement(view)
 	view.header("Chi phí")
