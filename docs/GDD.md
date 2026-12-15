@@ -1629,7 +1629,8 @@ Mục tiêu: làm sâu vòng chơi chính (đặt đất và trận đánh), kh�
 - **Núi:** không xây được; mỏ: mỗi ô núi kề bên +3 khoáng sản (như ô đồi cho đá, nhưng nhiều hơn).
 - **Thảo nguyên:** địa hình thường trong mảnh (như cỏ, tỉ lệ 1). Trại ngựa (thành cấp 2, tối đa 2, duy trì 2 lương thực): ngựa 2 → 7 theo cấp, mỗi ô thảo nguyên trống kề bên +1 ngựa. Nông trại không ra ngựa nữa (bù lương thực: cấp 3–6 là 12 / 15 / 17 / 21).
 - **Ô ◆ không bao giờ rơi vào ô Cỏ** (cỏ không sản xuất gì).
-- **Mùa:** 4 mùa, mỗi mùa 3 lượt, bắt đầu từ Xuân. Xuân: mảnh nhiều ruộng (×2). Hạ: nhiều đồi đá và thảo nguyên (×2). Thu: nông trại +25% lương thực. Đông: mảnh nhiều rừng (×2), nông trại −25% lương thực. Thanh trên ghi "Lượt N · Mùa", rê chuột xem tác dụng và số lượt còn lại. Mảnh lượt sau rút theo mùa của lượt sau.
+- **Mùa:** 4 mùa, mỗi mùa 3 lượt, bắt đầu từ Xuân. Xuân: mảnh nhiều ruộng (×2). Hạ: nhiều đồi đá và thảo nguyên (×2). Thu: nông trại +25% lương thực. Đông: mảnh nhiều rừng (×2), nông trại −25% lương thực. Thanh trên ghi "Lượt N · Mùa" kèm icon mùa (hoa anh đào / mặt trời / hoa dã quỳ / bông tuyết), rê chuột xem tác dụng và số lượt còn lại. Mảnh lượt sau rút theo mùa của lượt sau.
+- **Hình ảnh mùa (chỉ để nhìn):** cả mùa, bản đồ phủ một lớp màu nhẹ (xuân hồng sáng, hạ nắng vàng có ánh nắng góc trên phải, thu cam, đông trắng lạnh) và có cánh hoa / tuyết rơi lác đác (anh đào, hoa phượng đỏ, dã quỳ vàng, bông tuyết; tắt cùng "Hiệu ứng bản đồ" trong Cài đặt). Khi sang mùa: chớp màu mùa mới, icon lớn và chữ "Mùa …" giữa màn hình vài giây, hoa / tuyết rơi dày một lúc. Mở ván đã lưu thì không chạy màn chuyển mùa.
 
 ### 45c. M20c: hàng quân, hoán đổi, Đánh vòng
 - **Chỉ hàng đầu đánh cận chiến.** Hàng giữa / sau chờ (vẫn chịu tên); xung kích dùng khi đơn vị bước lên hàng đầu (cả khi lên giữa trận).

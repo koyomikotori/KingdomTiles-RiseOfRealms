@@ -88,6 +88,8 @@ var _map_life: MapLifeView
 @onready var top_bar: Control = %TopBar
 @onready var resource_bar: Container = %ResourceBar
 @onready var turn_label: Label = %TurnLabel
+var _season_overlay: SeasonOverlay
+var _season_icon: TextureRect
 @onready var tabs: TabContainer = %Tabs
 @onready var piece_list: Container = %PieceList
 @onready var build_panel: BuildPanel = %BuildPanel
@@ -142,6 +144,17 @@ func _ready() -> void:
 	_notices = NoticePanel.new()
 	$UI.add_child(_notices)
 	$UI.move_child(_notices, 0)
+	# M20b: the season's look over the map, under every panel.
+	_season_overlay = SeasonOverlay.new()
+	$UI.add_child(_season_overlay)
+	$UI.move_child(_season_overlay, 0)
+	_season_icon = TextureRect.new()
+	_season_icon.custom_minimum_size = Vector2(24, 24)
+	_season_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_season_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_season_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	turn_label.get_parent().add_child(_season_icon)
+	turn_label.get_parent().move_child(_season_icon, turn_label.get_index() + 1)
 	_notices.setup(top_bar.get_combined_minimum_size().y, info_panel, $UI)
 	_notices.item_pressed.connect(_on_notice_pressed)
 
@@ -1067,6 +1080,12 @@ func _on_turn_started(turn: int) -> void:
 	turn_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	turn_label.tooltip_text = "%s\nCòn %d lượt nữa sang mùa %s." % [Seasons.DESCRIPTIONS[season],
 			Seasons.turns_left(turn), Seasons.NAMES[(season + 1) % Seasons.NAMES.size()]]
+	if _season_icon != null:
+		_season_icon.texture = GameArt.icon(SeasonOverlay.ICONS[season])
+		_season_icon.tooltip_text = turn_label.tooltip_text
+	if _season_overlay != null:
+		# The change plays when a turn ends into a new season, not when a game opens.
+		_season_overlay.show_season(season, _season_overlay.season >= 0)
 	if _realm_button != null:
 		_refresh_realm_button()
 	# Each turn starts on the new land pieces, so they are never forgotten.

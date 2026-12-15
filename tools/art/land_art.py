@@ -1,9 +1,10 @@
 """M20b terrain and buildings (GDD §45b): lake, mountain and steppe tiles, the fishing dock and the
 horse ranch. Run from the project folder:  python tools/art/land_art.py  (only writes these files)."""
 
+import math
 import random
 
-from pixel import P, Canvas, hex_color, speckle
+from pixel import CLEAR, P, UI_SCALE, Canvas, hex_color, speckle
 from generate import TILE, anim_strip, rock
 
 W = {"water": hex_color("4f8fc0"), "water_dark": hex_color("3a6f9e"), "water_light": hex_color("8cc4e6"),
@@ -100,7 +101,86 @@ def horse_ranch(frame: int = 0) -> Canvas:
     return c
 
 
+# --- Season icons (12×12, shown ×2 like the resource icons) ---------------------------------------
+
+S = {"sakura": hex_color("f6b6cc"), "sakura_dark": hex_color("d97a9c"), "sakura_light": hex_color("fde3ec"),
+     "sun": hex_color("ffd23f"), "sun_dark": hex_color("f08a24"), "sun_light": hex_color("fff3a8"),
+     "quy": hex_color("ffc21a"), "quy_dark": hex_color("e0791a"), "quy_core": hex_color("8a4a1c"),
+     "ice": hex_color("e8f6ff"), "ice_dark": hex_color("7fb6e0")}
+
+
+def _petals(c: Canvas, count: int, length: float, width: float, color, tip=None, turn: float = -math.pi / 2) -> None:
+    """`count` oval petals round the middle of a 12×12 canvas, each `length` long."""
+    for i in range(count):
+        angle = turn + i * 2 * math.pi / count
+        dx, dy = math.cos(angle), math.sin(angle)
+        for step in range(int(length * 4)):
+            t = step / 4
+            r = width * math.sin(math.pi * min(t / length, 1.0)) + 0.35
+            cx, cy = 5.5 + dx * t, 5.5 + dy * t
+            for yy in range(12):
+                for xx in range(12):
+                    ox, oy = xx - cx, yy - cy
+                    if ox * ox + oy * oy <= r * r:
+                        c.px(xx, yy, tip if tip and t > length * 0.8 else color)
+
+
+def icon_spring() -> Canvas:
+    """A cherry blossom: five pink petals with notched tips round a dark pink heart."""
+    c = Canvas(12, 12)
+    _petals(c, 5, 5.6, 1.35, S["sakura"], S["sakura_light"])
+    for i in range(5):  # the notch at each petal tip
+        angle = -math.pi / 2 + i * 2 * math.pi / 5
+        c.px(round(5.5 + math.cos(angle) * 5.4), round(5.5 + math.sin(angle) * 5.4), CLEAR)
+    c.ellipse(6, 6, 1.4, 1.4, S["sakura_dark"])
+    c.px(4, 3, S["sakura_light"])
+    c.px(3, 5, S["sakura_light"])
+    c.outline()
+    return c
+
+
+def icon_summer() -> Canvas:
+    """The sun with eight rays."""
+    c = Canvas(12, 12)
+    for x, y in ((5, 0), (6, 0), (5, 11), (6, 11), (0, 5), (0, 6), (11, 5), (11, 6), (1, 1), (10, 1), (1, 10), (10, 10)):
+        c.px(x, y, S["sun_dark"])
+    c.ellipse(6, 6, 3.6, 3.6, S["sun"])
+    c.px(4, 4, S["sun_light"])
+    c.px(5, 4, S["sun_light"])
+    c.px(4, 5, S["sun_light"])
+    c.outline()
+    return c
+
+
+def icon_autumn() -> Canvas:
+    """A dã quỳ (wild sunflower): ten long yellow petals round a brown heart."""
+    c = Canvas(12, 12)
+    _petals(c, 10, 5.6, 0.9, S["quy"], S["quy_dark"], -math.pi / 2 + 0.3)
+    c.ellipse(6, 6, 2.2, 2.2, S["quy_core"])
+    c.px(5, 5, S["quy_dark"])
+    c.outline()
+    return c
+
+
+def icon_winter() -> Canvas:
+    """A six-armed snowflake."""
+    c = Canvas(12, 12)
+    c.vline(6, 0, 11, S["ice"])
+    for i in range(1, 6):
+        for x, y in ((6 - i, 6 - i // 2 - (1 if i % 2 else 0)), (6 + i, 6 - i // 2 - (1 if i % 2 else 0)),
+                     (6 - i, 6 + i // 2), (6 + i, 6 + i // 2)):
+            if 0 <= x < 12 and 0 <= y < 12:
+                c.px(x, y, S["ice"])
+    for x, y in ((5, 1), (7, 1), (5, 10), (7, 10), (1, 2), (10, 2), (1, 9), (10, 9)):
+        c.px(x, y, S["ice"])
+    c.px(6, 6, S["ice_dark"])
+    c.outline(S["ice_dark"])
+    return c
+
+
 def main() -> None:
+    for name, draw in (("spring", icon_spring), ("summer", icon_summer), ("autumn", icon_autumn), ("winter", icon_winter)):
+        draw().save(f"icons/season_{name}.png", UI_SCALE)
     tile_lake().save("tiles/lake.png")
     tile_mountain().save("tiles/mountain.png")
     tile_steppe().save("tiles/steppe.png")
