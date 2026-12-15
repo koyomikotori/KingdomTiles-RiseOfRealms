@@ -150,8 +150,16 @@ func fraction_alive() -> float:
 
 ## The front-most row that still has active units, or -1 when none.
 func front_row() -> int:
+	# Called many times a tick: no filtered array (M19b, eight nations fight more battles).
 	var best := -1
-	for unit in active_units():
-		if best == -1 or unit.row < best:
+	for unit in units:
+		if unit.is_active() and (best == -1 or unit.row < best):
 			best = unit.row
 	return best
+
+
+func has_active() -> bool:
+	for unit in units:
+		if unit.is_active():
+			return true
+	return false

@@ -1579,3 +1579,29 @@ Phần còn lại của M18f-b2 chia đôi: **b2b** (phần này: quan hệ, hò
 - Đồng minh cho mượn đường không trừ quan hệ vì ta gây chiến; các gia tộc khác vẫn trừ như cũ.
 - Mất đường giữa cuộc chiến: chiến tranh vẫn còn nhưng không tấn công được; xin mượn đường lại qua một đồng minh khác (hoặc liên minh lại) hay nghị hòa.
 - Sự kiện chiến tranh với gia tộc đang đánh ta chỉ xảy ra với gia tộc giáp ranh.
+
+## 44. Thiên hạ rộng hơn: 8 nước, 45 trấn (M19b, đã chốt thiết kế)
+
+### Bản đồ
+- **9 vùng × 5 trấn = 45 trấn**, xếp **3×3**. Vùng của ta ở **góc trên-trái** như cũ; 8 vùng còn lại là 8 nước (xáo nước nào ở vùng nào mỗi ván).
+- Vị trí trấn và đường đi **đặt tay, cố định** như bản đồ hiện nay: mỗi vùng một hình riêng, đường chỉ nối trấn gần nhau (một đường = một lượt hành quân), không chéo nhau; kinh đô mỗi nước chỉ nối với trấn trong vùng mình.
+- **Hiển thị:** giữ cỡ trấn, cờ, chữ như cũ. Bản đồ lớn hơn màn hình: **kéo** (chuột / ngón tay) để di chuyển, **con lăn / chụm hai ngón** để thu phóng (có giới hạn nhỏ nhất là thấy cả bản đồ). Mở ra ở vùng của ta; chọn một trấn hay đạo quân ở xa thì bản đồ trượt tới đó.
+
+### Các nước
+- 5 nước cũ giữ nguyên. Thêm 3 nước, dùng lính sẵn có:
+  - **Thanh Khâu Quốc** — đao thuẫn + nỏ (thủ vững).
+  - **Hắc Phong Quốc** — kỵ cung + trường thương (cơ động).
+  - **Bạch Ngọc Quốc** — quân tinh nhuệ trộn đủ loại.
+- Mỗi nước mới có tên kinh đô, 4 trấn, màu cờ riêng (và màu thay thế khi trùng màu ta).
+- **Sức mạnh theo khoảng cách:** vẫn 3 bậc. Nước cách 1 bước yếu nhất, cách 2 bước vừa, cách **3 và 4 bước** mạnh nhất (bậc 4 = bậc 3): ván cuối dài hơn chứ không khó hơn.
+
+### Quân ta
+- Số tướng tối đa ở giai đoạn Thiên hạ: **12** (cũ 9). Cờ đạo quân thêm 3 màu.
+
+### Bản lưu
+- Bản lưu **đang ở giai đoạn Thiên hạ** với bản đồ 5 nước **không tải được** nữa (báo rõ lý do ở ô lưu). Bản lưu trước giai đoạn Thiên hạ tải bình thường; khi vào Thiên hạ sẽ dùng bản đồ mới.
+
+### Ghi chú khi code (M19b)
+- Giữ giới hạn đạo quân mỗi nước và giới hạn đơn vị mỗi trận (§39); đo thời gian kết thúc lượt với 8 nước AI để không lag.
+- Khối liên minh đầu giai đoạn, số nước khởi binh, chư hầu quy phục, ly gián: giữ luật cũ, chỉ chỉnh số theo 8 nước nếu chơi thử thấy cần.
+- Màn "Phân Chia Thiên Hạ" vẽ lại cho 3×3.

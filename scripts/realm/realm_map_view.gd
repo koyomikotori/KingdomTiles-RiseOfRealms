@@ -10,6 +10,9 @@ extends Control
 ## announced drawn as a red dashed line with an arrow; the number under a town counts its garrison
 ## and armies.
 ## A click on a town emits `town_clicked`. Read-only: the screen decides what a click does.
+## M19b (GDD §44): the 3 × 3 map is bigger than the view: drag (mouse or finger) to move it, the
+## wheel / a pinch / a trackpad gesture to zoom between the whole map (MIN_ZOOM) and MAX_ZOOM; it
+## opens at DEFAULT_ZOOM on the kingdom's capital.
 
 signal town_clicked(town: int)
 
@@ -31,6 +34,8 @@ const SELECTED_COLOR := Color(0.85, 0.6, 0.12)
 const MOVE_COLOR := Color(0.2, 0.6, 0.25)
 const ATTACK_COLOR := Color(0.8, 0.15, 0.1)
 const LABEL_OUTLINE := Color(0.96, 0.92, 0.8, 0.9)
+## Town names of the bloc against us (M19b: instead of a "Khối chống ta" line under the capital).
+const BLOC_LABEL_COLOR := Color(0.78, 0.08, 0.06)
 const LABEL_FONT_SIZE := 13
 const SMALL_FONT_SIZE := 11
 ## Garrison numbers under enemy towns.
@@ -49,6 +54,20 @@ const ORDER_SPEED := 22.0
 const ORDER_BLINK := 0.9
 ## Room between our armies' flags.
 const FLAG_STEP := 26.0
+## Zoom over the scale that fits the whole map; a wheel step; a press moving farther is a drag.
+const MIN_ZOOM := 1.0
+const MAX_ZOOM := 2.2
+const DEFAULT_ZOOM := 1.5
+const WHEEL_ZOOM := 1.15
+const DRAG_SLOP := 8.0
+
+var zoom := DEFAULT_ZOOM
+## The map point (map units) shown in the middle of the view.
+var center := Vector2.ZERO
+var _placed := false
+var _pressing := false
+var _dragging := false
+var _press_position := Vector2.ZERO
 
 var _time := 0.0
 
@@ -68,7 +87,18 @@ var _badge_box: StyleBoxFlat
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	resized.connect(queue_redraw)
+	clip_contents = true
+	resized.connect(func() -> void:
+		if not _placed and size.x > 0.0:
+			_placed = true
+			focus_town(Realm.HOME_CAPITAL)
+		_clamp_center()
+		queue_redraw())
+	var touch := get_node_or_null("/root/TouchInput")
+	if touch != null:
+		touch.pinched.connect(func(at: Vector2, factor: float) -> void:
+			if is_visible_in_tree() and get_global_rect().has_point(at):
+				zoom_at(at - global_position, factor))
 
 
 ## Order lines move: redraw while any army has an order.
@@ -91,14 +121,55 @@ static func order_color(order: StringName) -> Color:
 	return MOVE_COLOR
 
 
-## Map units → view: the whole map fitted and centered.
-func _scale() -> float:
+## Map units → view: the scale that fits the whole map, × zoom.
+func _fit_scale() -> float:
 	var full := RealmMap.MAP_SIZE + PAD * 2.0
 	return minf(size.x / full.x, size.y / full.y)
 
 
+func _scale() -> float:
+	return _fit_scale() * zoom
+
+
 func _origin() -> Vector2:
-	return (size - RealmMap.MAP_SIZE * _scale()) * 0.5
+	return size * 0.5 - center * _scale()
+
+
+## Shows `town` in the middle of the view (as far as the map's edges allow).
+func focus_town(town: int) -> void:
+	center = RealmMap.position(town)
+	_clamp_center()
+	queue_redraw()
+
+
+## Zooms by `factor` keeping the map point under `view_position` in place.
+func zoom_at(view_position: Vector2, factor: float) -> void:
+	if _scale() <= 0.0:
+		return
+	var point := (view_position - _origin()) / _scale()
+	zoom = clampf(zoom * factor, MIN_ZOOM, MAX_ZOOM)
+	center = point - (view_position - size * 0.5) / _scale()
+	_clamp_center()
+	queue_redraw()
+
+
+func pan(view_relative: Vector2) -> void:
+	if _scale() <= 0.0:
+		return
+	center -= view_relative / _scale()
+	_clamp_center()
+	queue_redraw()
+
+
+## The map (with its PAD) never leaves the view: a side smaller than the view stays centered.
+func _clamp_center() -> void:
+	if _scale() <= 0.0:
+		return
+	var half := size * 0.5 / _scale()
+	for axis in 2:
+		var low := -PAD[axis] + half[axis]
+		var high := RealmMap.MAP_SIZE[axis] + PAD[axis] - half[axis]
+		center[axis] = RealmMap.MAP_SIZE[axis] * 0.5 if low > high else clampf(center[axis], low, high)
 
 
 func town_at(view_position: Vector2) -> int:
@@ -121,11 +192,36 @@ func town_screen_position(town: int) -> Vector2:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var town := town_at(event.position)
-		if town >= 0:
-			town_clicked.emit(town)
-			accept_event()
+	if event is InputEventMouseButton and event.pressed \
+			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		zoom_at(event.position, WHEEL_ZOOM if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / WHEEL_ZOOM)
+		accept_event()
+		return
+	if event is InputEventMagnifyGesture:
+		zoom_at(event.position, event.factor)
+		accept_event()
+		return
+	var press: bool = (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT) \
+			or event is InputEventScreenTouch
+	if press and event.pressed:
+		_pressing = true
+		_dragging = false
+		_press_position = event.position
+		accept_event()
+	elif press and _pressing:
+		_pressing = false
+		if not _dragging:
+			var town := town_at(event.position)
+			if town >= 0:
+				town_clicked.emit(town)
+		_dragging = false
+		accept_event()
+	elif (event is InputEventMouseMotion or event is InputEventScreenDrag) and _pressing:
+		# Two fingers pinch; they do not drag.
+		if Touch.fingers() < 2 and (_dragging or event.position.distance_to(_press_position) > DRAG_SLOP):
+			_dragging = true
+			pan(event.relative)
+		accept_event()
 
 
 func _draw() -> void:
@@ -161,17 +257,22 @@ func _territory_texture() -> ImageTexture:
 	var cells := Vector2i((RealmMap.MAP_SIZE / TERRITORY_CELL).ceil())
 	var owner := PackedInt32Array()
 	owner.resize(cells.x * cells.y)
-	for y in cells.y:
-		for x in cells.x:
-			var point := (Vector2(x, y) + Vector2(0.5, 0.5)) * TERRITORY_CELL
-			var best := -1
-			var best_distance := TERRITORY_REACH
-			for town in RealmMap.TOWN_COUNT:
-				var distance := point.distance_to(RealmMap.position(town))
-				if distance < best_distance:
-					best = town
-					best_distance = distance
-			owner[y * cells.x + x] = best
+	owner.fill(-1)
+	var nearest := PackedFloat32Array()
+	nearest.resize(cells.x * cells.y)
+	nearest.fill(TERRITORY_REACH)
+	# Each town only reaches the cells within TERRITORY_REACH (M19b: 45 towns on a bigger map).
+	var reach := ceili(TERRITORY_REACH / TERRITORY_CELL)
+	for town in RealmMap.TOWN_COUNT:
+		var at := RealmMap.position(town)
+		var cell := Vector2i(at / TERRITORY_CELL)
+		for y in range(maxi(cell.y - reach, 0), mini(cell.y + reach + 1, cells.y)):
+			for x in range(maxi(cell.x - reach, 0), mini(cell.x + reach + 1, cells.x)):
+				var distance := ((Vector2(x, y) + Vector2(0.5, 0.5)) * TERRITORY_CELL).distance_to(at)
+				var index := y * cells.x + x
+				if distance < nearest[index]:
+					nearest[index] = distance
+					owner[index] = town
 	var image := Image.create(cells.x, cells.y, false, Image.FORMAT_RGBA8)
 	for y in cells.y:
 		for x in cells.x:
@@ -302,11 +403,13 @@ func _draw_town_labels(town: Realm.Town) -> void:
 	var banner := realm.owner_color(town, player_color)
 	var font := ThemeDB.fallback_font
 	var label := ("♛ " if town.is_capital() else "") + town.name
-	_text(font, center + Vector2(0, 30), label, LABEL_FONT_SIZE, UiPalette.TEXT)
+	var in_bloc := town.owner != Realm.PLAYER and realm.diplomacy.in_bloc(town.owner)
+	_text(font, center + Vector2(0, 30), label, LABEL_FONT_SIZE, BLOC_LABEL_COLOR if in_bloc else UiPalette.TEXT)
 	if town.owner != Realm.PLAYER:
 		_badge(font, center + Vector2(0, 47), "⚔ %d" % realm.town_soldiers(town), banner)
-		# A nation's pact with us under its capital (GDD §37); plain war says nothing.
-		if town.is_capital() and town.owner != Realm.REBELS and realm.nations[town.owner].capital() == town.id:
+		# A nation's pact with us under its capital (GDD §37); plain war and the bloc (red names) say nothing.
+		if town.is_capital() and town.owner != Realm.REBELS and realm.nations[town.owner].capital() == town.id \
+				and not in_bloc:
 			var status := realm.diplomacy.status_text(town.owner)
 			if status != "Chiến tranh":
 				var hostile := realm.diplomacy.at_war(Realm.PLAYER, town.owner)

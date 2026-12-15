@@ -12,6 +12,8 @@ extends Control
 
 signal closed
 
+## The bloc against us in the nation list: red names on the brown buttons (M19b).
+const BLOC_TEXT_COLOR := Color(1.0, 0.42, 0.36)
 ## The side panel's fixed width: what it shows never changes the map's size.
 const PANEL_WIDTH := 400.0
 const ROSTER_PORTRAIT := 0.4
@@ -113,6 +115,7 @@ func select_town(town: int) -> void:
 	var here := _state.realm.forces_at(town)
 	_force = here[0] if not here.is_empty() else null
 	_siege_target = -1
+	_map.focus_town(town)
 	_refresh()
 
 
@@ -220,7 +223,9 @@ func _fill_nations() -> void:
 		return
 	_panel.add_child(_line("Các nước", 14, UiPalette.HEADER))
 	for nation in nations:
-		var text := "%s · %s · %+d" % [nation.name, dip.status_text(nation.id), dip.relation(Realm.PLAYER, nation.id)]
+		# The bloc against us shows as a red name, not as a status (M19b).
+		var status := "Chiến tranh" if dip.in_bloc(nation.id) else dip.status_text(nation.id)
+		var text := "%s · %s · %+d" % [nation.name, status, dip.relation(Realm.PLAYER, nation.id)]
 		if nation.submitted:
 			text = "%s · Chư hầu · trung thành %d" % [nation.name, nation.loyalty]
 		var button := _button(text,
@@ -233,6 +238,9 @@ func _fill_nations() -> void:
 		button.add_theme_font_size_override("font_size", 13)
 		button.custom_minimum_size.y = 32
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if dip.in_bloc(nation.id) and not nation.submitted:
+			for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+				button.add_theme_color_override(key, BLOC_TEXT_COLOR)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
 		row.add_child(_swatch(nation.color))
@@ -733,6 +741,8 @@ func _select_force(force: Realm.Force) -> void:
 	_force = force
 	_town = force.town
 	_siege_target = -1
+	# M19b: the map is bigger than the view; an army picked from the list is brought into view.
+	_map.focus_town(force.town)
 	_refresh()
 
 

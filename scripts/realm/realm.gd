@@ -38,7 +38,8 @@ const HOME: StringName = &"home"
 ## `army` its id; fought at the start of the next turn like a siege.
 const INTERCEPT: StringName = &"intercept"
 ## Save format of the realm: 2 = halved garrisons and nation armies (M18f-b1).
-const SAVE_VERSION := 2
+## 3 = the 3 × 3 map of 45 towns (M19b); older realms are refused by SaveSystem.
+const SAVE_VERSION := 3
 
 const PLAYER: StringName = &"player"
 ## The owner of a town that rose against us after its nation was destroyed.
@@ -46,14 +47,15 @@ const REBELS: StringName = &"rebels"
 const REBEL_NAME := "Quân nổi loạn"
 const REBEL_COLOR := Color(0.42, 0.36, 0.3)
 const HOME_CAPITAL := RealmMap.HOME_REGION * RealmMap.TOWNS_PER_REGION + RealmMap.CAPITAL
-## Generals the kingdom may keep in the realm phase (GDD §33: 3 → 9).
-const MAX_GENERALS := 9
+## Generals the kingdom may keep in the realm phase (GDD §33: 3 → 9; 12 from M19b).
+const MAX_GENERALS := 12
 const MAX_ARMY_SQUADS := 20
 ## Each army's own flag color (Force.flag), told apart on the map and in the lists; MAX_GENERALS of them.
 const FLAG_COLORS: Array[Color] = [Color(0.96, 0.78, 0.12), Color(0.12, 0.78, 0.88), Color(0.95, 0.4, 0.75),
 		Color(0.5, 0.85, 0.2), Color(0.98, 0.52, 0.1), Color(0.97, 0.97, 0.95), Color(0.28, 0.4, 0.98),
-		Color(0.6, 0.3, 0.9), Color(0.2, 0.2, 0.24)]
-## Garrison soldiers of a town by its region's distance from the kingdom (1 … 3).
+		Color(0.6, 0.3, 0.9), Color(0.2, 0.2, 0.24), Color(0.85, 0.15, 0.15), Color(0.55, 0.35, 0.15),
+		Color(0.55, 0.9, 0.75)]
+## Garrison soldiers of a town by its region's distance from the kingdom (1 … 3; farther = 3).
 const GARRISON_BY_DISTANCE: Array[int] = [0, 110, 160, 220]
 const CAPITAL_GARRISON := 2.0
 const GARRISON_REGEN := 0.1
@@ -302,7 +304,8 @@ static func town_name(nation_id: StringName, town: int) -> String:
 
 
 static func garrison_for(town: int, scale: float) -> int:
-	var base := GARRISON_BY_DISTANCE[RealmMap.region_distance(RealmMap.region_of(town))] * scale
+	var distance := mini(RealmMap.region_distance(RealmMap.region_of(town)), GARRISON_BY_DISTANCE.size() - 1)
+	var base := GARRISON_BY_DISTANCE[distance] * scale
 	return roundi(base * (CAPITAL_GARRISON if RealmMap.is_capital(town) else 1.0))
 
 

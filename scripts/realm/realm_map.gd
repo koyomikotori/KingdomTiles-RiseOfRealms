@@ -1,21 +1,21 @@
 class_name RealmMap
 extends RefCounted
-## The fixed map of the realm phase (Phân Chia Thiên Hạ, GDD §33, M18f-a; redrawn in M18g): six
-## regions of five towns, the kingdom always in region 0 (top-left). Towns are placed by hand so
+## The fixed map of the realm phase (Phân Chia Thiên Hạ, GDD §33, M18f-a; redrawn in M18g; grown to
+## 3 × 3 in M19b, GDD §44): nine regions of five towns, the kingdom always in region 0 (top-left). Towns are placed by hand so
 ## each region has its own shape, and ROADS only join towns that are close (114–162 map units), so
 ## one road is one turn's march everywhere and a far town takes several. Which nation sits in which
-## of the other five regions is shuffled each game (Realm.start). Also the five nations' fixed data
+## of the other eight regions is shuffled each game (Realm.start). Also the eight nations' fixed data
 ## (NATIONS).
 ##
 ## Towns are numbered region × TOWNS_PER_REGION + slot; the slot names are only rough directions
 ## inside the region. Positions are in map units (MAP_SIZE), for RealmMapView.
 
-const REGIONS := 6
+const REGIONS := 9
 const TOWNS_PER_REGION := 5
 const TOWN_COUNT := REGIONS * TOWNS_PER_REGION
-## Regions laid out 3 × 2 for their distance from the kingdom (region_distance).
-const GRID := Vector2i(3, 2)
-const MAP_SIZE := Vector2(980, 650)
+## Regions laid out 3 × 3 for their distance from the kingdom (region_distance).
+const GRID := Vector2i(3, 3)
+const MAP_SIZE := Vector2(980, 990)
 ## Slots: north, west, capital, east, south.
 enum Slot { NORTH, WEST, CAPITAL, EAST, SOUTH }
 const CAPITAL := Slot.CAPITAL
@@ -27,6 +27,9 @@ const POSITIONS: Array[Vector2] = [
 	Vector2(60, 400), Vector2(120, 520), Vector2(230, 440), Vector2(330, 360), Vector2(250, 580),
 	Vector2(450, 380), Vector2(380, 500), Vector2(510, 490), Vector2(640, 400), Vector2(560, 600),
 	Vector2(760, 390), Vector2(700, 520), Vector2(830, 480), Vector2(920, 400), Vector2(880, 590),
+	Vector2(180, 700), Vector2(70, 790), Vector2(200, 820), Vector2(310, 740), Vector2(150, 930),
+	Vector2(470, 720), Vector2(400, 830), Vector2(530, 840), Vector2(640, 750), Vector2(500, 950),
+	Vector2(800, 700), Vector2(745, 835), Vector2(865, 825), Vector2(940, 730), Vector2(820, 945),
 ]
 ## Every road (lower id first): the shortest pairs that cross no other road, none longer than 165.
 const ROADS: Array[Vector2i] = [
@@ -38,11 +41,17 @@ const ROADS: Array[Vector2i] = [
 	Vector2i(18, 20), Vector2i(18, 21), Vector2i(19, 21), Vector2i(20, 21), Vector2i(20, 22),
 	Vector2i(21, 22), Vector2i(22, 23), Vector2i(22, 24), Vector2i(23, 25), Vector2i(23, 26), Vector2i(24, 26),
 	Vector2i(25, 26), Vector2i(25, 27), Vector2i(25, 28), Vector2i(26, 27), Vector2i(27, 28), Vector2i(27, 29),
+	# M19b: the bottom row (picked the same way: shortest first, no crossing, none passing a town).
+	Vector2i(19, 30), Vector2i(24, 35), Vector2i(29, 40), Vector2i(29, 43), Vector2i(30, 31), Vector2i(30, 32),
+	Vector2i(30, 33), Vector2i(31, 32), Vector2i(31, 34), Vector2i(32, 33), Vector2i(32, 34), Vector2i(33, 35),
+	Vector2i(33, 36), Vector2i(35, 36), Vector2i(35, 37), Vector2i(36, 37), Vector2i(36, 39), Vector2i(37, 38),
+	Vector2i(37, 39), Vector2i(38, 41), Vector2i(40, 41), Vector2i(40, 42), Vector2i(40, 43), Vector2i(41, 42),
+	Vector2i(41, 44), Vector2i(42, 43), Vector2i(42, 44),
 ]
 ## The kingdom's region.
 const HOME_REGION := 0
 
-## The five nations (GDD §33a): name, banner color (and another when the player's color is too
+## The eight nations (GDD §33a; the last three from M19b, GDD §44): name, banner color (and another when the player's color is too
 ## close), the four other towns' names (slots N, W, E, S) and the capital's, and the units they
 ## favor at each strength (index = distance from the kingdom − 1).
 const NATIONS: Array[Dictionary] = [
@@ -71,6 +80,22 @@ const NATIONS: Array[Dictionary] = [
 		"trait": "Võ tăng, trường thương",
 		"special": [{"monk": 1.0, "elite_spearman": 1.0}, {"elite_monk": 1.0, "royal_pikeguard": 1.0},
 				{"royal_monk": 1.0, "royal_pikeguard": 1.0}]},
+	{"id": &"thanh_khau", "name": "Thanh Khâu Quốc", "color": Color(0.12, 0.55, 0.42), "alt": Color(0.3, 0.62, 0.2),
+		"capital": "Thanh Khâu Thành", "towns": ["Hồ Ly Sơn", "Bích Lĩnh", "Thạch Thuẫn", "Cửu Vĩ Cốc"],
+		"trait": "Đao thuẫn, nỏ binh",
+		"special": [{"shield_veteran": 1.0, "crossbow_pro": 1.0}, {"shield_guard": 1.0, "crossbow_elite": 1.0},
+				{"shield_guard": 1.0, "crossbow_elite": 1.0}]},
+	{"id": &"hac_phong", "name": "Hắc Phong Quốc", "color": Color(0.17, 0.17, 0.21), "alt": Color(0.36, 0.3, 0.28),
+		"capital": "Phong Thành", "towns": ["Hắc Thủy", "Ưng Sơn", "Lang Nha", "Phong Khẩu"],
+		"trait": "Kỵ cung, trường thương",
+		"special": [{"horse_archer": 1.0, "elite_spearman": 1.0}, {"elite_horse_archer": 1.0, "elite_spearman": 1.0},
+				{"royal_horse_archer": 1.0, "royal_pikeguard": 1.0}]},
+	{"id": &"bach_ngoc", "name": "Bạch Ngọc Quốc", "color": Color(0.88, 0.88, 0.82), "alt": Color(0.6, 0.78, 0.76),
+		"capital": "Ngọc Kinh", "towns": ["Bạch Lộ", "Ngọc Hà", "Tuyết Kiều", "Minh Châu"],
+		"trait": "Tinh nhuệ đủ loại",
+		"special": [{"elite_swordsman": 1.0, "elite_archer": 1.0, "light_cavalry": 1.0},
+				{"royal_swordguard": 1.0, "marksman_archer": 1.0, "lancer_cavalry": 1.0},
+				{"royal_swordguard": 1.0, "marksman_archer": 1.0, "heavy_cavalry": 1.0, "elite_musketeer": 1.0}]},
 ]
 ## Banner colors closer than this to the player's switch to their "alt".
 const COLOR_CLASH := 0.25
@@ -96,7 +121,8 @@ static func region_cell(region: int) -> Vector2i:
 	return Vector2i(region % GRID.x, region / GRID.x)
 
 
-## Steps between a region and the kingdom's (1 … 3): the nations' strength grows with it.
+## Steps between a region and the kingdom's (1 … 4): the nations' strength grows with it (the
+## tables stop at 3: the far corner is as strong as 3 steps, M19b).
 static func region_distance(region: int) -> int:
 	var cell := region_cell(region)
 	return cell.x + cell.y

@@ -58,7 +58,7 @@ func _squads(state: KingdomState, unit_id: StringName, count: int, xp: float = 0
 
 
 func test_the_map_is_fixed_and_connected() -> void:
-	check_eq(RealmMap.TOWN_COUNT, 30, "Us and five nations, five towns each")
+	check_eq(RealmMap.TOWN_COUNT, 45, "Us and eight nations, five towns each (M19b)")
 	var seen := {Realm.HOME_CAPITAL: true}
 	var queue: Array[int] = [Realm.HOME_CAPITAL]
 	while not queue.is_empty():
@@ -66,7 +66,7 @@ func test_the_map_is_fixed_and_connected() -> void:
 			if not seen.has(other):
 				seen[other] = true
 				queue.append(other)
-	check_eq(seen.size(), 30, "Every town is reachable by road")
+	check_eq(seen.size(), RealmMap.TOWN_COUNT, "Every town is reachable by road")
 	for town in RealmMap.TOWN_COUNT:
 		for other in RealmMap.neighbors(town):
 			check(RealmMap.neighbors(other).has(town), "Roads go both ways")
@@ -75,8 +75,8 @@ func test_the_map_is_fixed_and_connected() -> void:
 				check_eq(RealmMap.region_of(other), RealmMap.region_of(town), "A capital is reached through its own towns")
 	check_eq(RealmMap.region_distance(0), 0, "The kingdom")
 	check_eq([RealmMap.region_distance(1), RealmMap.region_distance(3)], [1, 1], "Two near nations")
-	check_eq(RealmMap.region_distance(5), 3, "The far corner")
-	check_eq(RealmMap.NATIONS.size(), 5, "Five nations")
+	check_eq(RealmMap.region_distance(8), 4, "The far corner")
+	check_eq(RealmMap.NATIONS.size(), 8, "Eight nations")
 
 
 func test_starting_the_realm() -> void:
@@ -94,8 +94,8 @@ func test_starting_the_realm() -> void:
 	check_eq(joined.size(), 2, "Both allies asked to join")
 	check(state.diplomacy.clans.values().all(func(clan) -> bool: return clan.annexed), "Every clan annexed")
 	check(state.realm.active and not state.can_start_realm(), "Started once")
-	check_eq(state.generals.max_generals, 9, "Nine generals now")
-	check_eq(state.realm.towns.size(), 30, "30 towns")
+	check_eq(state.generals.max_generals, Realm.MAX_GENERALS, "Twelve generals now")
+	check_eq(state.realm.towns.size(), 45, "45 towns")
 	check_eq(state.realm.count_owned(Realm.PLAYER), 5, "Our five towns")
 	check_eq(state.realm.towns[Realm.HOME_CAPITAL].name, state.kingdom_name, "The capital is the kingdom")
 	check_eq(state.realm.captured_towns().size(), 0, "Nothing captured yet")
@@ -477,7 +477,7 @@ func test_the_realm_is_saved() -> void:
 	var copy := _state(9)
 	copy.load_save(data)
 	check(copy.realm.active, "Still in the realm phase")
-	check_eq(copy.generals.max_generals, 9, "Nine generals")
+	check_eq(copy.generals.max_generals, Realm.MAX_GENERALS, "Twelve generals")
 	for i in RealmMap.TOWN_COUNT:
 		check_eq([copy.realm.towns[i].owner, copy.realm.towns[i].garrison, copy.realm.towns[i].name],
 				[state.realm.towns[i].owner, state.realm.towns[i].garrison, state.realm.towns[i].name], "Town %d" % i)
