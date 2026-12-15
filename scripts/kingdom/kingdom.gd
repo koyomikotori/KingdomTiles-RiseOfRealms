@@ -11,6 +11,11 @@ const ACHIEVEMENT_LAYER := 70
 const END_TURN_TEXT := "Kết thúc lượt (Enter)"
 const HAND_HINT := "Chọn một mảnh (hoặc phím 1–3) rồi bấm lên bản đồ. Mảnh không xoay được. Đặt đè lên đất cũ sẽ thay địa hình ô đó."
 const HAND_HINT_TOUCH := "Chọn một mảnh rồi chạm lên bản đồ và bấm Đặt. Mảnh không xoay được. Đặt đè lên đất cũ sẽ thay địa hình ô đó."
+## The hold slot and the next turn's pieces under the hand (M20a, GDD §45a): smaller tiles.
+const HOLD_CELL := 14
+const UPCOMING_CELL := 12
+const HOLD_EMPTY_TEXT := "Trống"
+const HOLD_TOOLTIP := "Ô Giữ: chọn một mảnh rồi bấm vào đây (phím H) để giữ nó sang lượt sau (mảnh trên tay mất khi hết lượt).\nBấm khi không chọn mảnh nào để lấy mảnh đang giữ ra dùng."
 const TOUCH_TEXT_WIDTH := 300.0
 const TOUCH_BUTTON_SIZE := Vector2(110, 48)
 ## Short titles: four tabs of equal width share the 340 px side panel (_build_tab_buttons).
@@ -37,6 +42,9 @@ const CHANGE_DOWN := Color(1.0, 0.5, 0.42)
 const CHANGE_NONE := Color(0.88, 0.8, 0.66)
 ## Hand index of the selected piece, or NO_SELECTION.
 var _selected := NO_SELECTION
+var _hold_box: HBoxContainer
+var _hold_slot: VBoxContainer
+var _upcoming_row: HBoxContainer
 ## Building chosen in the build tab, or NO_BUILDING. Never set together with _selected.
 var _selected_building := NO_BUILDING
 ## Origin of the building being moved (picked in its BuildingWindow), or NO_MOVE.
@@ -246,6 +254,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_1, KEY_2, KEY_3:
 			tabs.current_tab = 0
 			_toggle_selection(event.keycode - KEY_1)
+		KEY_H:
+			tabs.current_tab = 0
+			_on_hold_pressed()
 		KEY_ENTER, KEY_KP_ENTER:
 			_on_end_turn_pressed()
 
@@ -1096,7 +1107,110 @@ func _toggle_building(building_id: StringName) -> void:
 	_update_ghost()
 
 
+## The hold slot: puts the selected piece in it (swapping with the held one), or, with nothing
+## selected, brings the held piece back to the hand and selects it (M20a; once unlocked).
+func _on_hold_pressed() -> void:
+	if not state.hand.hold_unlocked:
+		return
+	if _selected != NO_SELECTION:
+		var index := _selected
+		_selected = NO_SELECTION
+		state.hand.hold(index)
+		placement_status.text = "Đã cất mảnh vào ô Giữ: nó còn đó sang lượt sau."
+	elif state.hand.held != null:
+		_select(state.hand.take_held())
+	else:
+		placement_status.text = "Chọn một mảnh trước rồi bấm ô Giữ."
+
+
+func _ensure_hold_section() -> void:
+	if _hold_box != null:
+		return
+	# One row: the hold slot on the left, the next turn's pieces on the right.
+	var tab := $UI/SidePanel/Margin/VBox/Tabs/PiecesTab
+	_hold_box = HBoxContainer.new()
+	_hold_box.add_theme_constant_override("separation", 10)
+	tab.add_child(_hold_box)
+	_hold_slot = VBoxContainer.new()
+	_hold_slot.add_theme_constant_override("separation", 2)
+	_hold_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hold_box.add_child(_hold_slot)
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 2)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.size_flags_stretch_ratio = 2.2
+	_hold_box.add_child(right)
+	right.add_child(_small_label("Lượt sau:"))
+	_upcoming_row = HBoxContainer.new()
+	_upcoming_row.add_theme_constant_override("separation", 4)
+	right.add_child(_upcoming_row)
+
+
+func _small_label(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 12)
+	return label
+
+
+func _rebuild_hold_section() -> void:
+	_ensure_hold_section()
+	for row in [_hold_slot, _upcoming_row]:
+		for child in row.get_children():
+			row.remove_child(child)
+			child.queue_free()
+	# Locked at first (M20a): hidden until the hold or the preview is unlocked.
+	_hold_box.visible = state.hand.hold_unlocked or state.hand.preview_count > 0
+	_hold_slot.visible = state.hand.hold_unlocked
+	_upcoming_row.get_parent().visible = state.hand.preview_count > 0
+	if not _hold_box.visible:
+		return
+	_hold_slot.add_child(_small_label(Touch.keys("Giữ (H):")))
+	var slot: Button
+	if state.hand.held != null:
+		var card := PieceCard.new()
+		card.setup(state.hand.held, _terrains, _shape_name(state.hand.held), HOLD_CELL)
+		card.toggle_mode = false
+		card.tooltip_text = HOLD_TOOLTIP + "\n" + card.tooltip_text
+		slot = card
+	else:
+		slot = Button.new()
+		slot.text = HOLD_EMPTY_TEXT
+		slot.tooltip_text = HOLD_TOOLTIP
+		slot.add_theme_font_size_override("font_size", 12)
+		slot.focus_mode = Control.FOCUS_NONE
+	slot.custom_minimum_size.y = HOLD_CELL * 3 + PieceCard.CARD_PADDING
+	slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slot.pressed.connect(_on_hold_pressed)
+	_hold_slot.add_child(slot)
+	for i in state.hand.upcoming.size():
+		var piece := state.hand.upcoming[i]
+		var card: Button
+		if i < state.hand.preview_count:
+			var piece_card := PieceCard.new()
+			piece_card.setup(piece, _terrains, _shape_name(piece), UPCOMING_CELL)
+			piece_card.toggle_mode = false
+			piece_card.tooltip_text = "Lượt sau. " + piece_card.tooltip_text
+			card = piece_card
+		else:
+			# Not seen yet: more of the next turn opens later.
+			card = Button.new()
+			card.text = "?"
+			card.tooltip_text = "Chưa xem được mảnh này."
+			card.custom_minimum_size.y = UPCOMING_CELL * 3 + PieceCard.CARD_PADDING
+		card.disabled = true
+		card.focus_mode = Control.FOCUS_NONE
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_upcoming_row.add_child(card)
+
+
+func _shape_name(piece: LandPiece) -> String:
+	var shape := _shapes.get(piece.shape_id) as PieceShapeData
+	return shape.display_name if shape != null else String(piece.shape_id)
+
+
 func _rebuild_piece_cards() -> void:
+	_rebuild_hold_section()
 	for child in piece_list.get_children():
 		piece_list.remove_child(child)
 		child.queue_free()

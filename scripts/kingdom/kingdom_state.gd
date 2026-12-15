@@ -98,7 +98,10 @@ var game_stats := GameStats.new()
 ## False when building upkeep could not be paid last turn; building effects pause.
 var buildings_supplied := true
 ## Castle level, 1..castle_levels.size() (GDD §8, M11c).
-var castle_level := 1
+var castle_level := 1:
+	set(value):
+		castle_level = value
+		sync_hand_unlocks()
 ## Turns left on the castle's upgrade to castle_level + 1 (GDD §8, M12d); 0 = none.
 var castle_turns := 0
 ## Tests and previews: building and upgrading finish at once instead of taking turns.
@@ -211,7 +214,28 @@ func give_starting_army() -> void:
 
 
 ## Deals the first hand. Call once after connecting signals.
+## M20a (GDD §45a): the castle opens the next turn's pieces (PREVIEW_CASTLE_LEVELS: level 2 shows
+## one, 3 two, 4 all three) and the hold slot (HOLD_CASTLE_LEVEL).
+const PREVIEW_CASTLE_LEVELS: Array[int] = [2, 3, 4]
+const HOLD_CASTLE_LEVEL := 4
+
+
+func sync_hand_unlocks() -> void:
+	if hand == null:
+		return
+	var count := 0
+	for level in PREVIEW_CASTLE_LEVELS:
+		if castle_level >= level:
+			count += 1
+	var hold := castle_level >= HOLD_CASTLE_LEVEL
+	if count != hand.preview_count or hold != hand.hold_unlocked:
+		hand.preview_count = count
+		hand.hold_unlocked = hold
+		hand.changed.emit()
+
+
 func start() -> void:
+	sync_hand_unlocks()
 	generals.refresh_candidates(castle_level, turn)
 	hand.deal_new_hand()
 	sample_history()
@@ -284,7 +308,7 @@ func setup_new_game(settings: Dictionary) -> void:
 func to_save() -> Dictionary:
 	return {"turn": turn, "buildings_supplied": buildings_supplied, "castle_level": castle_level,
 			"castle_turns": castle_turns, "board": board.to_save(),
-			"hand": hand.to_save(), "stockpile": stockpile.to_save(), "army": army.to_save(),
+			"hand": hand.to_save(), "hand_extra": hand.extra_to_save(), "stockpile": stockpile.to_save(), "army": army.to_save(),
 			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(),
 			"events": events.to_save(), "generals": generals.to_save(), "advisors": advisors.to_save(),
 			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "clan_wars": clan_wars.to_save(),
@@ -310,7 +334,8 @@ func load_save(data: Dictionary) -> void:
 	# Saves from before M11c have no castle level.
 	castle_level = clampi(int(data.get("castle_level", 1)), 1, castle_levels.size())
 	castle_turns = int(data.get("castle_turns", 0)) if castle_level < castle_levels.size() else 0
-	hand.load_save(data.hand)
+	hand.load_save(data.hand, data.get("hand_extra", {}))
+	sync_hand_unlocks()
 	stockpile.load_save(data.stockpile)
 	army.load_save(data.army, units)
 	# Saves from before M18d: the fixed map.
@@ -1131,18 +1156,31 @@ func end_turn() -> Dictionary:
 	report["castle_in_danger"] = victory.castle_in_danger(self)
 	# An event may have warned of this invasion (M16e); otherwise the clans roll as usual.
 	var invader := events.take_forced_invasion(wars)
+	var forced := invader != &""
 	if invader == &"":
 		invader = wars.pick_invader(rng)
+	var invasion: BattleSimulator = null
 	# The nations' attacks on our towns (M18f-b1) are the turn's battles, fought in the turn start.
+	if realm.pending_attacks.is_empty() and invader != &"":
+		var defenders := create_kingdom_side(invader)
+		var invaders := _invaders(invader, wars.invasion_size(invader))
+		# M20a: a clan only comes when it can win (an invasion an event warned of comes anyway),
+		# early in the game with fewer soldiers.
+		var early := Wars.is_early(turn, difficulty)
+		var dares := Wars.dares_invade(invaders, defenders, early)
+		var size := Wars.early_invasion_size(wars.invasion_size(invader), defenders.power(), early,
+				func(soldiers: int) -> float: return _invaders(invader, soldiers).power())
+		if size != wars.invasion_size(invader):
+			invaders = _invaders(invader, size)
+		morale_effects.apply(defenders, invaders, invader)
+		if forced or dares:
+			invasion = BattleSimulator.new(invaders, defenders, rng.randi())
+		else:
+			report["invasion_held_back"] = invader
 	if not realm.pending_attacks.is_empty():
 		pass
-	elif invader != &"":
-		var invaders := wars.create_clan_side(invader, wars.invasion_size(invader), units)
-		clan_officers.lead(invaders, invader, wars, difficulty)
-		var defenders := create_kingdom_side(invader)
-		morale_effects.apply(defenders, invaders, invader)
-		report["pending_invasion"] = {"clan_id": invader,
-				"simulator": BattleSimulator.new(invaders, defenders, rng.randi())}
+	elif invasion != null:
+		report["pending_invasion"] = {"clan_id": invader, "simulator": invasion}
 	elif raid != null and (events.raid_forced or rng.randf() < RaidSystem.get_raid_chance(self, raid)):
 		events.raid_forced = false
 		var bandits := RaidSystem.create_bandit_side(raid, enemy_units, turn, rng, wars.enemy_scale)
@@ -1427,6 +1465,13 @@ func get_threat() -> int:
 			annexed += 1
 	return maxi(0, board.count_owned_cells() - START_TERRITORY) / THREAT_CELLS_PER_POINT \
 			+ annexed * THREAT_PER_ANNEXED_CLAN + army.count_soldiers() / THREAT_SOLDIERS_PER_POINT
+
+## A clan's invading side of `soldiers`, led by its officers.
+func _invaders(clan_id: StringName, soldiers: int) -> BattleSide:
+	var side := wars.create_clan_side(clan_id, soldiers, units)
+	clan_officers.lead(side, clan_id, wars, difficulty)
+	return side
+
 
 ## Applies a finished invasion battle: the kingdom defended. Losing costs squads (§7.6), up to
 ## Wars.LAND_LOST_PER_DEFEAT cells on the board's edge facing the clan and Wars.INVASION_RESOURCE_LOSS of every

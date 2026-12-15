@@ -10,10 +10,10 @@ const NAMES: Array[String] = ["Dễ", "Bình thường", "Khó", "Huyền thoạ
 ## Soldiers in each enemy unit (and in each clan's army) against the standard squad size.
 const ENEMY_SCALE: Array[float] = [0.75, 1.0, 1.5, 2.0]
 const DESCRIPTIONS: Array[String] = [
-	"Quân địch mỗi đơn vị chỉ bằng 75% đơn vị tiêu chuẩn của bạn.",
-	"Quân địch mỗi đơn vị bằng 100% đơn vị tiêu chuẩn của bạn.",
-	"Quân địch mỗi đơn vị bằng 150% đơn vị tiêu chuẩn của bạn.",
-	"Quân địch mỗi đơn vị bằng 200%; tướng và mưu sĩ gia tộc yếu và vừa +1 sao.",
+	"Quân địch mỗi đơn vị chỉ bằng 75% đơn vị tiêu chuẩn của bạn. 40 lượt đầu gia tộc xâm lược nhẹ tay.",
+	"Quân địch mỗi đơn vị bằng 100% đơn vị tiêu chuẩn của bạn. 30 lượt đầu gia tộc xâm lược nhẹ tay.",
+	"Quân địch mỗi đơn vị bằng 150% đơn vị tiêu chuẩn của bạn. 20 lượt đầu gia tộc xâm lược nhẹ tay.",
+	"Quân địch mỗi đơn vị bằng 200%; tướng và mưu sĩ gia tộc yếu và vừa +1 sao. Chỉ 10 lượt chuẩn bị.",
 ]
 ## Legendary: extra stars for the officers of weak / medium clans (strong ones already have 5–6).
 const LEGENDARY_EXTRA_STARS: Dictionary[int, int] = {Wars.Tier.WEAK: 1, Wars.Tier.MEDIUM: 1}

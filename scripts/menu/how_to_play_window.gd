@@ -27,6 +27,7 @@ const PAGES := [
 	["Đất đai", [
 		"# Mảnh đất",
 		"Mỗi lượt bạn nhận 3 mảnh đất hình khối (kiểu Tetris). Mảnh không xoay được; mảnh chưa đặt sẽ bị bỏ khi hết lượt.",
+		"Thành chính cấp 2 cho xem trước 1 mảnh của lượt sau, cấp 3 xem 2 mảnh, cấp 4 xem cả 3 mảnh và mở ô Giữ (phím H: cất một mảnh sang lượt sau, giữ bao lâu cũng được).",
 		"Mảnh phải chạm cạnh lãnh thổ của bạn, hoặc đặt đè lên đất cũ. Đặt đè sẽ thay địa hình ô đó, nhưng không đè được lên thành chính và công trình.",
 		"# Địa hình",
 		"Cỏ: đất trống để xây. Ruộng: lương thực. Rừng: gỗ. Đồi đá: đá.",

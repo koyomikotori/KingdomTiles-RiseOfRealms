@@ -158,6 +158,16 @@ func front_row() -> int:
 	return best
 
 
+## A rough strength for AI decisions (M20a): every active unit's soldiers × its attack, defense
+## and range (with the commander's bonuses) × its hit points.
+func power() -> float:
+	var total := 0.0
+	for unit in units:
+		if unit.is_active():
+			total += unit.alive() * (unit.melee_attack() + unit.melee_defense() + unit.range_attack()) * unit.data.hit_points
+	return total
+
+
 func has_active() -> bool:
 	for unit in units:
 		if unit.is_active():

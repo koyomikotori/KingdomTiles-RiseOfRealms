@@ -37,8 +37,18 @@ const GROWTH_PER_TURN := 0.01
 const MAX_GROWTH := 1.0
 const INVASION_CHANCE := 0.25
 const INVASION_COOLDOWN := 3
-## Share of its current soldiers a clan sends to invade.
-const INVASION_SHARE := 0.6
+## Share of its current soldiers a clan sends to invade (M20a: all of them; was 60%).
+const INVASION_SHARE := 1.0
+## M20a (GDD §45a): a clan only invades when its side's power (BattleSide.power) is at least this
+## many times the kingdom's defenders' (they fight at home and only need to hold out).
+const INVADE_MARGIN := 1.2
+## Early in the game (turn ≤ EARLY_INVASION_TURNS by difficulty: Dễ 40, Bình thường 30, Khó 20,
+## Huyền thoại 10 turns to get ready) a clan comes only at EARLY_INVADE_MARGIN and
+## brings no more than EARLY_POWER_CAP times the defenders' power (M20a: the neighbours were
+## 1.7–2.1 times our starting army with all their soldiers).
+const EARLY_INVASION_TURNS: Array[int] = [40, 30, 20, 10]
+const EARLY_INVADE_MARGIN := 1.5
+const EARLY_POWER_CAP := 1.9
 ## Owned cells lost on the clan's edge when an invasion wins.
 const LAND_LOST_PER_DEFEAT := 6
 ## Share of each resource the invaders carry off when they win (bandits take 30%).
@@ -431,6 +441,33 @@ func pick_invader(rng: RandomNumberGenerator) -> StringName:
 
 func invasion_size(clan_id: StringName) -> int:
 	return roundi(fronts[clan_id].strength * INVASION_SHARE)
+
+
+## Whether a clan with these invaders dares to attack these defenders (M20a): otherwise it stays
+## home and regrows.
+## Whether `turn` is still in the early part of the game at `difficulty` (Difficulty.Level).
+static func is_early(turn: int, difficulty: int) -> bool:
+	return turn <= EARLY_INVASION_TURNS[clampi(difficulty, 0, EARLY_INVASION_TURNS.size() - 1)]
+
+
+static func dares_invade(invaders: BattleSide, defenders: BattleSide, early: bool = false) -> bool:
+	var margin := EARLY_INVADE_MARGIN if early else INVADE_MARGIN
+	return invaders.power() >= defenders.power() * margin
+
+
+## Soldiers to send so that the invaders' power stays under EARLY_POWER_CAP × `defenders`' early in
+## the game; `power_of(soldiers)` gives the power of a side of that many soldiers.
+static func early_invasion_size(soldiers: int, defenders: float, early: bool, power_of: Callable) -> int:
+	if not early or defenders <= 0.0:
+		return soldiers
+	var cap := defenders * EARLY_POWER_CAP
+	# A few steps: the officers' bodyguard does not shrink with the soldiers.
+	for i in 4:
+		var power: float = power_of.call(soldiers)
+		if power <= cap or soldiers <= 1:
+			break
+		soldiers = maxi(1, mini(soldiers - 1, floori(soldiers * cap / power)))
+	return soldiers
 
 
 ## The clan's soldiers as battle units, split by its army_units weights into squads.

@@ -10,14 +10,19 @@ const SELECTED_BORDER_COLOR := Color(0.6, 0.17, 0.11)
 
 var _piece: LandPiece
 var _terrains: Dictionary[StringName, TerrainData] = {}
+## Tile size of the picture: PREVIEW_CELL, smaller for the held piece and the next turn's (M20a).
+var _cell := PREVIEW_CELL
 
 
-func setup(piece: LandPiece, terrains: Dictionary[StringName, TerrainData], shape_name: String) -> void:
+func setup(piece: LandPiece, terrains: Dictionary[StringName, TerrainData], shape_name: String,
+		cell: int = PREVIEW_CELL) -> void:
 	_piece = piece
 	_terrains = terrains
+	_cell = cell
 	toggle_mode = true
 	focus_mode = Control.FOCUS_NONE
-	custom_minimum_size = Vector2(0, maxi(CARD_HEIGHT, piece.get_size().y * PREVIEW_CELL + CARD_PADDING))
+	var height := CARD_HEIGHT if cell == PREVIEW_CELL else cell * 3 + CARD_PADDING
+	custom_minimum_size = Vector2(0, maxi(height, piece.get_size().y * cell + CARD_PADDING))
 	tooltip_text = _build_tooltip(shape_name)
 	queue_redraw()
 
@@ -25,10 +30,10 @@ func setup(piece: LandPiece, terrains: Dictionary[StringName, TerrainData], shap
 func _draw() -> void:
 	if _piece == null:
 		return
-	var piece_px := Vector2(_piece.get_size() * PREVIEW_CELL)
+	var piece_px := Vector2(_piece.get_size() * _cell)
 	var top_left := (size - piece_px) * 0.5
 	for i in _piece.offsets.size():
-		var rect := Rect2(top_left + Vector2(_piece.offsets[i] * PREVIEW_CELL), Vector2.ONE * PREVIEW_CELL)
+		var rect := Rect2(top_left + Vector2(_piece.offsets[i] * _cell), Vector2.ONE * _cell)
 		if not BoardView.draw_terrain(self, rect, _piece.terrains[i]):
 			var terrain: TerrainData = _terrains.get(_piece.terrains[i])
 			draw_rect(rect, terrain.color if terrain != null else Color.MAGENTA)

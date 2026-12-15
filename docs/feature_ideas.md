@@ -161,3 +161,12 @@ Chung: chỉ cho tướng / mưu sĩ từ 3 sao trở lên, mỗi người 1 l�
 | M19a | Gia tộc đánh nhau trên bản đồ 6×6: thôn tính (gia tộc giữ nhiều ô), sự kiện cầu viện có trận thật, hưởng lợi khi họ đánh nhau, đồng minh lớn mạnh thì kiêu ("Tham vọng"), cấp thành đếm theo ô | Khó | GDD §42 (đã chốt) |
 | M19a-b | Mượn đường qua đất đồng minh để đánh gia tộc ở xa, tham chiến cùng đồng minh, gia tộc ghét ta ghét lây đồng minh và gọi ta cầu cứu | Vừa | GDD §43 (đã chốt) |
 | M19b | Giai đoạn Thiên hạ 8 nước, 45 trấn (3×3), kéo + thu phóng bản đồ, 12 tướng | Khó | GDD §44 (đã chốt) |
+
+## Đợt 4 (15/12/2026): Gameplay gốc
+
+| Milestone | Nội dung | Độ khó | Ghi chú |
+|---|---|---|---|
+| M20a | AI tính trước mới xâm lược, mang 100% quân (đầu game nhẹ hơn); giữ mảnh (thành cấp 4) + xem trước mảnh (thành cấp 2 / 3 / 4), 30 lượt chuẩn bị theo độ khó | Vừa | GDD §45a (đã chốt) |
+| M20b | Vùng 3×3 (+25%), sông / hồ, núi, thảo nguyên, 4 mùa | Vừa–khó | GDD §45b (đã chốt khung) |
+| M20c | Chỉ hàng đầu đánh, xếp hàng trước trận, hoán đổi hàng giữa trận, lệnh Đánh vòng | Khó | GDD §45c (đã chốt) |
+| M20d | Kỹ năng tướng theo vũ khí | Vừa | GDD §45d (bàn sau) |
