@@ -1,6 +1,10 @@
 class_name PieceHand
 extends RefCounted
 ## The land pieces the player can currently place.
+## M20a (GDD §45a): one piece may be kept in `held` (it is not discarded at the end of the turn,
+## for as long as the player likes), and the next turn's hand is drawn ahead into `upcoming`.
+## Both are locked at first: `hold_unlocked` and `preview_count` (0 … hand_size pieces of
+## `upcoming` shown) follow the castle level (KingdomState.sync_hand_unlocks; not saved).
 
 signal changed
 
@@ -8,6 +12,13 @@ const DEFAULT_SIZE := 3
 
 var pieces: Array[LandPiece] = []
 var hand_size: int
+## The piece kept for later, or null.
+var held: LandPiece
+## The next turn's hand (hand_size pieces once dealt).
+var upcoming: Array[LandPiece] = []
+var hold_unlocked := false
+## How many of the upcoming pieces the player sees.
+var preview_count := 0
 var _generator: PieceGenerator
 
 
@@ -23,10 +34,45 @@ func refill() -> void:
 	changed.emit()
 
 
-## Discards any remaining pieces and draws a full new hand.
+## Discards any remaining pieces (not the held one): the upcoming pieces become the hand and
+## the turn after's are drawn.
 func deal_new_hand() -> void:
 	pieces.clear()
-	refill()
+	if upcoming.size() < hand_size:
+		fill_upcoming()
+	pieces.append_array(upcoming)
+	upcoming.clear()
+	fill_upcoming()
+	changed.emit()
+
+
+## Draws the next turn's pieces up to hand_size.
+func fill_upcoming() -> void:
+	while upcoming.size() < hand_size:
+		upcoming.append(_generator.generate())
+
+
+## Puts the piece at `index` in the hold; the piece held before (if any) takes its place.
+func hold(index: int) -> void:
+	if not hold_unlocked or index < 0 or index >= pieces.size():
+		return
+	var piece := pieces[index]
+	if held == null:
+		pieces.remove_at(index)
+	else:
+		pieces[index] = held
+	held = piece
+	changed.emit()
+
+
+## The held piece goes back to the hand (last); returns its index, or -1 when nothing is held.
+func take_held() -> int:
+	if held == null:
+		return -1
+	pieces.append(held)
+	held = null
+	changed.emit()
+	return pieces.size() - 1
 
 
 ## Adds `count` pieces beyond the hand size (an event's gift); they go at the next deal like the rest.
@@ -55,9 +101,22 @@ func to_save() -> Array:
 	return result
 
 
-## Puts back the pieces a saved hand held (no new draw).
-func load_save(data: Array) -> void:
+## {"held": piece or {}, "upcoming": [...]} (M20a), saved beside the hand.
+func extra_to_save() -> Dictionary:
+	return {"held": held.to_save() if held != null else {},
+			"upcoming": upcoming.map(func(piece: LandPiece) -> Dictionary: return piece.to_save())}
+
+
+## Puts back the pieces a saved hand held (no new draw). `extra`: extra_to_save(); a save from
+## before M20a has none, and the upcoming pieces are drawn now.
+func load_save(data: Array, extra: Dictionary = {}) -> void:
 	pieces.clear()
 	for entry: Dictionary in data:
 		pieces.append(LandPiece.from_save(entry))
+	var held_data: Dictionary = extra.get("held", {})
+	held = LandPiece.from_save(held_data) if not held_data.is_empty() else null
+	upcoming.clear()
+	for entry: Dictionary in extra.get("upcoming", []):
+		upcoming.append(LandPiece.from_save(entry))
+	fill_upcoming()
 	changed.emit()

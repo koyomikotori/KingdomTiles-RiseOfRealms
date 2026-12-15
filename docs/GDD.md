@@ -1605,3 +1605,34 @@ Phần còn lại của M18f-b2 chia đôi: **b2b** (phần này: quan hệ, hò
 - Giữ giới hạn đạo quân mỗi nước và giới hạn đơn vị mỗi trận (§39); đo thời gian kết thúc lượt với 8 nước AI để không lag.
 - Khối liên minh đầu giai đoạn, số nước khởi binh, chư hầu quy phục, ly gián: giữ luật cũ, chỉ chỉnh số theo 8 nước nếu chơi thử thấy cần.
 - Màn "Phân Chia Thiên Hạ" vẽ lại cho 3×3.
+
+## 45. Gameplay gốc: AI, khối, hàng quân (Đợt 4, M20, đã chốt khung)
+
+Mục tiêu: làm sâu vòng chơi chính (đặt đất và trận đánh), không thêm hệ thống bên ngoài.
+
+### 45a. M20a: AI hết bị "cheese" và giữ / xem trước mảnh
+- **Vấn đề:** người chơi tuyên chiến rồi ngồi thủ; gia tộc đem 60% quân sang đánh, thua ở đất ta, mất số lính đó, sau đó ta đánh sang phần còn lại.
+- **AI tính trước rồi mới đánh:** gia tộc chỉ xâm lược khi so lực (như ForceCompare, tính cả lợi thế phòng thủ của ta) thấy thắng được; không đủ thì ở nhà dưỡng quân.
+- **Mang 100% quân** mỗi lần xâm lược (bỏ INVASION_SHARE 60%).
+- **Đầu game nhẹ hơn:** trong số lượt chuẩn bị theo độ khó (Dễ 40, Bình thường 30, Khó 20, Huyền thoại 10), gia tộc chỉ đến khi mạnh hơn ta ít nhất 1,5 lần, và mang quân tối đa bằng 1,9 lần lực ta (lúc vừa vào ván, láng giềng mang hết quân thì mạnh 1,7–2,1 lần quân khởi đầu).
+- ~~AI rút lui giữa trận~~: bỏ sau khi bàn lại (làm mất ý nghĩa của sĩ khí; quân AI vẫn vỡ theo sĩ khí như cũ).
+- **Giữ mảnh:** 1 ô giữ; mảnh trong ô giữ không bị bỏ cuối lượt (giữ bao lâu cũng được), đổi qua lại với một mảnh trên tay.
+- **Xem trước:** thấy trước mảnh của lượt sau, mở dần: 1 mảnh (2 mảnh kia là "?"), rồi 2, rồi 3.
+- **Giữ mảnh và xem trước đều bị khóa lúc đầu, mở theo cấp thành:** thành cấp 2 xem trước 1 mảnh, cấp 3 xem 2 mảnh, cấp 4 xem cả 3 mảnh và có ô Giữ. Bảng nâng cấp thành ghi rõ các mức này.
+
+### 45b. M20b: vùng đất, địa hình mới, mùa
+- **Vùng:** lấp kín một khối 3×3 cùng loại (ruộng / rừng / đồi; ô có công trình vẫn tính) thành một Vùng có tên (Đại điền, Cổ lâm, Mạch khoáng). Công trình khai thác trong vùng +25% sản lượng. Đè mất một ô là mất vùng.
+- **Sông / hồ:** không xây được, trừ Bến cá (lương thực); nông trại cạnh nước được thêm sản lượng.
+- **Núi:** không xây được; mỏ cạnh núi thêm khoáng sản; núi ở rìa giảm số ô đất bị mất khi thua xâm lược.
+- **Thảo nguyên:** Trại ngựa mới cho Ngựa (thay phần ngựa của nông trại).
+- **Mùa:** 4 mùa, mỗi mùa 3 lượt, đổi tỉ lệ địa hình của mảnh rút ra và một chút sản lượng (thu hoạch mùa thu, mùa đông tốn lương).
+- Số liệu cụ thể chốt khi code.
+
+### 45c. M20c: hàng quân, hoán đổi, Đánh vòng
+- **Chỉ hàng đầu đánh cận chiến.** Hàng giữa / sau chờ (vẫn chịu tên); xung kích dùng khi đơn vị bước lên hàng đầu (cả khi lên giữa trận).
+- **Xếp hàng trước trận:** người chơi đổi hàng của từng đơn vị trước khi đánh.
+- **Hoán đổi hàng giữa trận:** lệnh đổi hàng đầu ↔ hàng giữa (ví dụ thương / kiếm đỡ kỵ địch, kỵ địch hết xung kích thì cho kỵ và đao thuẫn lên xung kích). Mất 2 giây di chuyển (hai hàng đánh kém đi), hồi 15 giây. AI cũng biết đổi hàng.
+- **Đánh vòng (thay cánh quân):** kỵ binh ở hàng giữa / sau nhận lệnh, sau ~5 giây đánh thẳng hàng sau của địch kèm xung kích; AI cũng dùng; đặt thương ở hàng sau để chặn.
+
+### 45d. M20d: kỹ năng tướng
+- Mỗi tướng một kỹ năng dùng một lần mỗi trận, theo vũ khí. Chi tiết bàn sau M20c.

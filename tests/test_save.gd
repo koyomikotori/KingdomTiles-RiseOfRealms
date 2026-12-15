@@ -85,14 +85,17 @@ func test_save_and_load_give_the_same_game() -> void:
 	check_eq(loaded.get_turn_yield(), state.get_turn_yield(), "Same income")
 
 
-func test_loaded_hand_is_the_same_but_later_draws_reroll() -> void:
+func test_loaded_hand_and_next_are_the_same_but_later_draws_reroll() -> void:
 	var state := _state(5)
 	state.start()
 	var loaded := _reload(state.to_save(), 6)
 	check_eq(JSON.stringify(loaded.hand.to_save()), JSON.stringify(state.hand.to_save()), "Hand kept")
 	state.end_turn()
 	loaded.end_turn()
-	check(JSON.stringify(loaded.hand.to_save()) != JSON.stringify(state.hand.to_save()), "Next hand is drawn anew")
+	# M20a: the next hand was shown ahead and saved with the game, so it is the same.
+	check_eq(JSON.stringify(loaded.hand.to_save()), JSON.stringify(state.hand.to_save()), "Next hand was shown ahead")
+	check(JSON.stringify(loaded.hand.extra_to_save().upcoming) != JSON.stringify(state.hand.extra_to_save().upcoming),
+			"The hand after is drawn anew")
 
 
 func test_loading_skips_content_that_no_longer_exists() -> void:

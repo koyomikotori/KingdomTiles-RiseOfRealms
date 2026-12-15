@@ -304,6 +304,12 @@ func _fill_castle_gains(view: RequirementView, next: CastleLevelData) -> void:
 	view.gain("+1 chỗ cho mỗi loại công trình, +1 đội thợ")
 	view.gain("Công trình nâng được tới cấp %d" % next.level)
 	view.gain("Tuyển tướng và mưu sĩ tới %d sao" % next.level)
+	# M20a: the land tab's next-turn pieces and hold slot.
+	var preview := KingdomState.PREVIEW_CASTLE_LEVELS.find(next.level)
+	if preview >= 0:
+		view.gain("Xem trước %d mảnh đất của lượt sau" % (preview + 1))
+	if next.level == KingdomState.HOLD_CASTLE_LEVEL:
+		view.gain("Mở ô Giữ: cất một mảnh đất sang lượt sau (phím H)")
 
 
 ## "✓ Đội thợ rảnh (1/3 đang làm)".
