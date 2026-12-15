@@ -88,6 +88,8 @@ var _map_life: MapLifeView
 @onready var top_bar: Control = %TopBar
 @onready var resource_bar: Container = %ResourceBar
 @onready var turn_label: Label = %TurnLabel
+var _season_overlay: SeasonOverlay
+var _season_icon: TextureRect
 @onready var tabs: TabContainer = %Tabs
 @onready var piece_list: Container = %PieceList
 @onready var build_panel: BuildPanel = %BuildPanel
@@ -142,12 +144,23 @@ func _ready() -> void:
 	_notices = NoticePanel.new()
 	$UI.add_child(_notices)
 	$UI.move_child(_notices, 0)
+	# M20b: the season's look over the map, under every panel.
+	_season_overlay = SeasonOverlay.new()
+	$UI.add_child(_season_overlay)
+	$UI.move_child(_season_overlay, 0)
+	_season_icon = TextureRect.new()
+	_season_icon.custom_minimum_size = Vector2(24, 24)
+	_season_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_season_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_season_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	turn_label.get_parent().add_child(_season_icon)
+	turn_label.get_parent().move_child(_season_icon, turn_label.get_index() + 1)
 	_notices.setup(top_bar.get_combined_minimum_size().y, info_panel, $UI)
 	_notices.item_pressed.connect(_on_notice_pressed)
 
 	# A game picked in the main menu, or a new one.
 	var game := GameLaunch.take_pending_game()
-	var board := BoardData.from_save(game.board) if not game.is_empty() else BoardData.create_starting_board(board_size)
+	var board := BoardData.from_save(game.board) if not game.is_empty() else BoardData.create_starting_board(board_size, 2, 1, randi() | 1)
 	board_view.setup(board, _terrains, _buildings)
 	board_view.cell_hovered.connect(_on_cell_hovered)
 	board_view.cell_tapped.connect(_on_cell_clicked)
@@ -1062,7 +1075,17 @@ func _show_battle_report(raid: Dictionary, extra_lines: Array[String] = []) -> v
 
 
 func _on_turn_started(turn: int) -> void:
-	turn_label.text = "Lượt %d" % turn
+	var season := Seasons.of(turn)
+	turn_label.text = "Lượt %d · %s" % [turn, Seasons.NAMES[season]]
+	turn_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	turn_label.tooltip_text = "%s\nCòn %d lượt nữa sang mùa %s." % [Seasons.DESCRIPTIONS[season],
+			Seasons.turns_left(turn), Seasons.NAMES[(season + 1) % Seasons.NAMES.size()]]
+	if _season_icon != null:
+		_season_icon.texture = GameArt.icon(SeasonOverlay.ICONS[season])
+		_season_icon.tooltip_text = turn_label.tooltip_text
+	if _season_overlay != null:
+		# The change plays when a turn ends into a new season, not when a game opens.
+		_season_overlay.show_season(season, _season_overlay.season >= 0)
 	if _realm_button != null:
 		_refresh_realm_button()
 	# Each turn starts on the new land pieces, so they are never forgotten.
@@ -1584,6 +1607,9 @@ func _describe_cell(cell: CellData) -> String:
 		terrain = data.display_name if data != null else String(cell.terrain_id)
 	if cell.is_key:
 		terrain += " ◆ (ô quan trọng, x%d sản lượng)" % Economy.KEY_CELL_MULTIPLIER
+	if cell.owned and Economy.REGION_NAMES.has(cell.terrain_id) and Economy.in_region(state.board, cell.coord, cell.terrain_id):
+		terrain += "\nVùng %s: công trình khai thác ở đây +%d%% sản lượng" % [Economy.REGION_NAMES[cell.terrain_id],
+				roundi(Economy.REGION_BONUS * 100)]
 	var production := "Không"
 	if cell.owned:
 		var cell_amounts := Economy.cell_yield(_terrains.get(cell.terrain_id), cell.is_key)

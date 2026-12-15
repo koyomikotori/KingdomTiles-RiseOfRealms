@@ -6,10 +6,11 @@
 script = ExtResource("1_building")
 building_id = &"farm"
 display_name = "Nông trại"
-description = "Trồng lương thực, từ cấp 3 nuôi thêm ngựa. Mỗi ô ruộng trống kề bên +2 lương thực; trên ô ◆ sản lượng gấp đôi."
+description = "Trồng lương thực. Mỗi ô ruộng trống kề bên +2 lương thực, mỗi ô sông hồ kề bên +2 lương thực; trên ô ◆ sản lượng gấp đôi."
 cost = Dictionary[StringName, int]({&"wood": 8, &"stone": 2})
 allowed_terrains = Array[StringName]([&"farmland"])
 max_count = 3
 field_resource = &"food"
+extra_fields = Dictionary[StringName, int]({&"lake": 2})
 color = Color(0.7, 0.55, 0.3, 1)
-level_yields = Array[Dictionary]([{&"food": 5}, {&"food": 8}, {&"food": 11, &"horses": 1}, {&"food": 13, &"horses": 2}, {&"food": 15, &"horses": 3}, {&"food": 18, &"horses": 4}])
+level_yields = Array[Dictionary]([{&"food": 5}, {&"food": 8}, {&"food": 12}, {&"food": 15}, {&"food": 17}, {&"food": 21}])

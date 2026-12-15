@@ -27,6 +27,7 @@ const PAGES := [
 	["Đất đai", [
 		"# Mảnh đất",
 		"Mỗi lượt bạn nhận 3 mảnh đất hình khối (kiểu Tetris). Mảnh không xoay được; mảnh chưa đặt sẽ bị bỏ khi hết lượt.",
+		"Mỗi mùa 3 lượt (Xuân, Hạ, Thu, Đông) đổi loại đất hay ra trong mảnh và sản lượng nông trại (thu +25%, đông −25%). Lấp kín 3×3 ô cùng loại ruộng / rừng / đồi thành một Vùng: công trình khai thác trong vùng +25%. Hồ (Bến cá, nông trại cạnh hồ thêm lương thực) và núi (mỏ cạnh núi thêm khoáng sản) có sẵn trên bản đồ; thảo nguyên nuôi ngựa ở Trại ngựa.",
 		"Thành chính cấp 2 cho xem trước 1 mảnh của lượt sau, cấp 3 xem 2 mảnh, cấp 4 xem cả 3 mảnh và mở ô Giữ (phím H: cất một mảnh sang lượt sau, giữ bao lâu cũng được).",
 		"Mảnh phải chạm cạnh lãnh thổ của bạn, hoặc đặt đè lên đất cũ. Đặt đè sẽ thay địa hình ô đó, nhưng không đè được lên thành chính và công trình.",
 		"# Địa hình",

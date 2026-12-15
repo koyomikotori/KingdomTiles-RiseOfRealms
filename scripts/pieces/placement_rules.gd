@@ -32,8 +32,15 @@ static func apply(board: BoardData, piece: LandPiece, origin: Vector2i) -> Resul
 		return result
 	var coords := piece.get_board_coords(origin)
 	for i in coords.size():
-		board.set_land(coords[i], piece.terrains[i], piece.is_key_cell(i))
+		var terrain_id := landed_terrain(board.get_cell(coords[i]), piece.terrains[i])
+		board.set_land(coords[i], terrain_id, piece.is_key_cell(i) and terrain_id == piece.terrains[i])
 	return Result.OK
+
+
+## The terrain a cell has once new land covers it: lakes and mountains stay (BoardData.FIXED_TERRAINS,
+## M20b; the cell is claimed but keeps them), anything else becomes the piece's terrain.
+static func landed_terrain(cell: CellData, piece_terrain: StringName) -> StringName:
+	return cell.terrain_id if BoardData.FIXED_TERRAINS.has(cell.terrain_id) else piece_terrain
 
 
 static func describe(result: Result) -> String:

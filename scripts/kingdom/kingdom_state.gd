@@ -234,8 +234,21 @@ func sync_hand_unlocks() -> void:
 		hand.changed.emit()
 
 
+## M20b: production uses the season of the turn; pieces are drawn a turn ahead (PieceHand.upcoming),
+## so they follow the season of `turn + 1`.
+func sync_season() -> void:
+	board.season = Seasons.of(turn)
+	hand.set_terrain_scale(Seasons.PIECE_SCALE[Seasons.of(turn + 1)])
+
+
+func season() -> int:
+	return Seasons.of(turn)
+
+
 func start() -> void:
 	sync_hand_unlocks()
+	board.season = Seasons.of(turn)
+	hand.set_terrain_scale(Seasons.PIECE_SCALE[Seasons.of(turn)])
 	generals.refresh_candidates(castle_level, turn)
 	hand.deal_new_hand()
 	sample_history()
@@ -308,7 +321,7 @@ func setup_new_game(settings: Dictionary) -> void:
 func to_save() -> Dictionary:
 	return {"turn": turn, "buildings_supplied": buildings_supplied, "castle_level": castle_level,
 			"castle_turns": castle_turns, "board": board.to_save(),
-			"hand": hand.to_save(), "hand_extra": hand.extra_to_save(), "stockpile": stockpile.to_save(), "army": army.to_save(),
+			"hand": hand.to_save(), "hand_extra": hand.extra_to_save(), "land_features": true, "stockpile": stockpile.to_save(), "army": army.to_save(),
 			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(),
 			"events": events.to_save(), "generals": generals.to_save(), "advisors": advisors.to_save(),
 			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "clan_wars": clan_wars.to_save(),
@@ -336,6 +349,11 @@ func load_save(data: Dictionary) -> void:
 	castle_turns = int(data.get("castle_turns", 0)) if castle_level < castle_levels.size() else 0
 	hand.load_save(data.hand, data.get("hand_extra", {}))
 	sync_hand_unlocks()
+	# Saves from before M20b have no lakes or mountains.
+	if not data.has("land_features") and board.feature_seed == 0:
+		board.feature_seed = rng.randi() | 1
+		board.reveal_features()
+	sync_season()
 	stockpile.load_save(data.stockpile)
 	army.load_save(data.army, units)
 	# Saves from before M18d: the fixed map.
@@ -1133,6 +1151,7 @@ func end_turn() -> Dictionary:
 	var healed := generals.end_turn(castle_level, turn, healing)
 	var advisors_healed := advisors.end_turn(healing)
 	_teach_officers()
+	sync_season()
 	hand.deal_new_hand()
 	if not deserted.is_empty():
 		count_stat("deserted")
@@ -1585,12 +1604,25 @@ func finish_attack(clan_id: StringName, record: BattleRecord) -> Dictionary:
 	return result
 
 
+## The wild rows or columns BoardData.expand just added on `side` (M20b: lakes and mountains there).
+func _new_strip(side: Vector2i, amount: int) -> Rect2i:
+	match side:
+		Vector2i.UP:
+			return Rect2i(0, 0, board.width, amount)
+		Vector2i.DOWN:
+			return Rect2i(0, board.height - amount, board.width, amount)
+		Vector2i.LEFT:
+			return Rect2i(0, 0, amount, board.height)
+	return Rect2i(board.width - amount, 0, amount, board.height)
+
+
 ## The clan joins the kingdom (Wars.annex) and the board grows on every side that annexation earned
 ## (several for a clan holding several squares, M19a). Returns the last side grown or ZERO.
 func annex_clan(clan_id: StringName) -> Vector2i:
 	var last := wars.annex(clan_id)
 	for side in wars.last_expansions:
 		board.expand(side, Wars.ANNEX_EXPANSION)
+		board.reveal_features(_new_strip(side, Wars.ANNEX_EXPANSION))
 		# Growing up or left moves every coordinate (BoardData.expand).
 		uprising.shift(board, Vector2i(Wars.ANNEX_EXPANSION if side == Vector2i.LEFT else 0,
 				Wars.ANNEX_EXPANSION if side == Vector2i.UP else 0))

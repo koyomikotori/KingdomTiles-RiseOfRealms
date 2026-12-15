@@ -150,7 +150,8 @@ func _scan() -> void:
 			var owned := 0
 			for cell_coord in _cells_around(corner):
 				var cell := _board.get_cell(cell_coord)
-				if cell != null and cell.owned:
+				# Lakes and mountains are ours but nobody walks their edge (M20b).
+				if cell != null and cell.owned and not BoardData.is_fixed(cell):
 					owned += 1
 			if owned > 0 and owned < 4:
 				_border.append(corner)

@@ -144,7 +144,7 @@ func _keep_owned(board: BoardData) -> void:
 
 func _takeable(board: BoardData, coord: Vector2i) -> bool:
 	var cell := board.get_cell(coord)
-	return cell != null and cell.owned and cell.building_id != BoardData.CASTLE_ID
+	return cell != null and cell.owned and cell.building_id != BoardData.CASTLE_ID and not BoardData.is_fixed(cell)
 
 
 func _on_edge(board: BoardData, coord: Vector2i) -> bool:

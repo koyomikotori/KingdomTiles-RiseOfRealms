@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="TerrainData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/board/terrain_data.gd" id="1_terrain"]
+
+[resource]
+script = ExtResource("1_terrain")
+terrain_id = &"steppe"
+display_name = "Thảo nguyên"
+color = Color(0.74, 0.72, 0.4, 1)
+spawn_weight = 1.0

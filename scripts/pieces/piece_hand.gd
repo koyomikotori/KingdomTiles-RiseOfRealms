@@ -34,6 +34,11 @@ func refill() -> void:
 	changed.emit()
 
 
+## Seasons (M20b): the terrain mix of the pieces drawn from now on (PieceGenerator.set_terrain_scale).
+func set_terrain_scale(scale: Dictionary) -> void:
+	_generator.set_terrain_scale(scale)
+
+
 ## Discards any remaining pieces (not the held one): the upcoming pieces become the hand and
 ## the turn after's are drawn.
 func deal_new_hand() -> void:

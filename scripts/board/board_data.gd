@@ -9,6 +9,27 @@ signal resized(shift: Vector2i)
 
 const CASTLE_ID: StringName = &"castle"
 const NEIGHBOR_OFFSETS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+## M20b (GDD §45b): lakes and mountains lie on the world map from the start (reveal_features: one
+## fixed map, shown as the board grows) and every one on the board is ours as soon as it shows. Land
+## pieces may cover them but change nothing there; they are not counted as land and never lost.
+const FIXED_TERRAINS: Array[StringName] = [&"lake", &"mountain"]
+## Their smallest block, share of the world, cells per cluster (min, max), clearance around the castle.
+const FEATURE_SIZE: Dictionary[StringName, int] = {&"lake": 2, &"mountain": 3}
+const FEATURE_SHARE: Dictionary[StringName, float] = {&"lake": 0.07, &"mountain": 0.09}
+const CLUSTER_CELLS: Dictionary[StringName, Vector2i] = {&"lake": Vector2i(6, 24), &"mountain": Vector2i(12, 36)}
+const FEATURE_CLEARANCE := 2
+## The world: a WORLD_BASE board (castle at WORLD_CASTLE) and WORLD_MARGIN around it (12 growths of 2
+## cells, 3 on each side, Wars.EXPANSION_LIMIT).
+const WORLD_BASE := 12
+const WORLD_CASTLE := Vector2i(5, 5)
+const WORLD_MARGIN := 6
+
+## Seed of the world's lakes and mountains (0 = none, e.g. in tests); saved with the board.
+var feature_seed := 0
+var _features := {}
+
+## The season production is made in (Seasons.Season; -1 = none). Set by KingdomState each turn.
+var season := -1
 
 var width: int
 var height: int
@@ -25,7 +46,7 @@ func _init(p_width: int, p_height: int) -> void:
 
 
 ## Creates a square board with a castle in the middle and a ring of owned grass around it.
-static func create_starting_board(size: int, castle_size: int = 2, start_margin: int = 1) -> BoardData:
+static func create_starting_board(size: int, castle_size: int = 2, start_margin: int = 1, feature_seed: int = 0) -> BoardData:
 	var board := BoardData.new(size, size)
 	var castle_origin := Vector2i((size - castle_size) / 2, (size - castle_size) / 2)
 	var start_area := Rect2i(castle_origin, Vector2i(castle_size, castle_size)).grow(start_margin)
@@ -37,7 +58,120 @@ static func create_starting_board(size: int, castle_size: int = 2, start_margin:
 				board.set_owned(coord, true)
 	var placed := board.place_building(CASTLE_ID, castle_origin, Vector2i(castle_size, castle_size))
 	assert(placed, "Castle must fit on the starting board")
+	board.feature_seed = feature_seed
+	board.reveal_features()
 	return board
+
+
+## The lakes and mountains of the whole world (the board at its largest, WORLD_MARGIN more on every
+## side), drawn once from `feature_seed` and kept in world coordinates: (0, 0) is where the board's
+## corner was when the castle stood at WORLD_CASTLE, so the map never changes as the board grows.
+## world coord -> terrain_id. Clusters (blocks of FEATURE_SIZE grown together) until FEATURE_SHARE
+## of the world is used, never within FEATURE_CLEARANCE cells of the castle.
+static func world_features(seed_value: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var world := Rect2i(-WORLD_MARGIN, -WORLD_MARGIN, WORLD_BASE + WORLD_MARGIN * 2, WORLD_BASE + WORLD_MARGIN * 2)
+	var castle := Rect2i(WORLD_CASTLE, Vector2i(2, 2)).grow(FEATURE_CLEARANCE)
+	var result := {}
+	for terrain_id: StringName in FIXED_TERRAINS:
+		var side: int = FEATURE_SIZE[terrain_id]
+		var budget := roundi(world.get_area() * FEATURE_SHARE[terrain_id])
+		var tries := 0
+		while budget >= side * side and tries < 200:
+			tries += 1
+			var target := mini(budget, rng.randi_range(CLUSTER_CELLS[terrain_id].x, CLUSTER_CELLS[terrain_id].y))
+			var cells := _grow_cluster(side, target, world, castle, result, rng)
+			for coord in cells:
+				result[coord] = terrain_id
+			budget -= cells.size()
+	return result
+
+
+## One cluster: a block, then more blocks overlapping or touching it, up to `target` cells.
+static func _grow_cluster(side: int, target: int, world: Rect2i, castle: Rect2i, taken: Dictionary,
+		rng: RandomNumberGenerator) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var corner := Vector2i(rng.randi_range(world.position.x, world.end.x - side),
+			rng.randi_range(world.position.y, world.end.y - side))
+	if not _block_fits(corner, side, world, castle, taken):
+		return cells
+	_add_block(cells, corner, side)
+	for attempt in target * 4:
+		if cells.size() >= target:
+			break
+		# A new block overlapping or touching the cluster, so it stays one piece.
+		var anchor := cells[rng.randi_range(0, cells.size() - 1)]
+		var next := anchor - Vector2i(rng.randi_range(0, side - 1), rng.randi_range(0, side - 1)) \
+				+ NEIGHBOR_OFFSETS[rng.randi_range(0, 3)]
+		if _block_fits(next, side, world, castle, taken) and _added(cells, next, side) + cells.size() <= target:
+			_add_block(cells, next, side)
+	return cells
+
+
+## How many new cells the block at `corner` would add to `cells`.
+static func _added(cells: Array[Vector2i], corner: Vector2i, side: int) -> int:
+	var count := 0
+	for y in side:
+		for x in side:
+			if not cells.has(corner + Vector2i(x, y)):
+				count += 1
+	return count
+
+
+static func _block_fits(corner: Vector2i, side: int, world: Rect2i, castle: Rect2i, taken: Dictionary) -> bool:
+	var block := Rect2i(corner, Vector2i(side, side))
+	if not world.encloses(block) or castle.intersects(block):
+		return false
+	# Other clusters keep a cell of space.
+	for y in range(corner.y - 1, corner.y + side + 1):
+		for x in range(corner.x - 1, corner.x + side + 1):
+			if taken.has(Vector2i(x, y)):
+				return false
+	return true
+
+
+static func _add_block(cells: Array[Vector2i], corner: Vector2i, side: int) -> void:
+	for y in side:
+		for x in side:
+			var coord := corner + Vector2i(x, y)
+			if not cells.has(coord):
+				cells.append(coord)
+
+
+## Where world coordinates start on this board (the castle is the fixed point; Vector2i.MAX when
+## there is no castle).
+func world_offset() -> Vector2i:
+	for cell in _cells:
+		if cell.building_id == CASTLE_ID:
+			return cell.building_origin - WORLD_CASTLE
+	return Vector2i.MAX
+
+
+## Shows the world's lakes and mountains on the wild cells of `area` (all the board by default)
+## that have no terrain yet, as ours: the new game's board, then each strip the board grows by.
+func reveal_features(area: Rect2i = Rect2i()) -> void:
+	if feature_seed == 0:
+		return
+	var offset := world_offset()
+	if offset == Vector2i.MAX:
+		return
+	if _features.is_empty():
+		_features = world_features(feature_seed)
+	if area.size == Vector2i.ZERO:
+		area = Rect2i(0, 0, width, height)
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+			var cell := get_cell(Vector2i(x, y))
+			var terrain_id: StringName = _features.get(Vector2i(x, y) - offset, &"")
+			if cell != null and terrain_id != &"" and not cell.owned and not cell.has_terrain():
+				cell.owned = true
+				set_terrain(cell.coord, terrain_id)
+
+
+## A lake or mountain (FIXED_TERRAINS): ours once seen, but not land.
+static func is_fixed(cell: CellData) -> bool:
+	return FIXED_TERRAINS.has(cell.terrain_id)
 
 
 func is_in_bounds(coord: Vector2i) -> bool:
@@ -156,10 +290,11 @@ func get_building_cells(origin: Vector2i) -> Array[CellData]:
 	return result
 
 
+## Owned land (lakes and mountains are not counted, M20b).
 func count_owned_cells() -> int:
 	var count := 0
 	for cell in _cells:
-		if cell.owned:
+		if cell.owned and not is_fixed(cell):
 			count += 1
 	return count
 
@@ -168,7 +303,7 @@ func count_owned_cells() -> int:
 func count_land_outside_castle() -> int:
 	var count := 0
 	for cell in _cells:
-		if cell.owned and cell.building_id != CASTLE_ID:
+		if cell.owned and cell.building_id != CASTLE_ID and not is_fixed(cell):
 			count += 1
 	return count
 
@@ -225,7 +360,7 @@ func remove_building(origin: Vector2i) -> void:
 func lose_edge_cells(direction: Vector2i, max_cells: int) -> Array[Vector2i]:
 	var candidates: Array[CellData] = []
 	for cell in _cells:
-		if cell.owned and cell.building_id != CASTLE_ID:
+		if cell.owned and cell.building_id != CASTLE_ID and not is_fixed(cell):
 			candidates.append(cell)
 	var distance := func(cell: CellData) -> int:
 		match direction:
@@ -296,7 +431,7 @@ func to_save() -> Dictionary:
 					"key": cell.is_key, "building": String(cell.building_id),
 					"origin": [cell.building_origin.x, cell.building_origin.y], "level": cell.building_level,
 					"turns": cell.building_turns, "upgrading": cell.building_upgrading, "disabled": cell.disabled_turns})
-	return {"width": width, "height": height, "cells": cells}
+	return {"width": width, "height": height, "cells": cells, "feature_seed": feature_seed}
 
 
 static func from_save(data: Dictionary) -> BoardData:
@@ -315,6 +450,7 @@ static func from_save(data: Dictionary) -> BoardData:
 		cell.building_turns = int(entry.get("turns", 0))
 		cell.building_upgrading = bool(entry.get("upgrading", false))
 		cell.disabled_turns = int(entry.get("disabled", 0))
+	board.feature_seed = int(data.get("feature_seed", 0))
 	return board
 
 
