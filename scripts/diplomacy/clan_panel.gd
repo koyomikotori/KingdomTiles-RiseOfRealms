@@ -167,6 +167,23 @@ func _clan_war_lines() -> Array[String]:
 				_diplomacy.clans[enemy].data.display_name,
 				"bị tấn công" if war.defender == _clan_id else "đi đánh", war.turns,
 				_wars.fronts[_clan_id].strength, _wars.fronts[enemy].strength])
+	if _wars.at_war_with(_clan_id):
+		var joined := _wars.joined_ally(_clan_id)
+		var passage := _wars.passage_ally(_clan_id)
+		if joined != &"":
+			lines.append("Ta tham chiến cùng đồng minh %s." % _diplomacy.clans[joined].data.display_name)
+		elif passage != &"":
+			lines.append("Mượn đường qua đất %s." % _diplomacy.clans[passage].data.display_name)
+		elif not _wars.is_neighbor(_clan_id):
+			lines.append("Không có đường tới họ.")
+	if _state != null:
+		for entry in _state.clan_wars.visible_feuds():
+			if entry.hater == _clan_id:
+				lines.append("Căm ghét %s vì liên minh với ta (%d, đến %d thì khởi binh)." % [
+						_diplomacy.clans[entry.ally].data.display_name, entry.value, ClanWars.FEUD_WAR])
+			elif entry.ally == _clan_id:
+				lines.append("Bị %s căm ghét vì liên minh với ta (%d, đến %d thì bị đánh)." % [
+						_diplomacy.clans[entry.hater].data.display_name, entry.value, ClanWars.FEUD_WAR])
 	var absorbed := ClanWars.absorbed_by(_diplomacy, _clan_id)
 	if not absorbed.is_empty():
 		lines.append("Đã thôn tính: %s (giữ %d vùng)." % [_clan_names(absorbed),
@@ -275,11 +292,27 @@ func _update_alliance(button: Button, reason: Label) -> void:
 
 
 func _update_declare(button: Button, reason: Label) -> void:
-	button.visible = not _wars.at_war_with(_clan_id)
 	var result := _wars.check_declare(_clan_id)
+	# Through an ally's land: the passage command below (M19b).
+	button.visible = not _wars.at_war_with(_clan_id) and result != Wars.DeclareResult.NEEDS_PASSAGE
+	var ally := _wars.joinable_ally(_clan_id)
+	button.text = "Tham chiến cùng %s" % _diplomacy.clans[ally].data.display_name \
+			if ally != &"" and not _wars.is_neighbor(_clan_id) else "Tuyên chiến"
 	button.disabled = result != Wars.DeclareResult.OK
 	if button.visible and button.disabled:
 		reason.text = Wars.describe_declare(result)
+
+
+## M19b: a clan next to an ally but not to us, or a war whose way was lost.
+func _update_passage(button: Button, reason: Label) -> void:
+	var at_war := _wars.at_war_with(_clan_id)
+	button.visible = not _wars.passage_options(_clan_id).is_empty() \
+			and (at_war or _wars.check_declare(_clan_id) == Wars.DeclareResult.NEEDS_PASSAGE)
+	button.text = "Xin mượn đường" if at_war else "Tuyên chiến (mượn đường đồng minh)"
+	var wait := _wars.fronts[_clan_id].passage_cooldown
+	button.disabled = wait > 0
+	if button.visible and wait > 0:
+		reason.text = "Đồng minh vừa từ chối cho mượn đường, đợi %d lượt." % wait
 
 
 func _update_attack(button: Button, reason: Label) -> void:
@@ -338,6 +371,7 @@ func _build_details() -> void:
 	_add_command("Bất tương xâm", PactDialog, _update_pact)
 	_add_command("Đòi cống nạp", TributeDialog, _update_tribute, true)
 	_add_command("Tuyên chiến", DeclareWarDialog, _update_declare, true)
+	_add_command("Tuyên chiến (mượn đường đồng minh)", PassageDialog, _update_passage, true)
 
 
 func _add_command(text: String, dialog_script: GDScript, update: Callable, danger: bool = false) -> void:

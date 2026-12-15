@@ -1121,6 +1121,7 @@ func end_turn() -> Dictionary:
 	report["treaties"] = treaties
 	report["war_declared"] = declared
 	report["clan_wars"] = clan_war_news
+	report["lost_paths"] = wars.lost_paths.duplicate()
 	report["generals_healed"] = healed
 	report["expedition"] = expedition_report
 	report["uprising"] = uprising_news
@@ -1495,7 +1496,7 @@ func create_attack(clan_id: StringName, soldiers: int, enemy_morale: int = 0) ->
 ## squads if the player retreated) and a compensation of every resource.
 ## Returns {"record", "won", "clan_id", "casualties", "scattered", "retreat_losses", "enemy_lost",
 ##          "loot", "compensation", "annexed": bool, "expanded": Vector2i (last board side grown, ZERO = none), "expansions" (every side grown, M19a),
-##          "allies", "helpers"}.
+##          "allies", "helpers", "absorbed_by" (only when the clan went to the ally whose war we joined, M19b)}.
 func finish_attack(clan_id: StringName, record: BattleRecord) -> Dictionary:
 	var won := record.winner == BattleRecord.ATTACKER
 	record_battle(record, BattleRecord.ATTACKER)
@@ -1507,6 +1508,8 @@ func finish_attack(clan_id: StringName, record: BattleRecord) -> Dictionary:
 	result.merge(alliances.apply_battle(record, BattleRecord.ATTACKER))
 	var enemy_lost := BattleOutcome.soldiers_lost(record, BattleRecord.DEFENDER)
 	wars.lose_soldiers(clan_id, enemy_lost)
+	# Before the clan may be gone: its officers go with it.
+	var enemy_officers := clan_officers.after_battle(record, BattleRecord.DEFENDER, clan_id)
 	var loot: Dictionary[StringName, int] = {}
 	var compensation: Dictionary[StringName, int] = {}
 	var annexed := false
@@ -1514,7 +1517,12 @@ func finish_attack(clan_id: StringName, record: BattleRecord) -> Dictionary:
 		for resource_id in Wars.LOOT_PER_SOLDIER:
 			loot[resource_id] = Wars.LOOT_PER_SOLDIER[resource_id] * enemy_lost
 		stockpile.add(loot)
-		if wars.should_annex(clan_id):
+		var joint_ally := wars.joined_ally(clan_id)
+		if wars.should_annex(clan_id) and joint_ally != &"":
+			# M19b: a war fought for an ally: the beaten clan is the ally's, the kingdom keeps the loot.
+			clan_wars.absorb(self, joint_ally, clan_id, turn)
+			result["absorbed_by"] = joint_ally
+		elif wars.should_annex(clan_id):
 			result["expanded"] = annex_clan(clan_id)
 			result["expansions"] = wars.last_expansions.duplicate()
 			annexed = true
@@ -1528,7 +1536,7 @@ func finish_attack(clan_id: StringName, record: BattleRecord) -> Dictionary:
 	result.merge({"record": record, "won": won, "clan_id": clan_id, "enemy_lost": enemy_lost,
 			"loot": loot, "compensation": compensation, "annexed": annexed, "general": general, "advisor": advisor,
 			"item": equipment.roll_loot(true, stockpile) if won else {},
-			"enemy_officers": clan_officers.after_battle(record, BattleRecord.DEFENDER, clan_id)})
+			"enemy_officers": enemy_officers})
 	return result
 
 

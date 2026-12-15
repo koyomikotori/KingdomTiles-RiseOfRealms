@@ -31,6 +31,21 @@ const AID_ENEMY_SHARE := 0.3
 const AID_WIN_DAMAGE := 0.25
 ## Relation the attacker's enemy gives the kingdom for attacking it (GDD §42 "kẻ thù chung").
 const COMMON_ENEMY_RELATION := 10
+## M19b (GDD §43): a clan out of the kingdom's reach that hates it turns on the kingdom's ally next
+## to it. Feud (0 … −100) drop per turn by the hater's relation tier with the kingdom, recovery when
+## the reason is gone, and the level at which it declares war on the ally.
+const FEUD_HOSTILE_DROP := 10
+const FEUD_TENSE_DROP := 5
+const FEUD_RECOVERY := 5
+const FEUD_WAR := -60
+## Feuds from here on are shown to the player.
+const FEUD_WARNING := -20
+## The hater waits while it has less than this share of the ally's soldiers.
+const FEUD_MIN_RATIO := 0.8
+## After such a war starts, the feud falls back to this.
+const FEUD_AFTER_WAR := -20
+## Refusing the ally's call to arms ends the alliance and costs this relation.
+const CALL_REFUSED_RELATION := -20
 
 
 ## One war between two clans: the attacker started it.
@@ -39,6 +54,8 @@ class ClanWar:
 	var attacker: StringName
 	var defender: StringName
 	var turns := 0
+	## Started over the defender's alliance with the kingdom (M19b); one such war at a time.
+	var feud := false
 
 	func has(clan_id: StringName) -> bool:
 		return attacker == clan_id or defender == clan_id
@@ -50,6 +67,10 @@ class ClanWar:
 var wars: Array[ClanWar] = []
 ## Truces: key(a, b) -> turns left.
 var truces: Dictionary[String, int] = {}
+## M19b: "hater>ally" -> how their relation fell over the kingdom (negative; missing = 0).
+var feuds: Dictionary[String, int] = {}
+## M19b: an ally attacked over its alliance with the kingdom calls for help: {"ally", "enemy"}, or {}.
+var pending_call: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 
 
@@ -122,10 +143,11 @@ func start_war(attacker: StringName, defender: StringName) -> ClanWar:
 ## End of turn (`turn` is the turn that ends): truces count down, every war wears both sides down
 ## and may end in an absorption or a truce, then clans may start new wars. Returns
 ## {"declared": [[attacker, defender]], "truces": [[a, b]], "absorbed": [{"winner", "loser",
-## "squares", "allied", "neighbor" (the loser was the kingdom's ally / bordered it)}]} (empty arrays
-## when nothing happened).
+## "squares", "allied", "neighbor" (the loser was the kingdom's ally / bordered it)}],
+## "joint_ended": [clan] (wars the kingdom had joined that ended with the ally's truce),
+## "feud_wars": [[attacker, ally]]} (empty arrays when nothing happened).
 func end_turn(state: KingdomState, turn: int) -> Dictionary:
-	var report := {"declared": [], "truces": [], "absorbed": []}
+	var report := {"declared": [], "truces": [], "absorbed": [], "joint_ended": [], "feud_wars": []}
 	for pair in truces.keys():
 		truces[pair] -= 1
 		if truces[pair] <= 0:
@@ -147,7 +169,14 @@ func end_turn(state: KingdomState, turn: int) -> Dictionary:
 			wars.erase(war)
 			truces[key(war.attacker, war.defender)] = TRUCE_TURNS
 			report.truces.append([war.attacker, war.defender])
+			# The kingdom's joined war ends with the ally's (M19b).
+			for enemy: StringName in [war.attacker, war.defender]:
+				if state.wars.at_war_with(enemy) and state.wars.joined_ally(enemy) == war.enemy_of(enemy):
+					state.wars.end_war(enemy, Wars.TRUCE_TURNS)
+					report.joint_ended.append(enemy)
+	_grow_feuds(state)
 	if turn >= FIRST_TURN:
+		_feud_wars(state, report)
 		_declarations(state, report)
 	return report
 
@@ -186,8 +215,7 @@ func absorb(state: KingdomState, winner: StringName, loser: StringName, turn: in
 	lost.tribute_peace = 0
 	diplomacy.remove_agreement(loser)
 	var front := state.wars.fronts[loser]
-	front.at_war = false
-	front.truce_turns = 0
+	state.wars.end_war(loser)
 	front.strength = 0
 	var gainer := state.wars.fronts[winner]
 	gainer.max_strength = state.wars.max_strength_at(winner, turn + 1)
@@ -198,6 +226,9 @@ func absorb(state: KingdomState, winner: StringName, loser: StringName, turn: in
 	for pair in truces.keys():
 		if pair.split("|").has(String(loser)):
 			truces.erase(pair)
+	for pair in feuds.keys():
+		if pair.split(">").has(String(loser)):
+			feuds.erase(pair)
 	state.clan_officers.staffs.erase(loser)
 	state.wars.changed.emit()
 	diplomacy.changed.emit()
@@ -222,6 +253,108 @@ func _declarations(state: KingdomState, report: Dictionary) -> void:
 			report.declared.append([attacker, target])
 
 
+# --- Feuds over the kingdom's alliances (M19b, GDD §43) -------------------------------------
+
+static func feud_key(hater: StringName, ally: StringName) -> String:
+	return "%s>%s" % [hater, ally]
+
+
+func feud(hater: StringName, ally: StringName) -> int:
+	return feuds.get(feud_key(hater, ally), 0)
+
+
+## How much the feud of `hater` with `ally` grows this turn (0 when it has no reason to): the hater
+## is Tense or Hostile toward the kingdom, does not border it, stands next to its ally and is not
+## that ally's friend.
+func feud_drop(state: KingdomState, hater: StringName, ally: StringName) -> int:
+	var diplomacy := state.diplomacy
+	var clan := diplomacy.clans[hater]
+	if hater == ally or clan.is_gone() or clan.is_allied() or clan.has_pact() or diplomacy.borders(hater) \
+			or diplomacy.clans[ally].is_gone() or not diplomacy.clans[ally].is_allied():
+		return 0
+	if clan.data.friends.has(ally) or diplomacy.clans[ally].data.friends.has(hater) \
+			or diplomacy.clan_distance(hater, ally) != 1:
+		return 0
+	match diplomacy.get_tier(hater):
+		Diplomacy.Tier.HOSTILE:
+			return FEUD_HOSTILE_DROP
+		Diplomacy.Tier.TENSE:
+			return FEUD_TENSE_DROP
+	return 0
+
+
+## Feuds bad enough to show, worst first: [{"hater", "ally", "value"}].
+func visible_feuds() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for pair in feuds:
+		if feuds[pair] <= FEUD_WARNING:
+			var names: PackedStringArray = pair.split(">")
+			result.append({"hater": StringName(names[0]), "ally": StringName(names[1]), "value": feuds[pair]})
+	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.value < b.value)
+	return result
+
+
+func _grow_feuds(state: KingdomState) -> void:
+	for pair in feuds.keys():
+		var names: PackedStringArray = pair.split(">")
+		if feud_drop(state, StringName(names[0]), StringName(names[1])) == 0:
+			feuds[pair] += FEUD_RECOVERY
+			if feuds[pair] >= 0:
+				feuds.erase(pair)
+	for ally in state.alliances.allies():
+		for hater in state.diplomacy.clans:
+			var drop := feud_drop(state, hater, ally)
+			if drop > 0 and not at_war(hater, ally):
+				feuds[feud_key(hater, ally)] = maxi(-100, feud(hater, ally) - drop)
+
+
+## The worst feud past FEUD_WAR becomes a war on the kingdom's ally, which calls the kingdom to arms
+## (pending_call) unless the kingdom fights that clan already. One feud war at a time; it does not
+## count toward MAX_WARS.
+func _feud_wars(state: KingdomState, report: Dictionary) -> void:
+	if wars.any(func(war: ClanWar) -> bool: return war.feud):
+		return
+	for entry in visible_feuds():
+		var hater: StringName = entry.hater
+		var ally: StringName = entry.ally
+		if entry.value > FEUD_WAR:
+			return
+		if feud_drop(state, hater, ally) == 0 or at_war_any(hater) or at_war_any(ally) or truces.has(key(hater, ally)):
+			continue
+		if state.wars.fronts[hater].truce_turns > 0 \
+				or state.wars.fronts[hater].strength < state.wars.fronts[ally].strength * FEUD_MIN_RATIO:
+			continue
+		start_war(hater, ally).feud = true
+		feuds[feud_key(hater, ally)] = FEUD_AFTER_WAR
+		report.declared.append([hater, ally])
+		report.feud_wars.append([hater, ally])
+		if not state.wars.at_war_with(hater):
+			pending_call = {"ally": ally, "enemy": hater}
+		return
+
+
+## Whether the call to arms still stands (the ally is an ally and still fights that clan).
+func call_holds(state: KingdomState) -> bool:
+	return not pending_call.is_empty() and state.wars.joinable_ally(pending_call.enemy) == pending_call.ally \
+			and state.wars.check_declare(pending_call.enemy) == Wars.DeclareResult.OK
+
+
+## The kingdom answers the call: it joins the ally's war, or loses the alliance and
+## CALL_REFUSED_RELATION.
+func answer_call(state: KingdomState, accepted: bool) -> void:
+	if not call_holds(state):
+		pending_call = {}
+		return
+	var ally: StringName = pending_call.ally
+	var enemy: StringName = pending_call.enemy
+	pending_call = {}
+	if accepted:
+		state.wars.declare_war(enemy, true)
+		return
+	state.diplomacy.clans[ally].alliance_turns = 0
+	state.diplomacy.change_relation(ally, CALL_REFUSED_RELATION, Diplomacy.MEMORY_TREATY)
+
+
 ## The kingdom's detachment helped the defender of `attacker`'s war and won: the attacker loses
 ## AID_WIN_DAMAGE of its strength.
 func aid_won(state: KingdomState, attacker: StringName) -> void:
@@ -233,19 +366,35 @@ func aid_won(state: KingdomState, attacker: StringName) -> void:
 func to_save() -> Dictionary:
 	var saved_wars := []
 	for war in wars:
-		saved_wars.append({"attacker": String(war.attacker), "defender": String(war.defender), "turns": war.turns})
-	return {"wars": saved_wars, "truces": truces.duplicate()}
+		saved_wars.append({"attacker": String(war.attacker), "defender": String(war.defender), "turns": war.turns,
+				"feud": war.feud})
+	var saved_call := {}
+	for field: String in pending_call:
+		saved_call[field] = String(pending_call[field])
+	return {"wars": saved_wars, "truces": truces.duplicate(), "feuds": feuds.duplicate(), "call": saved_call}
 
 
 ## {} (older saves): no wars, no truces. Wars naming clans no longer in the data are dropped.
 func load_save(data: Dictionary, diplomacy: Diplomacy) -> void:
 	wars.clear()
 	truces.clear()
+	feuds.clear()
+	pending_call = {}
 	for entry: Dictionary in data.get("wars", []):
 		var attacker := StringName(entry.attacker)
 		var defender := StringName(entry.defender)
 		if diplomacy.clans.has(attacker) and diplomacy.clans.has(defender):
-			start_war(attacker, defender).turns = int(entry.turns)
+			var war := start_war(attacker, defender)
+			war.turns = int(entry.turns)
+			war.feud = bool(entry.get("feud", false))
 	var saved: Dictionary = data.get("truces", {})
 	for pair: String in saved:
 		truces[pair] = int(saved[pair])
+	var saved_feuds: Dictionary = data.get("feuds", {})
+	for pair: String in saved_feuds:
+		var names: PackedStringArray = pair.split(">")
+		if names.size() == 2 and diplomacy.clans.has(StringName(names[0])) and diplomacy.clans.has(StringName(names[1])):
+			feuds[pair] = int(saved_feuds[pair])
+	var saved_call: Dictionary = data.get("call", {})
+	if diplomacy.clans.has(StringName(saved_call.get("ally", ""))) and diplomacy.clans.has(StringName(saved_call.get("enemy", ""))):
+		pending_call = {"ally": StringName(saved_call.ally), "enemy": StringName(saved_call.enemy)}

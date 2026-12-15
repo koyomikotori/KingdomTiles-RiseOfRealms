@@ -666,9 +666,16 @@ func _show_attack_report(clan_id: StringName, result: Dictionary) -> void:
 		lines.append("Bồi thường chiến phí: %s." % compensation)
 	if result.annexed:
 		lines.append(_annex_line(clan_id, result.get("expansions", [])))
+	# M19b: a war fought for an ally: the land is the ally's.
+	var taken_by: StringName = result.get("absorbed_by", &"")
+	if taken_by != &"":
+		lines.append("%s đầu hàng, đất về tay đồng minh %s (mạnh thêm 10%% mỗi vùng). Ta lấy chiến lợi phẩm." % [
+				_clan_name(clan_id), _clan_name(taken_by)])
 	var title_text := "Chiến thắng!" if result.won else "Thất bại!"
 	if result.annexed:
 		title_text = "%s đã bị sáp nhập!" % _clan_name(clan_id)
+	elif taken_by != &"":
+		title_text = "%s thôn tính %s!" % [_clan_name(taken_by), _clan_name(clan_id)]
 	report.show_battle(title_text, result.won, "Vương quốc tấn công %s." % _clan_name(clan_id), record,
 			BattleRecord.ATTACKER, lines)
 	var context := {"clan": _clan_name(clan_id)}
@@ -881,6 +888,9 @@ func _continue_turn_start() -> void:
 	if state.realm.pending_submission != &"":
 		_show_submission()
 		return
+	if not state.clan_wars.pending_call.is_empty() and not state.victory.lost:
+		_show_call_to_arms()
+		return
 	if _news_pending:
 		_news_pending = false
 		var news := ImportantNews.build(state, _last_report, _turn_battle)
@@ -936,6 +946,25 @@ func _show_submission() -> void:
 	var window := SubmissionWindow.new()
 	$UI.add_child(window)
 	window.open(state, _counsel(&"submission_offer", {"nation": nation.name}))
+	window.closed.connect(func() -> void:
+		_refresh_economy()
+		_refresh_notices()
+		_autosave()
+		_continue_turn_start())
+
+
+## M19b (GDD §43): an ally attacked over its alliance with us asks us to join its war.
+func _show_call_to_arms() -> void:
+	if state.realm.active or not state.clan_wars.call_holds(state):
+		state.clan_wars.pending_call = {}
+		_continue_turn_start()
+		return
+	_clear_selection()
+	Sfx.play(&"event")
+	var call := state.clan_wars.pending_call
+	var window := CallToArmsWindow.new()
+	$UI.add_child(window)
+	window.open(state, _counsel(&"call_to_arms", {"clan": _clan_name(call.ally), "enemy": _clan_name(call.enemy)}))
 	window.closed.connect(func() -> void:
 		_refresh_economy()
 		_refresh_notices()

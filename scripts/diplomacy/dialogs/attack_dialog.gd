@@ -23,6 +23,10 @@ func _build(content: VBoxContainer) -> void:
 			+ "%d%% mỗi loại tài nguyên.") % [roundi(Wars.ANNEX_THRESHOLD * 100), roundi(Wars.ATTACK_DEFEAT_COMPENSATION * 100)], 13)
 	stakes.add_theme_color_override("font_color", MUTED_COLOR)
 	content.add_child(stakes)
+	var joined := state.wars.joined_ally(clan_id)
+	if joined != &"":
+		content.add_child(_label("Đang đánh giúp đồng minh %s: họ đầu hàng thì đất về tay %s, ta chỉ lấy chiến lợi phẩm." % [
+				_clan_name(joined), _clan_name(joined)], 13))
 	_preview = _label("", 15)
 	content.add_child(_preview)
 
@@ -36,7 +40,7 @@ func _refresh() -> void:
 	var front := state.wars.fronts[clan_id]
 	var lines: Array[String] = ["Phe bạn: %d lính (%d đơn vị)" % [state.army.count_soldiers(), state.army.count_squads()]]
 	for ally in alliances.helping_allies(clan_id):
-		lines.append("  + Đồng minh %s: %d lính" % [_clan_name(ally), alliances.help_size(ally)])
+		lines.append("  + Đồng minh %s: %d lính" % [_clan_name(ally), alliances.help_size(ally, clan_id)])
 	lines.append("Phe %s: %d lính" % [clan_data().display_name, front.strength])
 	for friend in alliances.helping_friends(clan_id):
 		lines.append("  + %s (bạn của họ): %d lính" % [_clan_name(friend), alliances.help_size(friend)])

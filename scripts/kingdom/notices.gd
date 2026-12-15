@@ -183,6 +183,14 @@ static func _clan_war_items(state: KingdomState, report: Dictionary) -> Array[Di
 		happened.append("%s khởi binh đánh %s." % [clans[pair[0]].data.display_name, clans[pair[1]].data.display_name])
 	for pair: Array in news.get("truces", []):
 		happened.append("%s và %s đình chiến." % [clans[pair[0]].data.display_name, clans[pair[1]].data.display_name])
+	for clan_id: StringName in news.get("joint_ended", []):
+		happened.append("Đồng minh đình chiến, ta cũng lui quân khỏi %s." % clans[clan_id].data.display_name)
+	for clan_id: StringName in report.get("lost_paths", []):
+		happened.append("Đồng minh mở đường không còn: quân ta không tới được %s nữa." % clans[clan_id].data.display_name)
+	var feuds: Array[String] = []
+	for entry in state.clan_wars.visible_feuds():
+		feuds.append("%s ghét đồng minh %s vì thân với ta (%d, đến %d thì đánh)" % [clans[entry.hater].data.display_name,
+				clans[entry.ally].data.display_name, entry.value, ClanWars.FEUD_WAR])
 	var absorbed: Array[String] = []
 	for entry: Dictionary in news.get("absorbed", []):
 		absorbed.append("%s đã thôn tính %s." % [clans[entry.winner].data.display_name, clans[entry.loser].data.display_name])
@@ -192,7 +200,7 @@ static func _clan_war_items(state: KingdomState, report: Dictionary) -> Array[Di
 				clans[war.defender].data.display_name, war.turns, state.wars.fronts[war.attacker].strength,
 				state.wars.fronts[war.defender].strength])
 	return [_item(&"absorbed", "Gia tộc bị thôn tính", absorbed, true), _item(&"news", "Tin chiến sự", happened),
-			_item(&"going", "Đang giao chiến", going)]
+			_item(&"feuds", "Đồng minh bị ghét lây", feuds, true), _item(&"going", "Đang giao chiến", going)]
 
 
 static func _army_items(state: KingdomState, report: Dictionary) -> Array[Dictionary]:

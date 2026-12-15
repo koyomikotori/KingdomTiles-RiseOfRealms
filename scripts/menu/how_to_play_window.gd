@@ -82,6 +82,8 @@ const PAGES := [
 		"# Gia tộc đánh nhau",
 		"Từ lượt 10, gia tộc mạnh có thể đánh láng giềng yếu hơn (hai thanh kiếm chéo trên bản đồ). Kẻ thua bị thôn tính: kẻ thắng nuốt cả vùng đất và mạnh thêm 10% mỗi vùng. Sáp nhập một gia tộc nhiều vùng thì ta nhận hết.",
 		"Gia tộc thân thiện bị đánh có thể xin viện binh. Đánh một gia tộc đang có chiến tranh thì kẻ thù của họ quý ta hơn; gia tộc đang đánh nhau cũng mua lương thực, ngựa, khoáng sản đắt hơn. Gia tộc nuốt nhiều đất sinh tham vọng, bớt thân với ta.",
+		"Muốn đánh gia tộc không giáp ranh nhưng giáp một đồng minh: xin đồng minh cho mượn đường (cống nạp và mưu sĩ Ngoại giao giúp họ dễ đồng ý). Đồng minh đang đánh ai thì ta tham chiến được ngay, không cần giáp ranh; kẻ thua khi đó về tay đồng minh, ta lấy chiến lợi phẩm.",
+		"Gia tộc ở xa ghét ta sẽ ghét lây đồng minh của ta ở cạnh họ, đến mức nào đó thì kéo quân đánh. Đồng minh cầu cứu: ta phải tham chiến, hoặc mất liên minh.",
 	]],
 	["Thảo phạt", [
 		"# Quân nổi loạn",

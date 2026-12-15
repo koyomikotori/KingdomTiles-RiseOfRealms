@@ -159,4 +159,5 @@ Chung: chỉ cho tướng / mưu sĩ từ 3 sao trở lên, mỗi người 1 l�
 | Milestone | Nội dung | Độ khó | Ghi chú |
 |---|---|---|---|
 | M19a | Gia tộc đánh nhau trên bản đồ 6×6: thôn tính (gia tộc giữ nhiều ô), sự kiện cầu viện có trận thật, hưởng lợi khi họ đánh nhau, đồng minh lớn mạnh thì kiêu ("Tham vọng"), cấp thành đếm theo ô | Khó | GDD §42 (đã chốt) |
+| M19a-b | Mượn đường qua đất đồng minh để đánh gia tộc ở xa, tham chiến cùng đồng minh, gia tộc ghét ta ghét lây đồng minh và gọi ta cầu cứu | Vừa | GDD §43 (đã chốt) |
 | M19b | Thêm nước ở giai đoạn Thiên hạ (5 → khoảng 7–8), bản đồ Thiên hạ lớn hơn | Khó | Cần bàn chi tiết |
