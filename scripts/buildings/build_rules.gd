@@ -50,7 +50,8 @@ static func check(board: BoardData, stockpile: Stockpile, building: BuildingData
 				return Result.OCCUPIED
 			if cell.occupied:
 				return Result.REBELS
-			if not building.allowed_terrains.is_empty() and not building.allowed_terrains.has(cell.terrain_id):
+			if not building.allowed_terrains.has(cell.terrain_id) and (not building.allowed_terrains.is_empty()
+					or BoardData.is_fixed(cell)):
 				return Result.WRONG_TERRAIN
 	var type_result := check_type(board, building, castle_level, builders_free)
 	if type_result != Result.OK:
@@ -76,7 +77,8 @@ static func check_move(board: BoardData, building: BuildingData, from_origin: Ve
 				return Result.OCCUPIED
 			if cell.occupied or board.get_cell(from_origin).occupied:
 				return Result.REBELS
-			if not building.allowed_terrains.is_empty() and not building.allowed_terrains.has(cell.terrain_id):
+			if not building.allowed_terrains.has(cell.terrain_id) and (not building.allowed_terrains.is_empty()
+					or BoardData.is_fixed(cell)):
 				return Result.WRONG_TERRAIN
 	return Result.OK
 

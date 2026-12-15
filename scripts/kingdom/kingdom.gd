@@ -147,7 +147,7 @@ func _ready() -> void:
 
 	# A game picked in the main menu, or a new one.
 	var game := GameLaunch.take_pending_game()
-	var board := BoardData.from_save(game.board) if not game.is_empty() else BoardData.create_starting_board(board_size)
+	var board := BoardData.from_save(game.board) if not game.is_empty() else BoardData.create_starting_board(board_size, 2, 1, randi() | 1)
 	board_view.setup(board, _terrains, _buildings)
 	board_view.cell_hovered.connect(_on_cell_hovered)
 	board_view.cell_tapped.connect(_on_cell_clicked)
@@ -1062,7 +1062,11 @@ func _show_battle_report(raid: Dictionary, extra_lines: Array[String] = []) -> v
 
 
 func _on_turn_started(turn: int) -> void:
-	turn_label.text = "Lượt %d" % turn
+	var season := Seasons.of(turn)
+	turn_label.text = "Lượt %d · %s" % [turn, Seasons.NAMES[season]]
+	turn_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	turn_label.tooltip_text = "%s\nCòn %d lượt nữa sang mùa %s." % [Seasons.DESCRIPTIONS[season],
+			Seasons.turns_left(turn), Seasons.NAMES[(season + 1) % Seasons.NAMES.size()]]
 	if _realm_button != null:
 		_refresh_realm_button()
 	# Each turn starts on the new land pieces, so they are never forgotten.
@@ -1584,6 +1588,9 @@ func _describe_cell(cell: CellData) -> String:
 		terrain = data.display_name if data != null else String(cell.terrain_id)
 	if cell.is_key:
 		terrain += " ◆ (ô quan trọng, x%d sản lượng)" % Economy.KEY_CELL_MULTIPLIER
+	if cell.owned and Economy.REGION_NAMES.has(cell.terrain_id) and Economy.in_region(state.board, cell.coord, cell.terrain_id):
+		terrain += "\nVùng %s: công trình khai thác ở đây +%d%% sản lượng" % [Economy.REGION_NAMES[cell.terrain_id],
+				roundi(Economy.REGION_BONUS * 100)]
 	var production := "Không"
 	if cell.owned:
 		var cell_amounts := Economy.cell_yield(_terrains.get(cell.terrain_id), cell.is_key)

@@ -1621,12 +1621,15 @@ Mục tiêu: làm sâu vòng chơi chính (đặt đất và trận đánh), kh�
 - **Giữ mảnh và xem trước đều bị khóa lúc đầu, mở theo cấp thành:** thành cấp 2 xem trước 1 mảnh, cấp 3 xem 2 mảnh, cấp 4 xem cả 3 mảnh và có ô Giữ. Bảng nâng cấp thành ghi rõ các mức này.
 
 ### 45b. M20b: vùng đất, địa hình mới, mùa
-- **Vùng:** lấp kín một khối 3×3 cùng loại (ruộng / rừng / đồi; ô có công trình vẫn tính) thành một Vùng có tên (Đại điền, Cổ lâm, Mạch khoáng). Công trình khai thác trong vùng +25% sản lượng. Đè mất một ô là mất vùng.
-- **Sông / hồ:** không xây được, trừ Bến cá (lương thực); nông trại cạnh nước được thêm sản lượng.
-- **Núi:** không xây được; mỏ cạnh núi thêm khoáng sản; núi ở rìa giảm số ô đất bị mất khi thua xâm lược.
-- **Thảo nguyên:** Trại ngựa mới cho Ngựa (thay phần ngựa của nông trại).
-- **Mùa:** 4 mùa, mỗi mùa 3 lượt, đổi tỉ lệ địa hình của mảnh rút ra và một chút sản lượng (thu hoạch mùa thu, mùa đông tốn lương).
-- Số liệu cụ thể chốt khi code.
+*(đã chốt và code ở M20b)*
+- **Vùng:** lấp kín một khối 3×3 ô của ta cùng loại (ruộng / rừng / đồi; ô có công trình vẫn tính) thành một Vùng có tên (ruộng: Đại điền, rừng: Cổ lâm, đồi: Mạch khoáng). Các khối chồng / chạm nhau gộp thành một vùng. Công trình khai thác cùng loại đất đứng trong vùng (nông trại / xưởng gỗ / mỏ) +25% toàn bộ sản lượng. Đè mất một ô là mất vùng. Bản đồ vẽ viền và tên vùng; bảng thông tin ô ghi vùng.
+- **Sông hồ và núi có sẵn trên bản đồ thế giới:** lúc tạo ván, cả thế giới (bản đồ khi mở rộng hết cỡ: 24×24) được sinh một lần, cố định. Hồ và núi đi theo cụm: mỗi cụm ghép từ các khối 2×2 (hồ) / 3×3 (núi) chồng lên nhau, cụm hồ 6–24 ô, cụm núi 12–36 ô, các cụm cách nhau ít nhất 1 ô; tổng giới hạn 7% thế giới là hồ, 9% là núi; không có trong vòng 2 ô quanh thành chính. Bản đồ lúc đầu chỉ thấy phần thế giới nằm trong nó (có thể chỉ một góc hồ / núi); mở rộng bản đồ thì phần đất mới lộ ra đúng những gì có sẵn ở đó, không sinh thêm. Ván cũ được sinh thế giới khi tải lại.
+- **Hồ và núi thấy được trên bản đồ đều là đất đã khai hoang của ta** (lãnh thổ mở rộng tới đâu thì có hồ, núi tới đó): có viền lãnh thổ, nông trại / mỏ bên cạnh nhận ngay, xây Bến cá được, và mảnh đất đặt chạm vào chúng là hợp lệ. Chúng không tính là ô đất (số ô đất, thống kê), không bao giờ bị mất khi thua xâm lược và quân nổi loạn không chiếm. Mảnh đất vẫn đặt đè lên hồ / núi được nhưng phần đè lên không có tác dụng gì: ô vẫn là hồ / núi (2 ô đồi đè lên hồ thì mỏ bên cạnh không nhận, không xây mỏ ở đó được, không có ô ◆), và không công trình nào xây lên hồ / núi được ngoài Bến cá trên hồ.
+- **Sông hồ:** chỉ xây Bến cá (lương thực 4 → 14 theo cấp, mỗi ô hồ trống kề bên +2 lương thực, tối đa 2). Nông trại: mỗi ô hồ kề bên +2 lương thực.
+- **Núi:** không xây được; mỏ: mỗi ô núi kề bên +3 khoáng sản (như ô đồi cho đá, nhưng nhiều hơn).
+- **Thảo nguyên:** địa hình thường trong mảnh (như cỏ, tỉ lệ 1). Trại ngựa (thành cấp 2, tối đa 2, duy trì 2 lương thực): ngựa 2 → 7 theo cấp, mỗi ô thảo nguyên trống kề bên +1 ngựa. Nông trại không ra ngựa nữa (bù lương thực: cấp 3–6 là 12 / 15 / 17 / 21).
+- **Ô ◆ không bao giờ rơi vào ô Cỏ** (cỏ không sản xuất gì).
+- **Mùa:** 4 mùa, mỗi mùa 3 lượt, bắt đầu từ Xuân. Xuân: mảnh nhiều ruộng (×2). Hạ: nhiều đồi đá và thảo nguyên (×2). Thu: nông trại +25% lương thực. Đông: mảnh nhiều rừng (×2), nông trại −25% lương thực. Thanh trên ghi "Lượt N · Mùa", rê chuột xem tác dụng và số lượt còn lại. Mảnh lượt sau rút theo mùa của lượt sau.
 
 ### 45c. M20c: hàng quân, hoán đổi, Đánh vòng
 - **Chỉ hàng đầu đánh cận chiến.** Hàng giữa / sau chờ (vẫn chịu tên); xung kích dùng khi đơn vị bước lên hàng đầu (cả khi lên giữa trận).

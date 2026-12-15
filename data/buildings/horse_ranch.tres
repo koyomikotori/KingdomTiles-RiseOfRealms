@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="BuildingData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/buildings/building_data.gd" id="1_building"]
+
+[resource]
+script = ExtResource("1_building")
+building_id = &"horse_ranch"
+display_name = "Trại ngựa"
+description = "Nuôi ngựa trên thảo nguyên. Mỗi ô thảo nguyên trống kề bên +1 ngựa; trên ô ◆ sản lượng gấp đôi."
+cost = Dictionary[StringName, int]({&"wood": 8, &"stone": 2})
+allowed_terrains = Array[StringName]([&"steppe"])
+max_count = 2
+field_resource = &"horses"
+field_per_cell = 1
+color = Color(0.6, 0.5, 0.3, 1)
+upkeep = Dictionary[StringName, int]({&"food": 2})
+required_castle_level = 2
+level_yields = Array[Dictionary]([{&"horses": 2}, {&"horses": 3}, {&"horses": 4}, {&"horses": 5}, {&"horses": 6}, {&"horses": 7}])

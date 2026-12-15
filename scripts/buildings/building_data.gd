@@ -46,6 +46,12 @@ const CATEGORY_NAMES: Array[String] = ["Sản xuất", "Quân sự", "Hành chí
 ## empty neighbor cell of its allowed terrain (Economy.FIELD_YIELD each, doubled on a key cell);
 ## its own cell makes Economy.OWN_CELL_PENALTY less of it. Empty = no fields.
 @export var field_resource: StringName = &""
+## How much field_resource each field cell gives (Economy.FIELD_YIELD unless set; M20b).
+@export var field_per_cell: int = 0
+## M20b: other owned neighbor terrains that feed it too: terrain_id -> amount per cell, of
+## extra_field_resource (field_resource when empty), e.g. a farm by a lake, a mine by a mountain.
+@export var extra_fields: Dictionary[StringName, int] = {}
+@export var extra_field_resource: StringName = &""
 ## Produced every turn while the building's upkeep is paid, one entry per level (index 0 = level 1);
 ## doubled on a key cell (GDD §8, economy v2). The number of entries is the building's max level.
 ## Each entry maps resource_id -> amount.

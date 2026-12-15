@@ -33,6 +33,10 @@ const SCENERY_TINT := Color(0.55, 0.55, 0.6)
 const SCENERY_TERRAINS: Array[StringName] = [&"", &"", &"", &"", &"", &"forest", &"forest", &"forest", &"hill", &"grass"]
 const GRID_COLOR := Color(0, 0, 0, 0.12)
 const TERRITORY_BORDER_COLOR := Color(1.0, 0.88, 0.4)
+## M20b: the edge and name of a Region (Economy.regions), inset a little inside the cells.
+const REGION_COLOR := Color(1.0, 0.97, 0.8, 0.9)
+const REGION_INSET := 4.0
+const REGION_FONT_SIZE := 14
 const TERRITORY_SHADOW_COLOR := Color(0.17, 0.11, 0.07, 0.8)
 const HOVER_COLOR := Color(1, 1, 1, 0.9)
 ## Land outside the kingdom is darkened (wild land already has its own dull tile).
@@ -319,6 +323,7 @@ func _draw_ground() -> void:
 	for rect in keys:
 		draw_key_marker(_ground, rect)
 	_ground.draw_rect(Rect2(Vector2.ZERO, size).grow(1), BOARD_EDGE_COLOR, false, 2.0)
+	_draw_regions()
 	var border := _territory_edges()
 	if not border.is_empty():
 		_ground.draw_multiline(border, TERRITORY_SHADOW_COLOR, 4.0)
@@ -418,6 +423,41 @@ func _terrain_color(terrain_id: StringName) -> Color:
 
 ## Draws an edge wherever an owned cell touches a non-owned cell or the board edge.
 ## The kingdom's outline: pairs of points for draw_multiline.
+func _draw_regions() -> void:
+	var font := ThemeDB.fallback_font
+	for region in Economy.regions(_board):
+		var cells := {}
+		for coord: Vector2i in region.cells:
+			cells[coord] = true
+		var lines := PackedVector2Array()
+		var top := Vector2(INF, INF)
+		for coord: Vector2i in region.cells:
+			var rect := _cell_rect(coord)
+			var inner := rect.grow(-REGION_INSET)
+			var corners := [Vector2(inner.position.x, inner.position.y), Vector2(inner.end.x, inner.position.y),
+					Vector2(inner.end.x, inner.end.y), Vector2(inner.position.x, inner.end.y)]
+			for i in BoardData.NEIGHBOR_OFFSETS.size():
+				if not cells.has(coord + BoardData.NEIGHBOR_OFFSETS[i]):
+					# Stretch the edge to meet the region's neighboring cells.
+					var a: Vector2 = corners[i]
+					var b: Vector2 = corners[(i + 1) % 4]
+					var along := (b - a).normalized()
+					if cells.has(coord + BoardData.NEIGHBOR_OFFSETS[(i + 3) % 4]):
+						a -= along * REGION_INSET
+					if cells.has(coord + BoardData.NEIGHBOR_OFFSETS[(i + 1) % 4]):
+						b += along * REGION_INSET
+					lines.append(a)
+					lines.append(b)
+			if rect.position.y < top.y or (rect.position.y == top.y and rect.position.x < top.x):
+				top = rect.position
+		_ground.draw_multiline(lines, REGION_COLOR, 2.0)
+		var name: String = Economy.REGION_NAMES[region.terrain]
+		_ground.draw_string_outline(font, top + Vector2(REGION_INSET + 2, REGION_INSET + REGION_FONT_SIZE), name,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, REGION_FONT_SIZE, 4, Color(0, 0, 0, 0.8))
+		_ground.draw_string(font, top + Vector2(REGION_INSET + 2, REGION_INSET + REGION_FONT_SIZE), name,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, REGION_FONT_SIZE, REGION_COLOR)
+
+
 func _territory_edges() -> PackedVector2Array:
 	var lines := PackedVector2Array()
 	for cell in _board.get_all_cells():

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BuildingData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/buildings/building_data.gd" id="1_building"]
+
+[resource]
+script = ExtResource("1_building")
+building_id = &"fishing_dock"
+display_name = "Bến cá"
+description = "Đánh cá trên sông hồ, chỉ xây được trên ô nước. Mỗi ô sông hồ trống kề bên +2 lương thực."
+cost = Dictionary[StringName, int]({&"wood": 8, &"stone": 2})
+allowed_terrains = Array[StringName]([&"lake"])
+max_count = 2
+field_resource = &"food"
+color = Color(0.4, 0.55, 0.7, 1)
+level_yields = Array[Dictionary]([{&"food": 4}, {&"food": 6}, {&"food": 8}, {&"food": 10}, {&"food": 12}, {&"food": 14}])
