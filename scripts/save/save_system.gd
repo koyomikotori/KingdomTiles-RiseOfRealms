@@ -71,7 +71,17 @@ func load_slot(slot: String) -> Dictionary:
 		return {"error": "Bản lưu không hợp lệ."}
 	if version < OLDEST_LOADABLE:
 		return {"error": "Bản lưu từ phiên bản cũ (bản đồ gia tộc nhỏ hơn), không tải được với bản đồ 6×6 mới. Hãy bắt đầu ván mới."}
-	return {"game": migrate(data.game, version)}
+	var game := migrate(data.game, version)
+	if realm_too_old(game):
+		return {"error": "Bản lưu đang ở giai đoạn Thiên hạ với bản đồ 5 nước cũ, không tải được với bản đồ 8 nước mới. Hãy tải bản lưu trước khi chinh phạt thiên hạ hoặc bắt đầu ván mới."}
+	return {"game": game}
+
+
+## A game saved in the realm phase on the 5-nation map (before M19b): cannot be moved onto the
+## 3 × 3 map of 45 towns.
+static func realm_too_old(game: Dictionary) -> bool:
+	var realm: Dictionary = game.get("realm", {})
+	return not realm.is_empty() and int(realm.get("v", 1)) < Realm.SAVE_VERSION
 
 
 ## {"turn", "cells", "soldiers", "saved_at"} (ints) for the slot list, or {} when the slot is empty or unreadable.

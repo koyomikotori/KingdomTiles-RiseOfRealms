@@ -98,7 +98,7 @@ const PAGES := [
 	]],
 	["Thiên hạ", [
 		"# Phân Chia Thiên Hạ",
-		"Thống nhất cả 35 gia tộc là thắng. Khi đó có thể chọn \"Chinh phạt thiên hạ\": đồng minh xin quy phục và mở ra bản đồ 30 trấn của ta cùng năm quốc gia lớn (nút \"Thiên hạ\" trên thanh trên cùng).",
+		"Thống nhất cả 35 gia tộc là thắng. Khi đó có thể chọn \"Chinh phạt thiên hạ\": đồng minh xin quy phục và mở ra bản đồ 45 trấn của ta cùng tám quốc gia lớn (nút \"Thiên hạ\" trên thanh trên cùng).",
 		"# Đạo quân",
 		"Lập đạo quân ở kinh đô của ta: 1 tướng và tối đa 20 đơn vị. Lính không theo đạo nào ở lại giữ nhà.",
 		"Chọn đạo quân (hoặc bấm Tab để tới đạo đang chờ lệnh) rồi bấm một trấn kề bên để ra lệnh: trấn của ta là hành quân, trấn địch là công thành (có thanh so sánh lực lượng). Nhiều đạo được lệnh đánh cùng một trấn sẽ hợp quân đánh một trận, tướng giỏi nhất chỉ huy. Lệnh hiện bằng đường gạch đứt nhấp nháy và hủy được tới khi kết thúc lượt. Hành quân diễn ra khi hết lượt; công thành diễn ra ở đầu lượt sau.",

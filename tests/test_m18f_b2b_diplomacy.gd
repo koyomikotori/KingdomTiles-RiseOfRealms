@@ -53,7 +53,7 @@ func _make_peace(state: KingdomState, nation_id: StringName) -> Dictionary:
 
 
 func test_war_with_every_nation_and_a_bloc_by_difficulty() -> void:
-	var sizes := [0, 2, 3, 5]
+	var sizes := [0, 2, 3, RealmMap.NATIONS.size()]
 	for difficulty in 4:
 		var state := _state(difficulty)
 		var dip := state.realm.diplomacy

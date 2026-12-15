@@ -202,27 +202,43 @@ func _fight_melee(s: int) -> void:
 	var targets := _pick_targets(1 - s, false)
 	if targets.is_empty():
 		return
+	# The targets' numbers once per call, not per attacker (M19b: the nations' battles are many).
+	var target_ids: Array = targets.keys()
+	var shares: Array[float] = []
+	var defenses: Array[float] = []
+	var cavalry: Array[bool] = []
+	var charge_resists: Array[float] = []
+	for target_index in target_ids:
+		var target := _sides[1 - s].units[target_index]
+		shares.append(targets[target_index])
+		defenses.append(target.melee_defense())
+		cavalry.append(target.data.is_cavalry)
+		charge_resists.append(target.data.charge_resist)
+	var front := _sides[s].front_row() if is_melee_started() else -1
 	for i in _sides[s].units.size():
 		var unit := _sides[s].units[i]
 		if not unit.is_active():
 			continue
-		if unit.data.is_ranged() and not _is_in_melee(s, unit) and not unit.has_closed_in():
+		if unit.data.is_ranged() and unit.row != front and not unit.has_closed_in():
 			continue
 		var charging := not unit.has_charged
 		unit.has_charged = true
 		if charging:
 			record.events.append({"time": time, "type": &"charge", "side": s, "unit": i})
-		for target_index in targets:
-			var target := _sides[1 - s].units[target_index]
-			var share: float = targets[target_index]
-			var defense := target.melee_defense() * (1.0 - unit.defense_pierce)
-			var attack := unit.melee_attack()
-			if target.data.is_cavalry:
+		var alive := unit.alive()
+		var base_attack := unit.melee_attack()
+		var pierce := 1.0 - unit.defense_pierce
+		var charge_attack := unit.data.charge_attack * unit.charge_mult
+		var per_soldier := unit.data.damage_per_soldier
+		for t in target_ids.size():
+			var defense := defenses[t] * pierce
+			var attack := base_attack
+			if cavalry[t]:
 				attack *= 1.0 + unit.data.charge_resist
-			var casualties := unit.alive() * _ratio(attack, defense) * MELEE_RATE * TICK
+			var casualties := alive * _ratio(attack, defense) * MELEE_RATE * TICK
 			if charging:
-				casualties += unit.alive() * _ratio(unit.data.charge_attack * unit.charge_mult, defense) * CHARGE_FACTOR 						* (1.0 - target.data.charge_resist)
-			_hit(1 - s, target_index, unit, casualties * unit.data.damage_per_soldier * share)
+				casualties += alive * _ratio(charge_attack, defense) * CHARGE_FACTOR * (1.0 - charge_resists[t])
+			_hit(1 - s, target_ids[t], unit, casualties * per_soldier * shares[t])
 
 
 ## Returns {unit_index: share}, shares summing to 1, over the enemy's active units.
@@ -301,7 +317,7 @@ func _check_general(s: int) -> void:
 
 
 func _check_end() -> void:
-	var out := [_sides[0].active_units().is_empty(), _sides[1].active_units().is_empty()]
+	var out := [not _sides[0].has_active(), not _sides[1].has_active()]
 	if out[0] or out[1]:
 		var winner: int
 		if out[0] and out[1]:
