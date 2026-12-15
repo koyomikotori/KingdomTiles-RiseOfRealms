@@ -3,12 +3,14 @@ extends RefCounted
 ## War and peace between the kingdom and the clans (GDD §9.6, campaign rules §15): declarations,
 ## clan armies that regrow and grow stronger over time, invasions, peace talks and annexation.
 ## Only clans bordering the kingdom's territory on the campaign map (Diplomacy.borders) go to war
-## with it. Pure logic, owned by KingdomState.
+## with it; the kingdom also reaches farther clans through an ally's land (a passage it asks for) or
+## by joining an ally's clan war (M19b, GDD §43). Pure logic, owned by KingdomState.
 
 signal changed
 
-enum DeclareResult { OK, ANNEXED, NOT_NEIGHBOR, ALREADY_AT_WAR, TRUCE }
-enum AttackResult { OK, ANNEXED, NOT_AT_WAR, ALREADY_ATTACKED, NO_ARMY }
+enum DeclareResult { OK, ANNEXED, NOT_NEIGHBOR, ALREADY_AT_WAR, TRUCE, NEEDS_PASSAGE }
+enum AttackResult { OK, ANNEXED, NOT_AT_WAR, ALREADY_ATTACKED, NO_ARMY, NO_PATH }
+enum PassageResult { OK, DECLINED, NOT_POSSIBLE, COOLDOWN, CANNOT_AFFORD }
 enum PeaceResult { OK, DECLINED, NOT_AT_WAR, ASKED_THIS_TURN, CANNOT_AFFORD }
 
 ## Relation the target drops to (at most) when the player declares war.
@@ -62,6 +64,14 @@ const PEACE_TRIBUTE_PER_POINT := 100.0
 const PEACE_MAX_CHANCE := 0.95
 const PEACE_MIN_RELATION := -30
 const TRUCE_TURNS := 10
+## M19b: chance an ally lets the army through = BASE + (relation - 40) / RELATION_SCALE + tribute
+## value / TRIBUTE_PER_POINT + envoy + origin; asking again only after RETRY_TURNS.
+const PASSAGE_BASE_CHANCE := 0.3
+const PASSAGE_RELATION_FROM := 40
+const PASSAGE_RELATION_SCALE := 100.0
+const PASSAGE_TRIBUTE_PER_POINT := 100.0
+const PASSAGE_MAX_CHANCE := 0.95
+const PASSAGE_RETRY_TURNS := 3
 ## Most units one AI army brings to a battle (a clan's, a nation's, a town's defenders), and the
 ## troops one helping clan lends; bigger armies come in bigger squads (add_squads).
 const MAX_ENEMY_UNITS := 12
@@ -80,6 +90,11 @@ class Front:
 	var turns_since_invasion := 0
 	var attacked_this_turn := false
 	var peace_offered_this_turn := false
+	## M19b: the ally whose clan war the kingdom joined (the beaten clan goes to it), or &"".
+	var joined_ally: StringName = &""
+	## M19b: the ally that lets the kingdom's army through its land, or &"".
+	var passage_ally: StringName = &""
+	var passage_cooldown := 0
 
 	func losses_share() -> float:
 		return 1.0 - float(strength) / max_strength if max_strength > 0 else 1.0
@@ -88,6 +103,8 @@ class Front:
 var fronts: Dictionary[StringName, Front] = {}
 ## Board sides grown by the last annex() (not saved).
 var last_expansions: Array[Vector2i] = []
+## Clans at war the kingdom can no longer reach since the last end_turn(): the ally left (not saved).
+var lost_paths: Array[StringName] = []
 ## Soldiers per clan unit and in each clan's army against the standard squad (Difficulty, M14h).
 var enemy_scale := 1.0
 
@@ -167,21 +184,28 @@ func check_declare(clan_id: StringName) -> DeclareResult:
 	var front := fronts[clan_id]
 	if is_gone(clan_id):
 		return DeclareResult.ANNEXED
-	if not is_neighbor(clan_id):
-		return DeclareResult.NOT_NEIGHBOR
 	if front.at_war:
 		return DeclareResult.ALREADY_AT_WAR
 	if front.truce_turns > 0:
 		return DeclareResult.TRUCE
+	if not is_neighbor(clan_id) and joinable_ally(clan_id) == &"":
+		return DeclareResult.NOT_NEIGHBOR if passage_options(clan_id).is_empty() else DeclareResult.NEEDS_PASSAGE
 	return DeclareResult.OK
 
 
 ## The player declares war: the target turns hostile and every other clan trusts the kingdom less,
 ## its friends most. Breaking an alliance or a non-aggression pact costs extra with everyone.
-func declare_war(clan_id: StringName) -> DeclareResult:
+## `join`: fight at the side of the ally already at war with it (joinable_ally; always so for a clan
+## the kingdom does not border, M19b): the ally sends more soldiers and takes the beaten clan.
+func declare_war(clan_id: StringName, join: bool = false) -> DeclareResult:
 	var result := check_declare(clan_id)
 	if result != DeclareResult.OK:
 		return result
+	_declare(clan_id, joinable_ally(clan_id) if join or not is_neighbor(clan_id) else &"", &"")
+	return DeclareResult.OK
+
+
+func _declare(clan_id: StringName, joined: StringName, passage: StringName) -> void:
 	var clan := _diplomacy.clans[clan_id]
 	_diplomacy.change_relation(clan_id, mini(clan.relation - DECLARE_RELATION_DROP, DECLARE_RELATION) - clan.relation,
 			Diplomacy.MEMORY_WAR)
@@ -192,10 +216,127 @@ func declare_war(clan_id: StringName) -> DeclareResult:
 		# M19a: the clan it is fighting welcomes the help instead (GDD §42).
 		if other == common_enemy:
 			_diplomacy.change_relation(other, ClanWars.COMMON_ENEMY_RELATION, Diplomacy.MEMORY_COMMON_ENEMY)
-		else:
+		# M19b: the ally that opened its land agreed to this war.
+		elif other != passage:
 			_diplomacy.change_relation(other, declare_penalty(clan_id, other), Diplomacy.MEMORY_AGGRESSION)
 	_start_war(clan_id)
-	return DeclareResult.OK
+	fronts[clan_id].joined_ally = joined
+	fronts[clan_id].passage_ally = passage
+	changed.emit()
+
+
+# --- Through an ally (M19b, GDD §43) --------------------------------------------------------
+
+## The ally fighting `clan_id` in a clan war now, whose war the kingdom can join, or &"".
+func joinable_ally(clan_id: StringName) -> StringName:
+	var enemy := _diplomacy.enemy_in_clan_war(clan_id)
+	return enemy if _is_standing_ally(enemy) else &""
+
+
+## The ally at whose side the kingdom fights `clan_id`, or &"" (also once that alliance is over).
+func joined_ally(clan_id: StringName) -> StringName:
+	var ally := fronts[clan_id].joined_ally
+	return ally if _is_standing_ally(ally) else &""
+
+
+## The ally whose land the kingdom's army crosses to reach `clan_id`, or &"".
+func passage_ally(clan_id: StringName) -> StringName:
+	var ally := fronts[clan_id].passage_ally
+	return ally if _is_standing_ally(ally) else &""
+
+
+## Whether the kingdom's army can reach the clan: a common border, a joined war or a passage.
+func has_path(clan_id: StringName) -> bool:
+	return is_neighbor(clan_id) or joined_ally(clan_id) != &"" or passage_ally(clan_id) != &""
+
+
+func _is_standing_ally(clan_id: StringName) -> bool:
+	return clan_id != &"" and _diplomacy.clans.has(clan_id) and not _diplomacy.clans[clan_id].is_gone() \
+			and _diplomacy.clans[clan_id].is_allied()
+
+
+## Allies bordering `clan_id` that could let the army through, in id order: not its friends, and not
+## one fighting it already (join that war instead) unless the kingdom is at war with it too.
+func passage_options(clan_id: StringName) -> Array[StringName]:
+	var result: Array[StringName] = []
+	if is_gone(clan_id) or has_path(clan_id):
+		return result
+	var ids := fronts.keys()
+	ids.sort()
+	for ally: StringName in ids:
+		if ally == clan_id or not _is_standing_ally(ally) or _diplomacy.clan_distance(ally, clan_id) != 1:
+			continue
+		if _diplomacy.clans[ally].data.friends.has(clan_id) or _diplomacy.clans[clan_id].data.friends.has(ally):
+			continue
+		if _diplomacy.enemy_in_clan_war(ally) == clan_id and not fronts[clan_id].at_war:
+			continue
+		result.append(ally)
+	return result
+
+
+func passage_chance(ally: StringName, tribute: Dictionary[StringName, int]) -> float:
+	var chance := PASSAGE_BASE_CHANCE + (_diplomacy.clans[ally].relation - PASSAGE_RELATION_FROM) / PASSAGE_RELATION_SCALE \
+			+ _diplomacy.value_of(tribute) / PASSAGE_TRIBUTE_PER_POINT \
+			+ _diplomacy.envoy * Diplomacy.ENVOY_CHANCE + _diplomacy.origin_chance
+	return clampf(chance, 0.0, PASSAGE_MAX_CHANCE)
+
+
+func check_passage(stockpile: Stockpile, ally: StringName, clan_id: StringName,
+		tribute: Dictionary[StringName, int]) -> PassageResult:
+	if not passage_options(clan_id).has(ally):
+		return PassageResult.NOT_POSSIBLE
+	if not fronts[clan_id].at_war and check_declare(clan_id) != DeclareResult.NEEDS_PASSAGE:
+		return PassageResult.NOT_POSSIBLE
+	if fronts[clan_id].passage_cooldown > 0:
+		return PassageResult.COOLDOWN
+	if not stockpile.can_afford(tribute):
+		return PassageResult.CANNOT_AFFORD
+	return PassageResult.OK
+
+
+## Asks `ally` to let the army through to `clan_id`. Accepted: the tribute is paid, war is declared
+## (unless it runs already) and the way stays open as long as the war and the alliance last.
+## Refused: nothing is paid, no asking for PASSAGE_RETRY_TURNS turns.
+func ask_passage(rng: RandomNumberGenerator, stockpile: Stockpile, ally: StringName, clan_id: StringName,
+		tribute: Dictionary[StringName, int]) -> PassageResult:
+	var result := check_passage(stockpile, ally, clan_id, tribute)
+	if result != PassageResult.OK:
+		return result
+	var front := fronts[clan_id]
+	if rng.randf() >= passage_chance(ally, tribute):
+		front.passage_cooldown = PASSAGE_RETRY_TURNS
+		changed.emit()
+		return PassageResult.DECLINED
+	stockpile.spend(tribute)
+	if front.at_war:
+		front.passage_ally = ally
+		changed.emit()
+	else:
+		_declare(clan_id, &"", ally)
+	return PassageResult.OK
+
+
+## The war with the clan is over, with how the army reached it; `truce` turns of peace follow.
+func end_war(clan_id: StringName, truce: int = 0) -> void:
+	var front := fronts[clan_id]
+	front.at_war = false
+	front.joined_ally = &""
+	front.passage_ally = &""
+	front.truce_turns = truce
+
+
+## An ally left or fell: the wars it opened the way to go on without it. Fills lost_paths.
+func _drop_lost_paths() -> void:
+	lost_paths.clear()
+	for clan_id in fronts:
+		var front := fronts[clan_id]
+		if not front.at_war or (front.joined_ally == &"" and front.passage_ally == &""):
+			continue
+		var reached := front.joined_ally != joined_ally(clan_id) or front.passage_ally != passage_ally(clan_id)
+		front.joined_ally = joined_ally(clan_id)
+		front.passage_ally = passage_ally(clan_id)
+		if reached and not has_path(clan_id):
+			lost_paths.append(clan_id)
 
 
 ## Relation change for `other` if the player declared war on `clan_id` now.
@@ -223,7 +364,7 @@ func _start_war(clan_id: StringName) -> void:
 ## (also never during a non-aggression pact, nor while it keeps the peace for a tribute, M18c).
 func clan_declares_war(clan_id: StringName) -> bool:
 	var clan := _diplomacy.clans[clan_id]
-	if check_declare(clan_id) != DeclareResult.OK or clan.has_pact() or clan.tribute_peace > 0:
+	if not is_neighbor(clan_id) or check_declare(clan_id) != DeclareResult.OK or clan.has_pact() or clan.tribute_peace > 0:
 		return false
 	_start_war(clan_id)
 	return true
@@ -234,6 +375,7 @@ func clan_declares_war(clan_id: StringName) -> bool:
 ## that declared war this turn.
 func end_turn(rng: RandomNumberGenerator, turn: int = 1) -> Array[StringName]:
 	var declared: Array[StringName] = []
+	_drop_lost_paths()
 	for clan_id in fronts:
 		var front := fronts[clan_id]
 		if is_gone(clan_id):
@@ -242,6 +384,7 @@ func end_turn(rng: RandomNumberGenerator, turn: int = 1) -> Array[StringName]:
 		var regen := STRENGTH_REGEN_SHARE * (CLAN_WAR_REGEN if _diplomacy.in_clan_war(clan_id) else 1.0)
 		front.strength = mini(front.max_strength, front.strength + ceili(front.max_strength * regen))
 		front.truce_turns = maxi(0, front.truce_turns - 1)
+		front.passage_cooldown = maxi(0, front.passage_cooldown - 1)
 		front.turns_since_invasion += 1
 		front.attacked_this_turn = false
 		front.peace_offered_this_turn = false
@@ -249,7 +392,7 @@ func end_turn(rng: RandomNumberGenerator, turn: int = 1) -> Array[StringName]:
 		if front.at_war:
 			if clan.relation > DECLARE_RELATION:
 				_diplomacy.change_relation(clan_id, DECLARE_RELATION - clan.relation, Diplomacy.MEMORY_WAR)
-		elif check_declare(clan_id) == DeclareResult.OK and _declare_chance(clan_id) > 0.0 \
+		elif is_neighbor(clan_id) and check_declare(clan_id) == DeclareResult.OK and _declare_chance(clan_id) > 0.0 \
 				and rng.randf() < _declare_chance(clan_id):
 			_start_war(clan_id)
 			declared.append(clan_id)
@@ -368,6 +511,8 @@ func check_attack(clan_id: StringName, has_army: bool) -> AttackResult:
 		return AttackResult.ANNEXED
 	if not front.at_war:
 		return AttackResult.NOT_AT_WAR
+	if not has_path(clan_id):
+		return AttackResult.NO_PATH
 	if front.attacked_this_turn:
 		return AttackResult.ALREADY_ATTACKED
 	if not has_army:
@@ -396,7 +541,7 @@ func annex(clan_id: StringName) -> Vector2i:
 	var front := fronts[clan_id]
 	var before := count_annexed()
 	front.annexed = true
-	front.at_war = false
+	end_war(clan_id)
 	_diplomacy.clans[clan_id].annexed = true
 	_diplomacy.clans[clan_id].alliance_turns = 0
 	_diplomacy.remove_agreement(clan_id)
@@ -457,8 +602,7 @@ func propose_peace(rng: RandomNumberGenerator, stockpile: Stockpile, clan_id: St
 		changed.emit()
 		return PeaceResult.DECLINED
 	stockpile.spend(tribute)
-	front.at_war = false
-	front.truce_turns = TRUCE_TURNS
+	end_war(clan_id, TRUCE_TURNS)
 	var relation := _diplomacy.clans[clan_id].relation
 	if relation < PEACE_MIN_RELATION:
 		_diplomacy.change_relation(clan_id, PEACE_MIN_RELATION - relation, Diplomacy.MEMORY_WAR)
@@ -478,6 +622,8 @@ static func describe_declare(result: DeclareResult) -> String:
 			return "Đang chiến tranh."
 		DeclareResult.TRUCE:
 			return "Đang trong thời gian đình chiến."
+		DeclareResult.NEEDS_PASSAGE:
+			return "Không giáp biên: phải xin đồng minh cho mượn đường."
 	return ""
 
 
@@ -493,6 +639,23 @@ static func describe_attack(result: AttackResult) -> String:
 			return "Lượt này đã tấn công họ rồi."
 		AttackResult.NO_ARMY:
 			return "Bạn không có quân để tấn công."
+		AttackResult.NO_PATH:
+			return "Không có đường tới họ: phải giáp biên hoặc mượn đường đồng minh."
+	return ""
+
+
+static func describe_passage(result: PassageResult) -> String:
+	match result:
+		PassageResult.OK:
+			return "Họ đồng ý cho mượn đường. Đã tuyên chiến!"
+		PassageResult.DECLINED:
+			return "Họ từ chối cho mượn đường. Hỏi lại sau %d lượt." % PASSAGE_RETRY_TURNS
+		PassageResult.NOT_POSSIBLE:
+			return "Không có đồng minh nào mở được đường tới gia tộc này."
+		PassageResult.COOLDOWN:
+			return "Vừa bị từ chối cho mượn đường, cần đợi thêm."
+		PassageResult.CANNOT_AFFORD:
+			return "Không đủ tài nguyên để cống nạp."
 	return ""
 
 
@@ -516,7 +679,9 @@ static func describe_peace(result: PeaceResult) -> String:
 ## Front fields written as they are (ints and bools). max_strength comes from the clan data and
 ## the turn (max_strength_at) so rebalancing applies to old saves.
 const SAVED_FRONT_FIELDS: Array[StringName] = [&"at_war", &"annexed", &"strength", &"truce_turns",
-		&"turns_since_invasion", &"attacked_this_turn", &"peace_offered_this_turn"]
+		&"turns_since_invasion", &"attacked_this_turn", &"peace_offered_this_turn", &"passage_cooldown"]
+## Clan ids, &"" = none (M19b).
+const SAVED_FRONT_ALLIES: Array[StringName] = [&"joined_ally", &"passage_ally"]
 
 
 func to_save() -> Dictionary:
@@ -525,6 +690,8 @@ func to_save() -> Dictionary:
 		var entry := {}
 		for field in SAVED_FRONT_FIELDS:
 			entry[String(field)] = fronts[clan_id].get(field)
+		for field in SAVED_FRONT_ALLIES:
+			entry[String(field)] = String(fronts[clan_id].get(field))
 		result[String(clan_id)] = entry
 	return result
 
@@ -540,5 +707,7 @@ func load_save(data: Dictionary, turn: int = 1) -> void:
 		for field in SAVED_FRONT_FIELDS:
 			if entry.has(String(field)):
 				front.set(field, Diplomacy._plain(entry[String(field)], front.get(field)))
+		for field in SAVED_FRONT_ALLIES:
+			front.set(field, StringName(entry.get(String(field), "")))
 		front.strength = mini(front.strength, front.max_strength)
 	changed.emit()

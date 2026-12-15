@@ -32,6 +32,8 @@ const PACT_RELATION_SCALE := 100.0
 const PACT_RETRY_TURNS := 3
 ## Share of its current soldiers a clan lends to a battle.
 const HELP_SHARE := 0.3
+## M19b: share sent by an ally whose own clan war the kingdom joined.
+const JOINT_HELP_SHARE := 0.45
 ## A clan below this share of its maximum strength keeps its soldiers at home.
 const HELP_MIN_STRENGTH := 0.3
 const SHARED_WIN_GAIN := 5
@@ -183,11 +185,13 @@ func end_turn() -> Array[Dictionary]:
 
 # --- Lent soldiers ------------------------------------------------------------------------
 
-func help_size(clan_id: StringName) -> int:
+## `enemy`: the clan the battle is against; an ally whose war the kingdom joined sends more.
+func help_size(clan_id: StringName, enemy: StringName = &"") -> int:
 	var front := _wars.fronts[clan_id]
 	if _wars.is_gone(clan_id) or front.strength < front.max_strength * HELP_MIN_STRENGTH:
 		return 0
-	return roundi(front.strength * HELP_SHARE)
+	var joint := enemy != &"" and _wars.joined_ally(enemy) == clan_id
+	return roundi(front.strength * (JOINT_HELP_SHARE if joint else HELP_SHARE))
 
 
 ## Allies that join the kingdom against `enemy_clan` (&"" for bandits): not the enemy's friends.
@@ -214,7 +218,7 @@ func helping_friends(target: StringName) -> Array[StringName]:
 
 func add_allies(side: BattleSide, enemy_clan: StringName, units: Dictionary[StringName, UnitData]) -> void:
 	for clan_id in helping_allies(enemy_clan):
-		_wars.add_clan_units(side, clan_id, help_size(clan_id), units, true)
+		_wars.add_clan_units(side, clan_id, help_size(clan_id, enemy_clan), units, true)
 
 
 func add_friends(side: BattleSide, target: StringName, units: Dictionary[StringName, UnitData]) -> void:

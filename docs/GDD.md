@@ -1543,3 +1543,39 @@ Phần còn lại của M18f-b2 chia đôi: **b2b** (phần này: quan hệ, hò
 - Đánh nhau tính sau khi hồi sức của lượt; bên thua là bên tụt dưới 15% sức mạnh tối đa (nếu cả hai thì bên thấp hơn).
 - Sự kiện "Cầu viện" (`clan_war_aid`): cánh quân địch là 30% sức mạnh kẻ tấn công, có tướng của họ dẫn. Thắng có 40% được quà cảm ơn về sau (như `bandit_aid`).
 - Cấp thành, thanh thống nhất và chiến thắng đếm **vùng** (ô): tổng số vùng không đổi khi gia tộc nuốt nhau, nên "mọi gia tộc còn tồn tại bị sáp nhập hoặc là đồng minh" = đủ mọi vùng.
+
+## 43. Mượn đường và tham chiến cùng đồng minh (M19a-b, đã chốt thiết kế)
+
+### Mượn đường qua đất đồng minh
+- Ta được tuyên chiến với gia tộc **không giáp ranh** ta nếu họ **giáp một đồng minh** của ta.
+- Bấm Tuyên chiến thì hiện bảng: "Gia tộc xxx giáp đồng minh yyy. Phải xin yyy cho dẫn quân qua lãnh thổ."
+  - Chọn đồng minh để xin (nếu nhiều đồng minh cùng giáp xxx).
+  - Chọn cống phẩm cho đồng minh; bảng hiện tỉ lệ đồng ý (cơ bản theo quan hệ, cộng cống phẩm, cộng mưu sĩ Ngoại giao và nguồn gốc Thiên tử).
+  - Đồng ý: trả cống phẩm, được mượn đường **suốt cuộc chiến** với xxx (tới khi hòa hoặc thôn tính). Liên minh với yyy kết thúc thì mất đường.
+  - Từ chối: không mất cống phẩm, quan hệ giữ nguyên, **3 lượt** sau mới xin lại được.
+- Gia tộc xxx không giáp ta thì không xâm lược ta được (họ chỉ đánh trả khi ta tấn công).
+- Thắng và thôn tính xxx qua đường mượn: xxx **về tay ta** như bình thường (vùng xa, đếm cấp thành, mở rộng bàn cờ, ta giáp ranh thêm gia tộc mới).
+
+### Tham chiến cùng đồng minh
+- Khi một đồng minh đang đánh một gia tộc khác (chiến tranh gia tộc, §42), ta có thể **tham chiến**: tuyên chiến với kẻ thù của họ **không cần giáp ranh, không cần mượn đường**.
+- Đồng minh +10 quan hệ, không bị phạt "gây chiến" với đồng minh đó.
+- **Đồng minh gửi quân theo:** mỗi trận ta đánh kẻ thù chung, đồng minh góp **45%** quân của họ (quân viện thường là 30%).
+- Kẻ thua đầu hàng sau trận của ta thì **về tay đồng minh** (họ nuốt ô, mạnh lên, có thể sinh Tham vọng); ta chỉ lấy chiến lợi phẩm.
+- Nếu kẻ thù vừa giáp ta vừa đang đánh đồng minh: được chọn **Tuyên chiến riêng** (đất về ta) hoặc **Tham chiến cùng đồng minh** (đất về đồng minh).
+- Đồng minh đình chiến với kẻ thù thì cuộc tham chiến của ta cũng dừng theo, đình chiến 10 lượt.
+- Đồng minh đang đánh xxx thì không cho mượn đường (hãy tham chiến); bạn bè của xxx cũng không cho.
+
+### Ghét lây sang đồng minh
+- Một gia tộc **không giáp ta**, quan hệ với ta Căng thẳng hoặc Thù địch, đứng **cạnh một đồng minh** của ta (và không phải bạn của đồng minh đó) sẽ ghét lây đồng minh ấy.
+- Quan hệ giữa hai gia tộc giảm nhanh mỗi lượt: **−10** nếu Thù địch với ta, **−5** nếu Căng thẳng. Hết lý do thì hồi +5 mỗi lượt. Từ −20 thì báo ở cột thông báo và bảng gia tộc.
+- Tới **−60** họ **tuyên chiến với đồng minh** của ta. Điều kiện: từ lượt 10, quân họ ít nhất bằng 80% quân đồng minh, hai bên không bận chiến tranh khác hay đang đình chiến. Mỗi lúc chỉ có một cuộc chiến loại này trên bản đồ, không tính vào giới hạn 3 cuộc chiến.
+- **Lời cầu cứu:** đầu lượt hiện bảng không đóng được, buộc ta chọn:
+  - **Tham chiến:** tuyên chiến cùng đồng minh như mục trên.
+  - **Từ chối:** liên minh tan vỡ, quan hệ **−20** nữa.
+- Nếu ta đã đánh gia tộc đó từ trước thì không có lời cầu cứu.
+
+### Ghi chú khi code (M19a-b)
+- Tỉ lệ cho mượn đường = 30% + (quan hệ − 40)/100 + giá trị cống phẩm/100 + mưu sĩ Ngoại giao + Thiên tử, tối đa 95%.
+- Đồng minh cho mượn đường không trừ quan hệ vì ta gây chiến; các gia tộc khác vẫn trừ như cũ.
+- Mất đường giữa cuộc chiến: chiến tranh vẫn còn nhưng không tấn công được; xin mượn đường lại qua một đồng minh khác (hoặc liên minh lại) hay nghị hòa.
+- Sự kiện chiến tranh với gia tộc đang đánh ta chỉ xảy ra với gia tộc giáp ranh.

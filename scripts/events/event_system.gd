@@ -274,7 +274,7 @@ func _matching_clans(state: KingdomState, event: EventData) -> Array[StringName]
 			continue
 		var at_war := state.wars.at_war_with(clan_id)
 		if (at_war and not event.clan_may_be_at_war and not event.clan_must_be_at_war) \
-				or (event.clan_must_be_at_war and not at_war):
+				or (event.clan_must_be_at_war and not (at_war and state.wars.is_neighbor(clan_id))):
 			continue
 		if event.clan_must_border and not state.wars.is_neighbor(clan_id):
 			continue

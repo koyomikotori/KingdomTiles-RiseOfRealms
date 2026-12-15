@@ -377,6 +377,18 @@
 			["neutral", "Thuộc hạ đã ghi lại. Không có gì thay đổi."]
 		]
 	},
+	"call_to_arms": {
+		"linh_nhi": [
+			["surprised", "Chúa công! {clan} bị {enemy} kéo quân đánh rồi! Họ bị ghét lây vì thân với mình đó ạ!"],
+			["concerned", "{clan} đang cầu cứu. Mình mà ngoảnh mặt thì từ nay ai còn dám làm đồng minh với mình nữa ạ?"],
+			["happy", "Đi giúp {clan} thôi Chúa công! Quân mình với quân họ cùng ra trận, {enemy} chắc sợ lắm!"]
+		],
+		"tu_uyen": [
+			["concerned", "{enemy} đánh {clan} là để chặt tay chân của ta. Bỏ mặc thì liên minh tan, mà họ lại mạnh thêm."],
+			["neutral", "Tham chiến không cần giáp ranh, {clan} sẽ gửi thêm quân. Nhưng đất đai thắng được là của họ, ta chỉ lấy chiến lợi phẩm."],
+			["neutral", "Sứ giả {clan} đang đợi ngoài điện. Hứa với đồng minh thì dễ, giữ lời mới khó. Chúa công quyết đi."]
+		]
+	},
 	"submission_offer": {
 		"linh_nhi": [
 			["surprised", "Chúa công! Sứ giả {nation} tới xin làm chư hầu đó ạ! Họ sợ mình thật rồi!"],
