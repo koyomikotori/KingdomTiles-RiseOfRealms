@@ -40,6 +40,8 @@ var _clash_timer := 0.0
 var _formation: FormationPanel
 var _order_buttons: Array[Button] = []
 var _flank_button: Button
+## The general's skill (M20d), hidden when the side has none.
+var _skill_button: Button
 const SWAP_ROWS: Array = [[UnitData.Row.FRONT, UnitData.Row.MIDDLE], [UnitData.Row.MIDDLE, UnitData.Row.BACK]]
 const SWAP_TEXTS: Array[String] = ["Tiền ↔ Trung (phím Q)", "Trung ↔ Hậu (phím W)"]
 const SWAP_KEYS: Array[Key] = [KEY_Q, KEY_W]
@@ -144,6 +146,8 @@ func _play_sounds(events: Array[Dictionary], delta: float) -> void:
 				Sfx.play(&"general_fallen")
 			&"stratagem":
 				Sfx.play(&"stratagem")
+			&"skill":
+				Sfx.play(&"charge" if event.skill == GeneralSkill.CHARGE else &"horn", -2.0)
 	if _playback.paused or _playback.is_finished() or not _playback.simulator.is_melee_started():
 		return
 	_clash_timer -= delta * sqrt(_playback.speed)
@@ -164,6 +168,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_order_swap(i)
 		if event.keycode == KEY_E:
 			_order_flank()
+		if event.keycode == KEY_R:
+			_order_skill()
 	# The kingdom underneath must not react to keys while a battle is on screen.
 	get_viewport().set_input_as_handled()
 
@@ -232,6 +238,10 @@ func _build_middle(simulator: BattleSimulator) -> Control:
 ## Adds a line for each stratagem that worked; the lines fade after STRATAGEM_MESSAGE_TIME.
 func _show_stratagems(events: Array[Dictionary], battle_delta: float) -> void:
 	for event in events:
+		if event.type == &"skill":
+			var skill_side := _playback.simulator.record.sides[event.side]
+			_add_battle_line("Tướng %s dùng %s!" % [skill_side.general_name, GeneralSkill.skill_name(event.skill)])
+			continue
 		if event.type != &"stratagem":
 			continue
 		var side := _playback.simulator.record.sides[event.side]
@@ -239,14 +249,17 @@ func _show_stratagems(events: Array[Dictionary], battle_delta: float) -> void:
 		for stratagem in side.stratagems:
 			if stratagem.stratagem_id == event.stratagem:
 				stratagem_name = stratagem.display_name
-		var line := "Mưu sĩ %s dùng %s!" % [side.advisor_name, stratagem_name]
-		_stratagem_label.text = line if _stratagem_label.text.is_empty() else _stratagem_label.text + "\n" + line
-		_stratagem_timer = STRATAGEM_MESSAGE_TIME
+		_add_battle_line("Mưu sĩ %s dùng %s!" % [side.advisor_name, stratagem_name])
 	if _stratagem_timer > 0.0:
 		_stratagem_timer -= battle_delta
 		_stratagem_label.modulate.a = clampf(_stratagem_timer, 0.0, 1.0)
 		if _stratagem_timer <= 0.0:
 			_stratagem_label.text = ""
+
+
+func _add_battle_line(line: String) -> void:
+	_stratagem_label.text = line if _stratagem_label.text.is_empty() else _stratagem_label.text + "\n" + line
+	_stratagem_timer = STRATAGEM_MESSAGE_TIME
 
 
 ## The info column scrolls, so a long army list never pushes the controls bar off screen.
@@ -282,6 +295,8 @@ func _build_controls() -> Control:
 		row.add_child(swap)
 	_flank_button = _button(Touch.keys("Đánh vòng (phím E)"), _order_flank)
 	row.add_child(_flank_button)
+	_skill_button = _button("", _order_skill)
+	row.add_child(_skill_button)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
@@ -343,6 +358,12 @@ func _order_flank() -> void:
 		Sfx.play(&"charge", -4.0)
 
 
+func _order_skill() -> void:
+	if _formation != null or _playback.is_finished():
+		return
+	_playback.simulator.use_skill(_player_side)
+
+
 ## Cooldown and availability of the order buttons.
 func _refresh_orders() -> void:
 	var simulator := _playback.simulator
@@ -355,11 +376,19 @@ func _refresh_orders() -> void:
 	var riders := simulator.flankers(_player_side).size()
 	_flank_button.disabled = locked or riders == 0
 	_flank_button.text = Touch.keys("Đánh vòng (phím E)") if riders == 0 else Touch.keys("Đánh vòng ×%d (phím E)" % riders)
+	var skill := simulator.skill_of(_player_side)
+	var side := simulator.record.sides[_player_side]
+	_skill_button.visible = skill != &""
+	_skill_button.disabled = locked or not simulator.can_use_skill(_player_side)
+	_skill_button.text = Touch.keys("%s (phím R)" % GeneralSkill.skill_name(skill))
+	if side.skill_used:
+		_skill_button.text = "%s (đã dùng)" % GeneralSkill.skill_name(skill)
 
 
 func _on_skip() -> void:
 	_end_formation()
-	# The AI commands the player's side for the rest of the battle.
+	# The AI commands the player's side for the rest of the battle, but not its general's skill (M20d).
+	_playback.simulator.skills_off = _player_side
 	_playback.simulator.player_side = BattleRecord.NO_SIDE
 	_playback.skip()
 	_view.snap_to_end()

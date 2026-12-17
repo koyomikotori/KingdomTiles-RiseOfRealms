@@ -53,12 +53,20 @@ const AI_INTERVAL := 1.0
 const AI_TIRED := 0.5
 const AI_FRESH := 0.8
 const AI_FLANK_RESIST := 0.3
+## General skills (M20d): the AI waits this long after contact before a striking skill, uses
+## Đột kích once the first charge is this far behind, and Kiên thủ / Cổ vũ when the front (or the
+## army's morale) is below AI_SKILL_LOW.
+const AI_SKILL_DELAY := 1.0
+const AI_RECHARGE_DELAY := 6.0
+const AI_SKILL_LOW := 0.55
 
 var record: BattleRecord
 var time := 0.0
 var finished := false
 ## The side the player commands (no AI for it); BattleRecord.NO_SIDE = the AI plays both.
 var player_side := BattleRecord.NO_SIDE
+## A side whose general's skill nobody uses (the player skipped the battle, M20d).
+var skills_off := BattleRecord.NO_SIDE
 
 var _sides: Array[BattleSide] = []
 var _rng := RandomNumberGenerator.new()
@@ -67,6 +75,8 @@ var _ticks := 0
 var _hits: Array = []
 ## Battle time each side may next swap rows.
 var _swap_ready: Array[float] = [0.0, 0.0]
+## Timed skill bonuses to take back: [end time, unit, &"attack" / &"defense", amount].
+var _skill_ends: Array = []
 
 
 func _init(attacker: BattleSide, defender: BattleSide, seed_value: int) -> void:
@@ -105,10 +115,13 @@ func step() -> void:
 		for side in _sides:
 			for unit in side.units:
 				unit.start_morale = unit.morale
+	_end_skills()
 	for s in 2:
 		_advance_moves(s)
 		if s != player_side and _ticks % roundi(AI_INTERVAL / TICK) == 0:
 			_ai_orders(s)
+			if s != skills_off:
+				_ai_skill(s)
 	for s in 2:
 		_fire_guns(s)
 		_fire_arrows(s)
@@ -205,6 +218,120 @@ func flank(side: int) -> int:
 		unit.flank_at = maxf(time, CONTACT_TIME) + FLANK_TIME
 		record.events.append({"time": time, "type": &"flank", "side": side, "unit": i})
 	return sent.size()
+
+
+# --- General skills (M20d) ------------------------------------------------------------------
+
+## The side's general skill (GeneralSkill, &"" = none).
+func skill_of(side: int) -> StringName:
+	return _sides[side].skill
+
+
+## Whether `side` may use its general's skill now: it has one, has not used it, the battle runs
+## and the bodyguard still stands.
+func can_use_skill(side: int) -> bool:
+	var battle_side := _sides[side]
+	if finished or _ticks == 0 or battle_side.skill == &"" or battle_side.skill_used or battle_side.general_fallen:
+		return false
+	return _guard(side) != null
+
+
+## Uses the side's general skill (GeneralSkill); event "skill". False when it cannot now.
+func use_skill(side: int) -> bool:
+	if not can_use_skill(side):
+		return false
+	var battle_side := _sides[side]
+	var amount := battle_side.skill_power
+	battle_side.skill_used = true
+	match battle_side.skill:
+		GeneralSkill.BLOOD:
+			var front := battle_side.front_row()
+			for unit in battle_side.units:
+				if unit.is_active() and not unit.is_flanking() and unit.row == front and not unit.data.is_ranged():
+					_timed_bonus(unit, &"attack", amount, GeneralSkill.BLOOD_TIME)
+		GeneralSkill.CHARGE:
+			for unit in battle_side.units:
+				if unit.is_active() and (unit.is_general_guard or (unit.data.is_cavalry and not unit.data.is_ranged())):
+					unit.has_charged = false
+					unit.flank_charged = false
+					unit.skill_charge = amount
+		GeneralSkill.HOLD:
+			for unit in battle_side.units:
+				if unit.is_active():
+					_timed_bonus(unit, &"defense", amount, GeneralSkill.HOLD_TIME)
+					unit.hold_until = time + GeneralSkill.HOLD_TIME
+		GeneralSkill.SWEEP:
+			_guard(side).sweep_until = time + amount
+		GeneralSkill.TERROR:
+			var enemy := _sides[1 - side]
+			var front := enemy.front_row()
+			for unit in enemy.units:
+				if unit.is_active() and not unit.is_flanking() and unit.row == front and not unit.data.steadfast:
+					unit.morale -= amount
+		GeneralSkill.RALLY:
+			for unit in battle_side.units:
+				if unit.is_active():
+					unit.morale += amount
+	record.events.append({"time": time, "type": &"skill", "side": side, "unit": -1, "skill": battle_side.skill})
+	return true
+
+
+func _guard(side: int) -> BattleSide.Unit:
+	for unit in _sides[side].units:
+		if unit.is_general_guard and unit.is_active():
+			return unit
+	return null
+
+
+func _timed_bonus(unit: BattleSide.Unit, stat: StringName, amount: float, seconds: float) -> void:
+	if stat == &"attack":
+		unit.attack_mult += amount
+	else:
+		unit.defense_mult += amount
+	_skill_ends.append([time + seconds, unit, stat, amount])
+
+
+func _end_skills() -> void:
+	for i in range(_skill_ends.size() - 1, -1, -1):
+		var entry: Array = _skill_ends[i]
+		if time + 0.0001 < entry[0]:
+			continue
+		var unit: BattleSide.Unit = entry[1]
+		if entry[2] == &"attack":
+			unit.attack_mult -= entry[3]
+		else:
+			unit.defense_mult -= entry[3]
+		_skill_ends.remove_at(i)
+
+
+## The AI uses its general's skill when it pays: striking skills once the lines have met, Đột
+## kích after the first charge, Kiên thủ when the front wavers, Cổ vũ when morale runs low.
+func _ai_skill(s: int) -> void:
+	if not is_melee_started() or not can_use_skill(s):
+		return
+	var side := _sides[s]
+	var engaged := time >= CONTACT_TIME + AI_SKILL_DELAY
+	var use := false
+	match side.skill:
+		GeneralSkill.BLOOD, GeneralSkill.TERROR:
+			use = engaged
+		GeneralSkill.SWEEP:
+			use = engaged and _guard(s).row == side.front_row()
+		GeneralSkill.CHARGE:
+			use = time >= CONTACT_TIME + AI_RECHARGE_DELAY
+		GeneralSkill.HOLD:
+			var front := _row_condition(s, side.front_row(), false)
+			use = front >= 0.0 and front < AI_SKILL_LOW
+		GeneralSkill.RALLY:
+			var total := 0.0
+			var count := 0
+			for unit in side.units:
+				if unit.is_active() and unit.start_morale > 0.0:
+					total += unit.morale / unit.start_morale
+					count += 1
+			use = count > 0 and total / count < AI_SKILL_LOW
+	if use:
+		use_skill(s)
 
 
 func _flankers_engaged(side: int) -> bool:
@@ -378,6 +505,12 @@ func _fight_melee(s: int) -> void:
 			targets = rear_targets
 		elif unit.row == front:
 			targets = front_targets
+			# Hoành tảo: every front-row enemy takes the bodyguard's full blow (M20d).
+			if time < unit.sweep_until and not targets.is_empty():
+				targets = targets.duplicate()
+				targets.shares = []
+				for t in targets.ids.size():
+					targets.shares.append(1.0)
 		elif unit.row == rear and _flankers_engaged(1 - s):
 			if flanker_targets.is_empty():
 				flanker_targets = _target_info(1 - s, _pick_flankers(1 - s))
@@ -419,6 +552,9 @@ func _strike(s: int, i: int, unit: BattleSide.Unit, targets: Dictionary) -> void
 	var base_attack := unit.melee_attack()
 	var pierce := 1.0 - unit.defense_pierce
 	var charge_attack := unit.data.charge_attack * unit.charge_mult
+	if charging and unit.skill_charge > 0.0:
+		charge_attack *= 1.0 + unit.skill_charge
+		unit.skill_charge = 0.0
 	var per_soldier := unit.data.damage_per_soldier
 	var ids: Array = targets.ids
 	for t in ids.size():
@@ -511,7 +647,9 @@ func _update_morale(s: int, i: int) -> void:
 		return
 	var quarters_lost := floori(4.0 * unit.lost() / unit.start_soldiers)
 	if quarters_lost > unit.morale_steps:
-		unit.morale -= (quarters_lost - unit.morale_steps) * MORALE_LOSS_PER_QUARTER
+		# Kiên thủ (M20d): losses cost no morale while it lasts.
+		if time >= unit.hold_until:
+			unit.morale -= (quarters_lost - unit.morale_steps) * MORALE_LOSS_PER_QUARTER
 		unit.morale_steps = quarters_lost
 	if unit.alive() > 0 and unit.morale <= 0.0:
 		unit.broken = true

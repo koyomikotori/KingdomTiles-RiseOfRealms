@@ -57,6 +57,11 @@ class Unit:
 	var flank_at := -1.0
 	var has_flanked := false
 	var flank_charged := false
+	## General skills (M20d): Kiên thủ keeps morale until hold_until; Hoành tảo strikes every
+	## front-row enemy in full until sweep_until; Đột kích adds skill_charge to the next charge.
+	var hold_until := -1.0
+	var sweep_until := -1.0
+	var skill_charge := 0.0
 
 	func _init(p_data: UnitData, count: int, p_squad: Army.Squad) -> void:
 		data = p_data
@@ -130,6 +135,11 @@ var general_stars := 1
 var general_fallen := false
 ## The commander's weapon type (Item.WEAPON_TYPES; &"" = a plain sword), for their sprite.
 var general_weapon: StringName = &""
+## The commander's battle skill (GeneralSkill, &"" = none), its strength, and whether it was used
+## (M20d).
+var skill: StringName = &""
+var skill_power := 0.0
+var skill_used := false
 ## The military advisor behind this side, or "" (Advisors.assist): their Mưu lược and the
 ## stratagems the simulator rolls at the start of the battle.
 var advisor_name := ""
