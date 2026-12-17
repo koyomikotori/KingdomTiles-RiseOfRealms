@@ -11,6 +11,14 @@ extends RefCounted
 ## the target's armor (armor_pierce) (GDD §8, M13).
 ## Casualties use attack / (attack + defense), so stats compare as ratios and never hit zero.
 ## Same seed + same armies (+ same retreat time) = same result.
+##
+## M20c (GDD §45c): only the front row fights in melee; the rows behind wait (still under arrows)
+## and charge when they step up. A side may swap two neighbouring rows (swap_rows: SWAP_TIME on
+## the move, dealing SWAP_PENALTY of their damage, then SWAP_COOLDOWN) and send its cavalry from
+## the rows behind round the enemy (flank: FLANK_TIME later they charge the enemy's rear row and
+## fight it to the end; that row fights back and its archers stop shooting). A unit out of melee for
+## REST_DELAY gets REST_MORALE back each second, up to its starting morale. Sides other than
+## `player_side` are played by the AI (_ai_orders).
 
 const TICK := 0.1
 const SNAPSHOT_INTERVAL := 0.5
@@ -32,16 +40,33 @@ const GUN_FACTOR := 0.4
 const MORALE_LOSS_PER_QUARTER := 3.0
 ## Each hit is scaled by a random factor in [1 - VARIANCE, 1 + VARIANCE].
 const VARIANCE := 0.1
+const SWAP_TIME := 2.0
+const SWAP_COOLDOWN := 15.0
+const SWAP_PENALTY := 0.5
+const FLANK_TIME := 5.0
+const REST_DELAY := 3.0
+const REST_MORALE := 0.5
+## The AI thinks every AI_INTERVAL seconds: it swaps its front row out once that row is below
+## AI_TIRED of its morale (or soldiers) and fresher melee units wait behind; it flanks once the
+## enemy's rear is not guarded by spears (average charge_resist under AI_FLANK_RESIST).
+const AI_INTERVAL := 1.0
+const AI_TIRED := 0.5
+const AI_FRESH := 0.8
+const AI_FLANK_RESIST := 0.3
 
 var record: BattleRecord
 var time := 0.0
 var finished := false
+## The side the player commands (no AI for it); BattleRecord.NO_SIDE = the AI plays both.
+var player_side := BattleRecord.NO_SIDE
 
 var _sides: Array[BattleSide] = []
 var _rng := RandomNumberGenerator.new()
 var _ticks := 0
 ## _hits[side][unit_index] = Array of [source Unit, casualties] collected during one tick.
 var _hits: Array = []
+## Battle time each side may next swap rows.
+var _swap_ready: Array[float] = [0.0, 0.0]
 
 
 func _init(attacker: BattleSide, defender: BattleSide, seed_value: int) -> void:
@@ -76,6 +101,14 @@ func step() -> void:
 	if _ticks == 0:
 		for s in 2:
 			_use_stratagems(s)
+		# Resting brings morale back to where the battle began, stratagems included (M20c).
+		for side in _sides:
+			for unit in side.units:
+				unit.start_morale = unit.morale
+	for s in 2:
+		_advance_moves(s)
+		if s != player_side and _ticks % roundi(AI_INTERVAL / TICK) == 0:
+			_ai_orders(s)
 	for s in 2:
 		_fire_guns(s)
 		_fire_arrows(s)
@@ -85,6 +118,7 @@ func step() -> void:
 			_apply_hits(_sides[s].units[i], _hits[s][i])
 	for s in 2:
 		for i in _sides[s].units.size():
+			_rest(_sides[s].units[i])
 			_update_morale(s, i)
 		_check_general(s)
 	time += TICK
@@ -107,9 +141,134 @@ func is_melee_started() -> bool:
 	return time >= CONTACT_TIME
 
 
-## A ranged unit stops shooting once its row is the front line in melee.
+## A ranged unit stops shooting once its row is the front line in melee, or enemy riders are
+## among its row at the rear.
 func _is_in_melee(side: int, unit: BattleSide.Unit) -> bool:
-	return is_melee_started() and unit.row == _sides[side].front_row()
+	if not is_melee_started():
+		return false
+	return unit.row == _sides[side].front_row() or (unit.row == _sides[side].rear_row() and _flankers_engaged(1 - side))
+
+
+# --- Orders (M20c) -------------------------------------------------------------------------
+
+## Whether `side` may swap rows now (its cooldown is over and nobody is still moving).
+func can_swap(side: int) -> bool:
+	if finished or time + 0.0001 < _swap_ready[side]:
+		return false
+	for unit in _sides[side].units:
+		if unit.is_moving():
+			return false
+	return true
+
+
+## Seconds until `side` may swap rows again (0 = now).
+func swap_wait(side: int) -> float:
+	return maxf(0.0, _swap_ready[side] - time)
+
+
+## The active units of `side` in row `a` go to row `b` and those in `b` to `a`, arriving SWAP_TIME
+## later. False when it cannot swap now or neither row has anyone.
+func swap_rows(side: int, a: int, b: int) -> bool:
+	if not can_swap(side):
+		return false
+	var moved := false
+	for unit in _sides[side].units:
+		if unit.is_active() and not unit.is_flanking() and (unit.row == a or unit.row == b):
+			unit.move_to = b if unit.row == a else a
+			unit.move_done = time + SWAP_TIME
+			moved = true
+	if moved:
+		_swap_ready[side] = time + SWAP_COOLDOWN
+		record.events.append({"time": time, "type": &"swap", "side": side, "unit": -1, "rows": [a, b]})
+	return moved
+
+
+## Units that can ride round now: active melee cavalry behind the front row, not yet sent.
+func flankers(side: int) -> Array[int]:
+	var result: Array[int] = []
+	if finished:
+		return result
+	for i in _sides[side].units.size():
+		var unit := _sides[side].units[i]
+		if unit.is_active() and unit.data.is_cavalry and not unit.data.is_ranged() and not unit.has_flanked \
+				and not unit.is_moving() and unit.row != UnitData.Row.FRONT and not unit.is_general_guard:
+			result.append(i)
+	return result
+
+
+## Sends every unit of flankers(side) round the enemy; returns how many went.
+func flank(side: int) -> int:
+	var sent := flankers(side)
+	for i in sent:
+		var unit := _sides[side].units[i]
+		unit.has_flanked = true
+		unit.flank_at = maxf(time, CONTACT_TIME) + FLANK_TIME
+		record.events.append({"time": time, "type": &"flank", "side": side, "unit": i})
+	return sent.size()
+
+
+func _flankers_engaged(side: int) -> bool:
+	for unit in _sides[side].units:
+		if unit.is_active() and unit.is_flanking() and time + 0.0001 >= unit.flank_at:
+			return true
+	return false
+
+
+func _advance_moves(s: int) -> void:
+	# Riders gone round come back into the line once it is gone, or nobody could reach them.
+	if _sides[s].front_row() == -1:
+		for unit in _sides[s].units:
+			unit.flank_at = -1.0
+	for unit in _sides[s].units:
+		if unit.is_moving() and time + 0.0001 >= unit.move_done:
+			unit.row = unit.move_to as UnitData.Row
+			unit.move_to = BattleSide.NO_ROW
+			# Stepping up to the front brings a fresh charge.
+			if unit.row == UnitData.Row.FRONT:
+				unit.has_charged = false
+
+
+## Out of melee for REST_DELAY: morale comes back (not for broken units).
+func _rest(unit: BattleSide.Unit) -> void:
+	if unit.is_active() and time - unit.last_melee >= REST_DELAY and unit.morale < unit.start_morale:
+		unit.morale = minf(unit.start_morale, unit.morale + REST_MORALE * TICK)
+
+
+func _ai_orders(s: int) -> void:
+	if not is_melee_started():
+		return
+	var side := _sides[s]
+	var front := side.front_row()
+	if front >= 0 and front < UnitData.Row.BACK and can_swap(s):
+		var tired := _row_condition(s, front, false)
+		var fresh := _row_condition(s, front + 1, true)
+		if tired >= 0.0 and tired < AI_TIRED and fresh >= AI_FRESH:
+			swap_rows(s, front, front + 1)
+	if time >= CONTACT_TIME + AI_INTERVAL * 2 and not flankers(s).is_empty():
+		var enemy := _sides[1 - s]
+		var rear := enemy.rear_row()
+		var resist := 0.0
+		var count := 0
+		for unit in enemy.units:
+			if unit.is_active() and not unit.is_flanking() and unit.row == rear:
+				resist += unit.data.charge_resist
+				count += 1
+		if count > 0 and resist / count < AI_FLANK_RESIST:
+			flank(s)
+
+
+## The worst of morale and soldiers left (as shares of the start) over the active units of `row`,
+## averaged; only melee units when `melee_only`. -1 when the row is empty.
+func _row_condition(s: int, row: int, melee_only: bool) -> float:
+	var total := 0.0
+	var count := 0
+	for unit in _sides[s].units:
+		if not unit.is_active() or unit.is_flanking() or unit.row != row or (melee_only and unit.data.is_ranged()):
+			continue
+		var morale_share := unit.morale / unit.start_morale if unit.start_morale > 0.0 else 1.0
+		total += minf(morale_share, float(unit.alive()) / unit.start_soldiers)
+		count += 1
+	return total / count if count > 0 else -1.0
 
 
 ## Each stratagem of the side's advisor works with Advisors.stratagem_chance (GDD §8, M11f).
@@ -195,50 +354,109 @@ func _ranged_attack(s: int, source: BattleSide.Unit, factor: float, spread_over_
 		_hit(1 - s, target_index, source, source.alive() * source.data.damage_per_soldier * ratio * factor * targets[target_index])
 
 
-## Every unit on the front line plus every melee unit behind it fights the enemy's front row.
+## Only the front row fights the enemy's front row (M20c; ranged units there too). Riders that went
+## round fight the enemy's rear row, and that row fights them back.
 func _fight_melee(s: int) -> void:
 	if not is_melee_started():
 		return
-	var targets := _pick_targets(1 - s, false)
-	if targets.is_empty():
-		return
-	# The targets' numbers once per call, not per attacker (M19b: the nations' battles are many).
-	var target_ids: Array = targets.keys()
-	var shares: Array[float] = []
-	var defenses: Array[float] = []
-	var cavalry: Array[bool] = []
-	var charge_resists: Array[float] = []
-	for target_index in target_ids:
-		var target := _sides[1 - s].units[target_index]
-		shares.append(targets[target_index])
-		defenses.append(target.melee_defense())
-		cavalry.append(target.data.is_cavalry)
-		charge_resists.append(target.data.charge_resist)
-	var front := _sides[s].front_row() if is_melee_started() else -1
-	for i in _sides[s].units.size():
-		var unit := _sides[s].units[i]
+	var side := _sides[s]
+	var front := side.front_row()
+	var rear := side.rear_row()
+	var front_targets := _target_info(1 - s, _pick_targets(1 - s, false))
+	var rear_targets := {}
+	var flanker_targets := {}
+	for i in side.units.size():
+		var unit := side.units[i]
 		if not unit.is_active():
 			continue
-		if unit.data.is_ranged() and unit.row != front and not unit.has_closed_in():
+		var targets: Dictionary
+		if unit.is_flanking():
+			if time + 0.0001 < unit.flank_at:
+				continue
+			if rear_targets.is_empty():
+				rear_targets = _target_info(1 - s, _pick_rear_targets(1 - s))
+			targets = rear_targets
+		elif unit.row == front:
+			targets = front_targets
+		elif unit.row == rear and _flankers_engaged(1 - s):
+			if flanker_targets.is_empty():
+				flanker_targets = _target_info(1 - s, _pick_flankers(1 - s))
+			targets = flanker_targets
+		else:
 			continue
-		var charging := not unit.has_charged
+		if targets.is_empty():
+			continue
+		_strike(s, i, unit, targets)
+
+
+## The numbers of a set of targets once per tick, not per attacker (M19b: the nations' battles are
+## many): {"ids", "shares", "defenses", "cavalry", "resists"}; empty when there are none.
+func _target_info(side: int, targets: Dictionary) -> Dictionary:
+	if targets.is_empty():
+		return {}
+	var info := {"ids": targets.keys(), "shares": [], "defenses": [], "cavalry": [], "resists": []}
+	for target_index in info.ids:
+		var target := _sides[side].units[target_index]
+		info.shares.append(targets[target_index])
+		info.defenses.append(target.melee_defense())
+		info.cavalry.append(target.data.is_cavalry)
+		info.resists.append(target.data.charge_resist)
+	return info
+
+
+## One unit's melee for a tick against `targets` (_target_info), with its charge the first time.
+func _strike(s: int, i: int, unit: BattleSide.Unit, targets: Dictionary) -> void:
+	var flanking := unit.is_flanking()
+	var charging := not (unit.flank_charged if flanking else unit.has_charged)
+	if flanking:
+		unit.flank_charged = true
+	else:
 		unit.has_charged = true
+	if charging:
+		record.events.append({"time": time, "type": &"charge", "side": s, "unit": i})
+	unit.last_melee = time
+	var alive := unit.alive() * (SWAP_PENALTY if unit.is_moving() else 1.0)
+	var base_attack := unit.melee_attack()
+	var pierce := 1.0 - unit.defense_pierce
+	var charge_attack := unit.data.charge_attack * unit.charge_mult
+	var per_soldier := unit.data.damage_per_soldier
+	var ids: Array = targets.ids
+	for t in ids.size():
+		var defense: float = targets.defenses[t] * pierce
+		var attack := base_attack
+		if targets.cavalry[t]:
+			attack *= 1.0 + unit.data.charge_resist
+		var casualties := alive * _ratio(attack, defense) * MELEE_RATE * TICK
 		if charging:
-			record.events.append({"time": time, "type": &"charge", "side": s, "unit": i})
-		var alive := unit.alive()
-		var base_attack := unit.melee_attack()
-		var pierce := 1.0 - unit.defense_pierce
-		var charge_attack := unit.data.charge_attack * unit.charge_mult
-		var per_soldier := unit.data.damage_per_soldier
-		for t in target_ids.size():
-			var defense := defenses[t] * pierce
-			var attack := base_attack
-			if cavalry[t]:
-				attack *= 1.0 + unit.data.charge_resist
-			var casualties := alive * _ratio(attack, defense) * MELEE_RATE * TICK
-			if charging:
-				casualties += alive * _ratio(charge_attack, defense) * CHARGE_FACTOR * (1.0 - charge_resists[t])
-			_hit(1 - s, target_ids[t], unit, casualties * per_soldier * shares[t])
+			casualties += alive * _ratio(charge_attack, defense) * CHARGE_FACTOR * (1.0 - targets.resists[t])
+		_sides[1 - s].units[ids[t]].last_melee = time
+		_hit(1 - s, ids[t], unit, casualties * per_soldier * targets.shares[t])
+
+
+## The enemy's rear row, for riders that went round: {unit_index: share} by soldiers.
+func _pick_rear_targets(side: int) -> Dictionary:
+	return _share_out(side, func(unit: BattleSide.Unit) -> bool:
+		return not unit.is_flanking() and unit.row == _sides[side].rear_row())
+
+
+## The riders of `side` fighting in the other side's rear.
+func _pick_flankers(side: int) -> Dictionary:
+	return _share_out(side, func(unit: BattleSide.Unit) -> bool:
+		return unit.is_flanking() and time + 0.0001 >= unit.flank_at)
+
+
+func _share_out(side: int, wanted: Callable) -> Dictionary:
+	var picked: Array[int] = []
+	var total := 0
+	for i in _sides[side].units.size():
+		var unit := _sides[side].units[i]
+		if unit.is_active() and wanted.call(unit):
+			picked.append(i)
+			total += unit.alive()
+	var result := {}
+	for i in picked:
+		result[i] = float(_sides[side].units[i].alive()) / total
+	return result
 
 
 ## Returns {unit_index: share}, shares summing to 1, over the enemy's active units.
@@ -247,7 +465,8 @@ func _pick_targets(side: int, all_rows: bool) -> Dictionary:
 	var rows := {}
 	for i in _sides[side].units.size():
 		var unit := _sides[side].units[i]
-		if unit.is_active() and (all_rows or unit.row == front):
+		# Riders gone round are out of the line (M20c).
+		if unit.is_active() and not unit.is_flanking() and (all_rows or unit.row == front):
 			if not rows.has(unit.row):
 				rows[unit.row] = []
 			rows[unit.row].append(i)

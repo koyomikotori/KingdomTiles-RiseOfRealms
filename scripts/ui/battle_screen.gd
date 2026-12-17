@@ -3,6 +3,9 @@ extends Control
 ## Full-screen battle (GDD §7.5): info | battlefield | info in a 10/80/10 split (the battlefield
 ## itself is 18/44/18), plus pause, speed, skip and retreat. Plays a BattleSimulator in real time
 ## and emits `finished` with the record once the result has been shown. Built in code.
+## M20c (GDD §45c): the battle opens paused on a FormationPanel (when the player has two units or
+## more to arrange); during it the player swaps rows (Q: Tiền ↔ Trung, W: Trung ↔ Hậu) and sends
+## the cavalry round the enemy (E). Skipping hands the player's side to the AI.
 
 signal finished(record: BattleRecord)
 
@@ -33,12 +36,20 @@ var _stratagem_timer := 0.0
 ## Real seconds between steel sounds while the lines fight (randomized a little).
 const CLASH_INTERVAL := 0.28
 var _clash_timer := 0.0
+## M20c orders.
+var _formation: FormationPanel
+var _order_buttons: Array[Button] = []
+var _flank_button: Button
+const SWAP_ROWS: Array = [[UnitData.Row.FRONT, UnitData.Row.MIDDLE], [UnitData.Row.MIDDLE, UnitData.Row.BACK]]
+const SWAP_TEXTS: Array[String] = ["Tiền ↔ Trung (phím Q)", "Trung ↔ Hậu (phím W)"]
+const SWAP_KEYS: Array[Key] = [KEY_Q, KEY_W]
 
 
 ## `player_side` is the BattleRecord side the player commands; it is drawn on the left.
 func start(simulator: BattleSimulator, player_side: int, title: String) -> void:
 	_playback = BattlePlayback.new(simulator)
 	_player_side = player_side
+	simulator.player_side = player_side
 	theme = _dark_theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -55,6 +66,35 @@ func start(simulator: BattleSimulator, player_side: int, title: String) -> void:
 	layout.add_child(_build_controls())
 	_select_speed(mini(GameSettings.battle_speed(), BattlePlayback.SPEEDS.size() - 1), false)
 	Sfx.play(&"battle_start")
+	_begin_formation(simulator.record.sides[player_side])
+
+
+## The pre-battle step: paused, the formation panel over the battlefield.
+func _begin_formation(side: BattleSide) -> void:
+	if FormationPanel.movable_units(side).size() < 2:
+		return
+	_playback.paused = true
+	_formation = FormationPanel.new()
+	_formation.setup(side)
+	_formation.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_formation.custom_minimum_size = Vector2(900, 0)
+	_formation.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_formation.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_formation.changed.connect(func() -> void: _view.relayout())
+	_formation.started.connect(_end_formation)
+	_view.add_child(_formation)
+	_pause_button.disabled = true
+
+
+func _end_formation() -> void:
+	if _formation == null:
+		return
+	_formation.apply_to_squads()
+	_formation.queue_free()
+	_formation = null
+	_pause_button.disabled = false
+	if not _playback.is_finished():
+		_playback.paused = false
 
 
 ## A duel cannot be fled (M16e): the retreat button goes away.
@@ -70,6 +110,7 @@ func _process(delta: float) -> void:
 	_view.update_view(battle_delta, events)
 	_play_sounds(events, delta)
 	_show_stratagems(events, battle_delta)
+	_refresh_orders()
 	for panel in _info_panels:
 		panel.refresh()
 	var seconds := roundi(_playback.simulator.time)
@@ -113,7 +154,16 @@ func _play_sounds(events: Array[Dictionary], delta: float) -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.pressed and not event.echo and event.keycode == KEY_SPACE:
-		_toggle_pause()
+		if _formation != null:
+			_end_formation()
+		else:
+			_toggle_pause()
+	elif event.pressed and not event.echo and _formation == null:
+		for i in SWAP_KEYS.size():
+			if event.keycode == SWAP_KEYS[i]:
+				_order_swap(i)
+		if event.keycode == KEY_E:
+			_order_flank()
 	# The kingdom underneath must not react to keys while a battle is on screen.
 	get_viewport().set_input_as_handled()
 
@@ -223,6 +273,15 @@ func _build_controls() -> Control:
 		button.toggle_mode = true
 		_speed_buttons.append(button)
 		row.add_child(button)
+	var gap := Control.new()
+	gap.custom_minimum_size.x = 16
+	row.add_child(gap)
+	for i in SWAP_ROWS.size():
+		var swap := _button(Touch.keys(SWAP_TEXTS[i]), _order_swap.bind(i))
+		_order_buttons.append(swap)
+		row.add_child(swap)
+	_flank_button = _button(Touch.keys("Đánh vòng (phím E)"), _order_flank)
+	row.add_child(_flank_button)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
@@ -269,7 +328,39 @@ func _select_speed(index: int, remember := true) -> void:
 		_speed_buttons[i].set_pressed_no_signal(i == index)
 
 
+func _order_swap(index: int) -> void:
+	if _formation != null or _playback.is_finished():
+		return
+	var rows: Array = SWAP_ROWS[index]
+	if _playback.simulator.swap_rows(_player_side, rows[0], rows[1]):
+		Sfx.play(&"horn", -8.0)
+
+
+func _order_flank() -> void:
+	if _formation != null or _playback.is_finished():
+		return
+	if _playback.simulator.flank(_player_side) > 0:
+		Sfx.play(&"charge", -4.0)
+
+
+## Cooldown and availability of the order buttons.
+func _refresh_orders() -> void:
+	var simulator := _playback.simulator
+	var locked := _formation != null or _playback.is_finished()
+	var wait := simulator.swap_wait(_player_side)
+	for i in _order_buttons.size():
+		var button := _order_buttons[i]
+		button.disabled = locked or not simulator.can_swap(_player_side)
+		button.text = Touch.keys(SWAP_TEXTS[i]) if wait <= 0.0 else "%s (%ds)" % [Touch.strip_key_hint(SWAP_TEXTS[i]), ceili(wait)]
+	var riders := simulator.flankers(_player_side).size()
+	_flank_button.disabled = locked or riders == 0
+	_flank_button.text = Touch.keys("Đánh vòng (phím E)") if riders == 0 else Touch.keys("Đánh vòng ×%d (phím E)" % riders)
+
+
 func _on_skip() -> void:
+	_end_formation()
+	# The AI commands the player's side for the rest of the battle.
+	_playback.simulator.player_side = BattleRecord.NO_SIDE
 	_playback.skip()
 	_view.snap_to_end()
 
@@ -281,6 +372,7 @@ func _on_retreat() -> void:
 	if _retreat_button.text == "Rút lui":
 		_retreat_button.text = "Chắc chắn rút lui?"
 		return
+	_end_formation()
 	_playback.retreat(_player_side)
 
 

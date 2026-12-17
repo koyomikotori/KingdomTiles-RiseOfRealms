@@ -16,6 +16,8 @@ class Squad:
 	var away := false
 	## What keeps an away squad busy in the realm phase (Realm, M18f), for the UI; "" = an expedition. Not saved.
 	var duty := ""
+	## Its row in battle (UnitData.Row) as the player last arranged it; -1 = its unit type's (M20c).
+	var row := -1
 
 	func _init(p_unit_id: StringName, p_soldiers: int, p_xp: float = 0.0) -> void:
 		unit_id = p_unit_id
@@ -109,7 +111,8 @@ func get_upkeep(units: Dictionary[StringName, UnitData]) -> Dictionary[StringNam
 func to_save() -> Array:
 	var result: Array = []
 	for squad in squads:
-		result.append({"unit": String(squad.unit_id), "soldiers": squad.soldiers, "xp": squad.xp, "away": squad.away})
+		result.append({"unit": String(squad.unit_id), "soldiers": squad.soldiers, "xp": squad.xp, "away": squad.away,
+				"row": squad.row})
 	return result
 
 
@@ -120,4 +123,5 @@ func load_save(data: Array, units: Dictionary[StringName, UnitData]) -> void:
 		if units.has(StringName(entry.unit)) and int(entry.soldiers) > 0:
 			squads.append(Squad.new(StringName(entry.unit), int(entry.soldiers), float(entry.xp)))
 			squads.back().away = bool(entry.get("away", false))
+			squads.back().row = clampi(int(entry.get("row", -1)), -1, UnitData.Row.BACK)
 	changed.emit()

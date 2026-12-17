@@ -9,7 +9,7 @@ const TINTS: Array[Color] = [
 	Color(1.0, 0.8, 0.9, 0.1),     # Xuân: anh đào, light
 	Color(1.0, 0.85, 0.4, 0.1),    # Hạ: hoa phượng, sunny
 	Color(1.0, 0.55, 0.15, 0.12),  # Thu: dã quỳ, orange
-	Color(0.85, 0.93, 1.0, 0.2),   # Đông: snow, cold white
+	Color(0.8, 0.88, 1.0, 0.08),   # Đông: snow, a soft cold tint
 ]
 ## What drifts down each season: colours picked at random.
 const BITS: Array[Array] = [
@@ -137,7 +137,7 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), tint)
 	if _flash > 0.0:
 		var flash: Color = BITS[season][0].lightened(0.5)
-		flash.a = 0.3 * _flash * _flash
+		flash.a = (0.12 if season == Seasons.Season.WINTER else 0.3) * _flash * _flash
 		draw_rect(Rect2(Vector2.ZERO, size), flash)
 	if season == Seasons.Season.SUMMER:
 		# Sunlight from the top right corner: rings fading out.
@@ -154,6 +154,7 @@ func _draw_bit(bit: Dictionary) -> void:
 	var color: Color = bit.color
 	color.a = 0.85
 	if season == Seasons.Season.WINTER:
+		color.a = 0.7
 		draw_circle(bit.pos, s * 0.5, color)
 		return
 	# A petal: a small rotated diamond, longer than wide.

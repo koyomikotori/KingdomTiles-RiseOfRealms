@@ -12,6 +12,9 @@ signal clan_shown(clan_id: StringName)
 
 const BACKGROUND_COLOR := UiPalette.BACKDROP
 
+## Width of the clan panel on the right.
+const PANEL_WIDTH := 380.0
+
 var _map: WorldMapView
 var _panel: ClanPanel
 
@@ -47,18 +50,19 @@ func open(state: KingdomState, resource_types: Array[ResourceTypeData]) -> void:
 	layout.add_child(row)
 	_map = WorldMapView.new()
 	_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_map.size_flags_stretch_ratio = 7.0
 	_map.kingdom_name = state.kingdom_name
 	_map.kingdom_color = state.player_color
 	_map.setup(state.diplomacy)
 	row.add_child(_map)
 	# The clan panel sits on paper (project theme, GDD §13).
+	# One fixed width (M20c QoL): a long name or button never widens it and squeezes the map.
 	var paper := PanelContainer.new()
-	paper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	paper.size_flags_stretch_ratio = 3.0
+	paper.custom_minimum_size.x = PANEL_WIDTH
+	paper.clip_contents = true
 	row.add_child(paper)
 	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	paper.add_child(scroll)
 	_panel = ClanPanel.new()
 	_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL

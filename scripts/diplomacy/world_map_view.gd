@@ -43,6 +43,9 @@ const WATER_CLEARANCE := 28.0
 const CURVE_STEPS := 18
 ## A press that moves more than this (pixels) drags the map instead of clicking.
 const DRAG_SLOP := 6.0
+## M20c QoL: the wheel, a pinch or a trackpad zooms between the whole map in view and MAX_ZOOM.
+const MAX_ZOOM := 1.8
+const WHEEL_ZOOM := 1.15
 ## HOSTILE, TENSE, NEUTRAL, FRIENDLY, CLOSE
 const TIER_COLORS: Array[Color] = [Color(0.9, 0.2, 0.2), Color(0.95, 0.55, 0.25), Color(0.75, 0.75, 0.75),
 		Color(0.45, 0.85, 0.45), Color(0.3, 1.0, 0.6)]
@@ -59,6 +62,8 @@ var _clan_wars: ClanWars
 var _selected: StringName = &""
 ## Top-left of the view in map coordinates (dragging moves it).
 var _offset := Vector2.ZERO
+## Screen pixels per map unit.
+var zoom := 1.0
 var _pressing := false
 var _dragging := false
 var _press_position := Vector2.ZERO
@@ -85,6 +90,11 @@ func setup(diplomacy: Diplomacy) -> void:
 	# The parchment is a tiled texture.
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_build_layout()
+	var touch := get_node_or_null("/root/TouchInput")
+	if touch != null:
+		touch.pinched.connect(func(at: Vector2, factor: float) -> void:
+			if is_visible_in_tree() and get_global_rect().has_point(at):
+				zoom_at(at - global_position, factor))
 	# Opens on the kingdom (its home may be anywhere on the edge, M18e) once the view has a size.
 	resized.connect(func() -> void:
 		if not _centered and size.x > 0.0:
@@ -96,7 +106,22 @@ func setup(diplomacy: Diplomacy) -> void:
 
 ## Scrolls so `at` (map coordinates) is in the middle of the view, as far as the map allows.
 func center_on(at: Vector2) -> void:
-	_offset = at - size * 0.5
+	_offset = at - size / zoom * 0.5
+	_scroll_by(Vector2.ZERO)
+
+
+## The smallest zoom: the whole map just fills the view.
+func min_zoom() -> float:
+	if size.x <= 0.0:
+		return 1.0
+	return minf(1.0, maxf(size.x / WORLD_SIZE.x, size.y / WORLD_SIZE.y))
+
+
+## Zooms by `factor`, keeping the map point under `view_position` in place.
+func zoom_at(view_position: Vector2, factor: float) -> void:
+	var point := view_position / zoom + _offset
+	zoom = clampf(zoom * factor, min_zoom(), MAX_ZOOM)
+	_offset = point - view_position / zoom
 	_scroll_by(Vector2.ZERO)
 
 
@@ -132,6 +157,20 @@ func _position_of(id: StringName) -> Vector2:
 # --- Input ---------------------------------------------------------------------------------
 
 func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed \
+			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		zoom_at(event.position, WHEEL_ZOOM if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / WHEEL_ZOOM)
+		accept_event()
+		return
+	if event is InputEventMagnifyGesture:
+		zoom_at(event.position, event.factor)
+		accept_event()
+		return
+	# Two fingers pinch (TouchInput) instead of dragging.
+	if Touch.fingers() > 1:
+		_pressing = false
+		_dragging = true
+		return
 	var press: bool = (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT) \
 			or event is InputEventScreenTouch
 	if press and event.pressed:
@@ -153,7 +192,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _click(screen_position: Vector2) -> void:
-	var at := screen_position + _offset
+	var at := screen_position / zoom + _offset
 	for clan_id in _diplomacy.clans:
 		if at.distance_to(_position_of(clan_id)) <= NODE_RADIUS + 14:
 			# An absorbed clan's square belongs to its holder now (M19a).
@@ -164,8 +203,9 @@ func _click(screen_position: Vector2) -> void:
 
 
 func _scroll_by(amount: Vector2) -> void:
-	var most := (WORLD_SIZE - size).max(Vector2.ZERO)
-	_offset = (_offset + amount).clamp(Vector2.ZERO, most)
+	zoom = clampf(zoom, min_zoom(), MAX_ZOOM)
+	var most := (WORLD_SIZE - size / zoom).max(Vector2.ZERO)
+	_offset = (_offset + amount / zoom).clamp(Vector2.ZERO, most)
 	queue_redraw()
 
 
@@ -281,7 +321,7 @@ func _draw() -> void:
 	_draw_parchment()
 	if _diplomacy == null:
 		return
-	draw_set_transform(-_offset)
+	_map_transform()
 	_draw_water()
 	for line in _roads:
 		_draw_road(line)
@@ -318,7 +358,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	_draw_edges()
 	var font := ThemeDB.fallback_font
-	var hint := "Kéo để di chuyển bản đồ" if Touch.active else "Kéo chuột để di chuyển bản đồ"
+	var hint := "Kéo để di chuyển, chụm hai ngón để phóng to / thu nhỏ" if Touch.active else "Kéo chuột để di chuyển, cuộn chuột để phóng to / thu nhỏ"
 	var at := Vector2(14, size.y - 14)
 	draw_string_outline(font, at, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, HINT_FONT_SIZE, 5, LABEL_OUTLINE)
 	draw_string(font, at, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, HINT_FONT_SIZE, UiPalette.MUTED)
@@ -348,11 +388,18 @@ func _draw_parchment() -> void:
 	if paper == null:
 		draw_rect(Rect2(Vector2.ZERO, size), BACKGROUND_COLOR)
 		return
-	var tile := paper.get_size() * ART_SCALE
-	var shift := -Vector2(fmod(_offset.x, tile.x), fmod(_offset.y, tile.y))
-	draw_set_transform(shift, 0.0, Vector2.ONE * ART_SCALE)
-	draw_texture_rect(paper, Rect2(Vector2.ZERO, (size + tile) / ART_SCALE), true)
+	var tile := paper.get_size() * ART_SCALE * zoom
+	var scrolled := _offset * zoom
+	var shift := -Vector2(fmod(scrolled.x, tile.x), fmod(scrolled.y, tile.y))
+	draw_set_transform(shift, 0.0, Vector2.ONE * ART_SCALE * zoom)
+	draw_texture_rect(paper, Rect2(Vector2.ZERO, (size + tile) / (ART_SCALE * zoom)), true)
 	draw_set_transform(Vector2.ZERO)
+
+
+## Draws in map units from here on: `origin` (map units) at the transform's 0, `stretch` on top of
+## the zoom.
+func _map_transform(origin := Vector2.ZERO, stretch := Vector2.ONE) -> void:
+	draw_set_transform((origin - _offset) * zoom, 0.0, stretch * zoom)
 
 
 ## Darker toward the view's edges like an old map.
@@ -367,10 +414,10 @@ func _draw_water() -> void:
 	for line in _rivers:
 		draw_polyline(line, RIVER_EDGE_COLOR, 11.0, true)
 		draw_polyline(line, RIVER_COLOR, 7.0, true)
-	draw_set_transform(_lake.get_center() - _offset, 0.0, Vector2(1.0, _lake.size.y / _lake.size.x))
+	_map_transform(_lake.get_center(), Vector2(1.0, _lake.size.y / _lake.size.x))
 	draw_circle(Vector2.ZERO, _lake.size.x * 0.5 + 3.0, RIVER_EDGE_COLOR)
 	draw_circle(Vector2.ZERO, _lake.size.x * 0.5, LAKE_COLOR)
-	draw_set_transform(-_offset)
+	_map_transform()
 
 
 ## Dashes along the road's curve, from one fort's edge to the other's.
@@ -395,11 +442,11 @@ func _draw_piece(piece: StringName, center: Vector2) -> void:
 ## `alpha` < 1 fades clans out of reach.
 func _draw_node(center: Vector2, banner: Color, tier: Color, label: String, selected: bool, alpha: float = 1.0) -> void:
 	var ground := Rect2(center + Vector2(-NODE_RADIUS - 6, NODE_RADIUS * 0.2), Vector2(NODE_RADIUS * 2 + 12, 18))
-	draw_set_transform(ground.get_center() - _offset, 0.0, Vector2(1.0, 0.35))
+	_map_transform(ground.get_center(), Vector2(1.0, 0.35))
 	draw_circle(Vector2.ZERO, NODE_RADIUS + 8, Color(tier, 0.55 * alpha))
 	if selected:
 		draw_circle(Vector2.ZERO, NODE_RADIUS + 14, SELECTED_COLOR, false, 4.0)
-	draw_set_transform(-_offset)
+	_map_transform()
 	var fort := GameArt.world(&"fort")
 	if fort != null:
 		var draw_size := fort.get_size() * ART_SCALE
@@ -411,8 +458,10 @@ func _draw_node(center: Vector2, banner: Color, tier: Color, label: String, sele
 	else:
 		draw_circle(center, NODE_RADIUS, banner)
 	var font := ThemeDB.fallback_font
-	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_FONT_SIZE).x
-	var text_pos := center + Vector2(-width * 0.5, NODE_RADIUS + 22)
-	draw_string_outline(font, text_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_FONT_SIZE, 5,
+	# Zoomed out, names keep their size on screen so they stay readable.
+	var font_size := maxi(LABEL_FONT_SIZE, roundi(LABEL_FONT_SIZE / zoom))
+	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var text_pos := center + Vector2(-width * 0.5, NODE_RADIUS + 9 + font_size)
+	draw_string_outline(font, text_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, maxi(5, roundi(5 / zoom)),
 			Color(LABEL_OUTLINE, LABEL_OUTLINE.a * alpha))
-	draw_string(font, text_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_FONT_SIZE, Color(UiPalette.TEXT, alpha))
+	draw_string(font, text_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(UiPalette.TEXT, alpha))
