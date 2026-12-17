@@ -1638,5 +1638,14 @@ Mục tiêu: làm sâu vòng chơi chính (đặt đất và trận đánh), kh�
 - **Hoán đổi hàng giữa trận:** lệnh đổi hàng đầu ↔ hàng giữa (ví dụ thương / kiếm đỡ kỵ địch, kỵ địch hết xung kích thì cho kỵ và đao thuẫn lên xung kích). Mất 2 giây di chuyển (hai hàng đánh kém đi), hồi 15 giây. AI cũng biết đổi hàng.
 - **Đánh vòng (thay cánh quân):** kỵ binh ở hàng giữa / sau nhận lệnh, sau ~5 giây đánh thẳng hàng sau của địch kèm xung kích; AI cũng dùng; đặt thương ở hàng sau để chặn.
 
+**Đã chốt khi làm (M20c):**
+- Hàng Tiền (hàng thấp nhất còn quân) đánh hàng Tiền địch; hàng sau không đánh cận chiến, cung / nỏ / súng vẫn bắn như cũ. Không chỉnh lại sát thương cận chiến (trận dài hơn, cân bằng sau khi chơi thử).
+- **Bước Xếp trận:** trận mở ra đang dừng với bảng Xếp trận (khi ta có từ 2 đơn vị). Trên cùng là biểu tượng mọi đơn vị, gom theo loại binh; dưới là 3 cột Hậu / Trung / Tiền, mỗi cột xếp 3 biểu tượng một dòng. Giữ (hoặc kéo nhẹ) để kéo thả sang cột khác, khi kéo vẫn thấy biểu tượng đơn vị (kèm ×N nếu kéo nhiều); bấm đúp (hoặc nút "Chọn mọi …" ở khung thông số) để chọn cả loại binh, Ctrl / Shift + bấm để chọn thêm; bấm nhanh để xem thông số bên phải (quân hiện tại / tối đa, nhuệ khí, cận chiến, phòng thủ, giáp, xung kích, bắn xa, đặc tính). Hàng Tiền trống thì hàng Trung tự lên (hàng Hậu không lên). "Mặc định"; "Bắt đầu trận" (Space). Bảng có kích thước cố định (danh sách và các cột tự cuộn), không co giãn khi chuyển quân. Hàng đã xếp được nhớ theo từng đội (lưu cùng đội quân) và dùng cho trận sau, cả trận bỏ qua.
+- **Hoán đổi:** hai lệnh Tiền ↔ Trung (Q) và Trung ↔ Hậu (W), chung hồi 15 giây; đang di chuyển 2 giây thì đánh còn 50%. Đơn vị bước lên hàng Tiền được xung kích lại.
+- **Hồi nhuệ khí:** đơn vị không đánh cận chiến 3 giây (bị bắn vẫn hồi) hồi 0,5 nhuệ khí mỗi giây, tới mức đầu trận; đơn vị đã vỡ thì không.
+- **Đánh vòng (E):** mọi kỵ binh cận chiến ở hàng Trung / Hậu chưa đánh vòng đi cùng lúc, mỗi đơn vị một lần mỗi trận; tới nơi sau 5 giây (tính từ lúc giáp trận nếu ra lệnh sớm), xung kích hàng sau cùng của địch rồi đánh ở đó tới cùng. Hàng đó đánh trả, cung / nỏ của hàng đó thôi bắn; `charge_resist` (thương) giảm xung kích. Kỵ đánh vòng không còn tính là hàng của ta.
+- **AI** (mỗi giây): đổi hàng khi hàng Tiền còn dưới 50% (nhuệ khí hoặc quân) và hàng sau có quân cận chiến còn ≥ 80%; đánh vòng khi hàng sau cùng của địch không có thương (`charge_resist` trung bình < 0,3). Bên người chơi không có AI; bấm "Bỏ qua" thì AI chỉ huy nốt.
+- **Chỉnh giao diện cùng đợt:** nút lệnh đội hình không còn chú thích dài khi rê chuột; màu trắng mùa đông dịu hơn; bản đồ gia tộc phóng to / thu nhỏ được (cuộn chuột, chụm hai ngón; nhỏ nhất là thấy cả bản đồ) và bảng gia tộc bên phải có bề rộng cố định.
+
 ### 45d. M20d: kỹ năng tướng
 - Mỗi tướng một kỹ năng dùng một lần mỗi trận, theo vũ khí. Chi tiết bàn sau M20c.

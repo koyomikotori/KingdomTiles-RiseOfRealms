@@ -21,6 +21,9 @@ const FIGURE_SPACING := Vector2(30, 34)
 const FIGURES_PER_ROW := 5
 ## Pixels per battle-second when units walk or charge.
 const MOVE_SPEED := 200.0
+## M20c: riders sent round the enemy go faster, along the bottom of the field.
+const FLANK_SPEED := 420.0
+const FLANK_LANE_SPEED := 160.0
 ## Melee units start running this many battle-seconds before contact.
 const CHARGE_LEAD := 1.2
 ## Distance between the clash line and each unit's front figure.
@@ -237,7 +240,13 @@ func _ground_top() -> float:
 
 
 func _is_in_side_zone(unit: BattleSide.Unit) -> bool:
-	return unit.row == UnitData.Row.BACK
+	return unit.shown_row() == UnitData.Row.BACK and not unit.is_flanking()
+
+
+## The player rearranged the rows before the battle (M20c): everyone jumps to the new place.
+func relayout() -> void:
+	_layout()
+	queue_redraw()
 
 
 ## Places every unit at its lane and current target. Runs again when the control is resized.
@@ -269,7 +278,12 @@ func _assign_lanes() -> void:
 			if view.unit.is_general_guard:
 				view.lane_target = view.guard_target.lane_y if view.guard_target != null else (top + bottom) * 0.5
 				continue
-			var key := -1 if _is_in_side_zone(view.unit) else int(view.unit.row)
+			# Riders gone round: along the bottom, then among the enemy's rear (M20c).
+			if view.unit.is_flanking():
+				if _simulator.time < view.unit.flank_at:
+					view.lane_target = bottom
+					continue
+			var key := -2 if view.unit.is_flanking() else (-1 if _is_in_side_zone(view.unit) else view.unit.shown_row())
 			if not groups.has(key):
 				groups[key] = []
 			groups[key].append(view)
@@ -286,7 +300,7 @@ func _home_x(view: UnitView) -> float:
 	if _is_in_side_zone(view.unit) or _is_duelist(view.unit):
 		x = zone * 0.5 + FIGURE_SPACING.x * (FIGURES_PER_ROW - 1) * 0.5
 	else:
-		x = zone + (FIGURES_PER_ROW * FIGURE_SPACING.x + (FRONT_ROW_LEAD if view.unit.row == UnitData.Row.FRONT else 0.0))
+		x = zone + (FIGURES_PER_ROW * FIGURE_SPACING.x + (FRONT_ROW_LEAD if view.unit.shown_row() == UnitData.Row.FRONT else 0.0))
 		if view.unit.is_general_guard:
 			x += GENERAL_LEAD
 	return x if view.screen_side == 0 else size.x - x
@@ -302,14 +316,24 @@ func _target_x(view: UnitView) -> float:
 		return center - _facing(view.screen_side) * (_duel_gap() if _duelling() else CLASH_GAP)
 	if view.unit.is_general_guard and view.guard_target != null:
 		return view.guard_target.pos.x - _facing(view.screen_side) * CLASH_GAP * 2.0
+	if view.unit.is_flanking():
+		# Behind the enemy's rear, facing back at it.
+		var rear_x := zone_x_of(1 - view.screen_side)
+		return rear_x + _facing(view.screen_side) * CLASH_GAP * 3.0
 	var side := _simulator.record.sides[view.battle_side]
-	var rank := maxi(0, int(view.unit.row) - maxi(0, side.front_row()))
+	var rank := maxi(0, view.unit.shown_row() - maxi(0, side.front_row()))
 	if view.unit.data.is_ranged() and rank > 0 and not view.unit.data.fights_in_melee_later():
 		return _home_x(view)
 	var offset := CLASH_GAP + rank * RANK_GAP
 	if view.unit.is_general_guard:
 		offset = maxf(0.0, offset - GENERAL_LEAD * 0.5)
 	return size.x * 0.5 - offset if view.screen_side == 0 else size.x * 0.5 + offset
+
+
+## Where the side zone (the back row) of `screen_side` stands.
+func zone_x_of(screen_side: int) -> float:
+	var x := _zone_width() * 0.5 + FIGURE_SPACING.x * (FIGURES_PER_ROW - 1) * 0.5
+	return x if screen_side == 0 else size.x - x
 
 
 static func _is_duelist(unit: BattleSide.Unit) -> bool:
@@ -342,8 +366,9 @@ func _figure_offset(index: int, screen_side: int) -> Vector2:
 # --- Animation ----------------------------------------------------------------------------
 
 func _move_unit(view: UnitView, delta: float) -> void:
-	view.pos.x = move_toward(view.pos.x, _target_x(view), (DUEL_MOVE_SPEED if _is_duelist(view.unit) else MOVE_SPEED) * delta)
-	var lane_speed := GUARD_LANE_SPEED if view.unit.is_general_guard else LANE_SPEED
+	var speed := DUEL_MOVE_SPEED if _is_duelist(view.unit) else (FLANK_SPEED if view.unit.is_flanking() else MOVE_SPEED)
+	view.pos.x = move_toward(view.pos.x, _target_x(view), speed * delta)
+	var lane_speed := GUARD_LANE_SPEED if view.unit.is_general_guard else (FLANK_LANE_SPEED if view.unit.is_flanking() else LANE_SPEED)
 	view.lane_y = move_toward(view.lane_y, view.lane_target, lane_speed * delta)
 	view.pos.y = view.lane_y
 

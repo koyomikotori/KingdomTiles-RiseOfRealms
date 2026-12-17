@@ -45,6 +45,12 @@ func _input(event: InputEvent) -> void:
 				away.global_position = AWAY
 				get_viewport().push_input(away, true)
 	elif event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+		# A control is being dragged and dropped (M20c formation icons): no scrolling.
+		if get_viewport().gui_is_dragging():
+			_armed = false
+			_scroll = null
+			_dragging = false
+			return
 		if _armed:
 			_armed = false
 			_scroll = _scroll_under_pointer()
@@ -60,6 +66,9 @@ func _input(event: InputEvent) -> void:
 ## The innermost list under the pointer that has something to scroll, or null.
 func _scroll_under_pointer() -> ScrollContainer:
 	var control := get_viewport().gui_get_hovered_control()
+	# Controls that drag themselves with the mouse (meta "mouse_drags"); a finger still scrolls.
+	if control != null and control.has_meta(&"mouse_drags") and not Touch.active:
+		return null
 	while control != null:
 		if control is ScrollContainer:
 			var scroll := control as ScrollContainer

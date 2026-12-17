@@ -3,6 +3,10 @@ extends RefCounted
 ## One army in a battle: a list of battle units, one per squad.
 
 
+## Unit.move_to when the unit is not moving between rows.
+const NO_ROW := -1
+
+
 class Unit:
 	extends RefCounted
 	var data: UnitData
@@ -43,11 +47,24 @@ class Unit:
 	var kills := 0.0
 	## How many 25% casualty steps have already cost morale.
 	var morale_steps := 0
+	## M20c (GDD §45c): morale at the start of the battle (what resting brings it back to), the
+	## battle time it last fought in melee, the row it is moving to (NO_ROW = not moving) and when
+	## it gets there, and its flank ride: when it reaches the enemy's rear (-1 = not flanking).
+	var start_morale := 0.0
+	var last_melee := -INF
+	var move_to := NO_ROW
+	var move_done := 0.0
+	var flank_at := -1.0
+	var has_flanked := false
+	var flank_charged := false
 
 	func _init(p_data: UnitData, count: int, p_squad: Army.Squad) -> void:
 		data = p_data
 		row = p_data.row
 		squad = p_squad
+		# M20c: the squad's own place in the line, as the player last set it.
+		if squad != null and squad.row >= 0:
+			row = squad.row as UnitData.Row
 		start_soldiers = count
 		soldiers = count
 		morale = p_data.morale
@@ -79,6 +96,17 @@ class Unit:
 	## Still fighting: has soldiers and has not broken.
 	func is_active() -> bool:
 		return not broken and alive() > 0
+
+	## Riding round to the enemy's rear or fighting there (M20c): out of its own line.
+	func is_flanking() -> bool:
+		return flank_at >= 0.0
+
+	func is_moving() -> bool:
+		return move_to != NO_ROW
+
+	## The row it stands in or is heading for (for drawing).
+	func shown_row() -> int:
+		return move_to if is_moving() else row
 
 	## A ranged unit that has left its row for melee: musketeers after their volley, horse
 	## archers after their last volley.
@@ -153,9 +181,18 @@ func front_row() -> int:
 	# Called many times a tick: no filtered array (M19b, eight nations fight more battles).
 	var best := -1
 	for unit in units:
-		if unit.is_active() and (best == -1 or unit.row < best):
+		if unit.is_active() and unit.flank_at < 0.0 and (best == -1 or unit.row < best):
 			best = unit.row
 	return best
+
+
+## The rearmost row still holding active units (flankers aside): where a flank ride strikes (M20c).
+func rear_row() -> int:
+	var worst := -1
+	for unit in units:
+		if unit.is_active() and unit.flank_at < 0.0 and unit.row > worst:
+			worst = unit.row
+	return worst
 
 
 ## A rough strength for AI decisions (M20a): every active unit's soldiers × its attack, defense
