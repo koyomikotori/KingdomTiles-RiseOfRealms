@@ -1648,4 +1648,14 @@ Mục tiêu: làm sâu vòng chơi chính (đặt đất và trận đánh), kh�
 - **Chỉnh giao diện cùng đợt:** nút lệnh đội hình không còn chú thích dài khi rê chuột; màu trắng mùa đông dịu hơn; bản đồ gia tộc phóng to / thu nhỏ được (cuộn chuột, chụm hai ngón; nhỏ nhất là thấy cả bản đồ) và bảng gia tộc bên phải có bề rộng cố định.
 
 ### 45d. M20d: kỹ năng tướng
-- Mỗi tướng một kỹ năng dùng một lần mỗi trận, theo vũ khí. Chi tiết bàn sau M20c.
+*(đã chốt và code ở M20d)*
+- Mỗi tướng một kỹ năng theo loại vũ khí đang cầm, dùng **1 lần mỗi trận**, chỉ khi cận vệ của tướng còn đứng (tướng ngã thì mất). Nút "<tên kỹ năng> (phím R)" cạnh các lệnh đội hình; dùng rồi ghi "(đã dùng)". Khi dùng, giữa chiến trường hiện "Tướng X dùng …!".
+- **Đao — Huyết chiến:** hàng Tiền (cận chiến) +20% + 2%/Võ lực sát thương trong 10 giây.
+- **Thương — Đột kích:** cận vệ và mọi kỵ binh cận chiến được xung kích lại, lần xung kích đó mạnh thêm 30% + 4%/Võ lực.
+- **Kiếm — Kiên thủ:** cả quân +20% + 2%/Thống suất phòng thủ trong 10 giây, thương vong lúc đó không làm giảm nhuệ khí.
+- **Kích — Hoành tảo:** cận vệ chém mọi đơn vị hàng Tiền địch cùng lúc, mỗi đơn vị nhận trọn đòn, trong 6 + 0,4×Võ lực giây.
+- **Chùy — Chấn nhiếp:** hàng Tiền địch mất ngay 2 + 0,2×Thống suất nhuệ khí (đơn vị Tĩnh tâm không bị).
+- **Không vũ khí — Cổ vũ:** cả quân +1 + 0,2×Thống suất nhuệ khí.
+- Võ lực / Thống suất tính cả trang bị. Bảng tướng (tab Chỉ số) ghi kỹ năng, vũ khí và mức hiện tại.
+- **Tướng địch** (gia tộc, các nước, đạo tặc, phản quân) cũng có kỹ năng; không mang vũ khí thì vũ khí được chọn theo tên tướng (cố định cho mỗi tướng). AI dùng: Huyết chiến / Chấn nhiếp 1 giây sau khi giáp trận, Hoành tảo khi cận vệ ở hàng Tiền, Đột kích 6 giây sau giáp trận, Kiên thủ khi hàng Tiền còn dưới 55%, Cổ vũ khi nhuệ khí cả quân còn dưới 55%.
+- **Bỏ qua trận:** AI chỉ huy tiếp phe ta (đổi hàng, đánh vòng) nhưng **không dùng kỹ năng tướng ta**. Trận tỉ thí (đấu tay đôi) không có kỹ năng.

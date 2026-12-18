@@ -212,6 +212,16 @@ func _fill_general(general: General) -> void:
 		_stats.add_child(_label("Đặc tính %s: %s (%s%s)" % [trait_data.display_name, trait_data.description,
 				trait_data.describe_condition(_state.terrains, _state.buildings),
 				" — đang có tác dụng" if active else " — chưa đạt"], 13))
+	_stats.add_child(_label(skill_text(general), 13))
+
+
+## The general's battle skill (M20d): name, what it does now and what raises it.
+static func skill_text(general: General) -> String:
+	var skill := GeneralSkill.of(general, true)
+	var amount := GeneralSkill.power(skill, general.total_might(), general.total_command())
+	var weapon: String = Item.WEAPON_NAMES.get(general.weapon_type(), "không vũ khí")
+	return "Kỹ năng %s (%s, %s, mỗi trận 1 lần): %s" % [GeneralSkill.skill_name(skill), weapon,
+			GeneralSkill.stat_hint(skill), GeneralSkill.describe(skill, amount)]
 
 
 func _fill_advisor(advisor: Advisor) -> void:

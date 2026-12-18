@@ -169,4 +169,4 @@ Chung: chỉ cho tướng / mưu sĩ từ 3 sao trở lên, mỗi người 1 l�
 | M20a | AI tính trước mới xâm lược, mang 100% quân (đầu game nhẹ hơn); giữ mảnh (thành cấp 4) + xem trước mảnh (thành cấp 2 / 3 / 4), 30 lượt chuẩn bị theo độ khó | Vừa | GDD §45a (đã chốt) |
 | M20b | Vùng 3×3 (+25%), hồ (2×2) và núi (3×3) có sẵn trên bản đồ, thảo nguyên + Trại ngựa, Bến cá, 4 mùa | Vừa–khó | GDD §45b (đã chốt) |
 | M20c | Chỉ hàng đầu đánh, xếp hàng trước trận, hoán đổi hàng giữa trận, lệnh Đánh vòng | Khó | GDD §45c — đã làm (nhánh m20c/rows-and-flanking) |
-| M20d | Kỹ năng tướng theo vũ khí | Vừa | GDD §45d (bàn sau) |
+| M20d | Kỹ năng tướng theo vũ khí | Vừa | GDD §45d, đã làm (nhánh m20d/general-skills) |

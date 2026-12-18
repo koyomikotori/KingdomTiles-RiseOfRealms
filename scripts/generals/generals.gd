@@ -275,7 +275,7 @@ func lead(side: BattleSide, board: BoardData, defending: bool) -> void:
 ## Puts `general` at the head of `side` (the kingdom's commander, or a clan's general, M14h).
 func lead_officer(side: BattleSide, general: General, trait_data: GeneralTraitData = null) -> void:
 	side.add_unit(guard_unit, ranks[general.stars].guards)
-	_arm_guard(side, general)
+	_arm_guard(side, general, generals.has(general))
 	var might := general.total_might()
 	var command := general.total_command()
 	for unit in side.units:
@@ -301,15 +301,17 @@ static func duel_side(general: General, side_name: String, color: Color, luck: f
 	var side := BattleSide.new(side_name)
 	side.color = color
 	side.add_unit(load(DUELIST_PATH), soldiers)
-	var fighter := _arm_guard(side, general)
+	var fighter := _arm_guard(side, general, true)
+	# A duel is the two fighters alone: no skills.
+	side.skill = &""
 	fighter.attack_mult *= luck
 	fighter.charge_mult *= luck
 	return side
 
 
 ## Turns the side's last unit into `general`'s bodyguard: Võ lực, Thống suất and items raise it,
-## and the side shows the general.
-static func _arm_guard(side: BattleSide, general: General) -> BattleSide.Unit:
+## and the side shows the general. `ours`: one of the kingdom's generals (GeneralSkill.of).
+static func _arm_guard(side: BattleSide, general: General, ours: bool) -> BattleSide.Unit:
 	var guard: BattleSide.Unit = side.units.back()
 	guard.is_general_guard = true
 	var might := general.total_might()
@@ -328,6 +330,8 @@ static func _arm_guard(side: BattleSide, general: General) -> BattleSide.Unit:
 	side.general_look = general.look
 	side.general_stars = general.stars
 	side.general_weapon = general.weapon_type()
+	side.skill = GeneralSkill.of(general, ours)
+	side.skill_power = GeneralSkill.power(side.skill, might, command)
 	return guard
 
 
