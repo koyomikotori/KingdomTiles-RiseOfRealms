@@ -26,6 +26,9 @@ const MARGIN := Vector2(140, 110)
 const WORLD_SIZE := CELL * ClanData.GRID_SIZE + MARGIN * 2.0
 ## Forts stand up to this share of a square away from its middle.
 const JITTER := Vector2(0.22, 0.18)
+## region_value averages over a square that make a hill / forest battle there (M21b).
+const SQUARE_HILL := 0.2
+const SQUARE_FOREST := -0.2
 ## Map art is drawn ×2.
 const ART_SCALE := 2.0
 ## How far (art pixels) the fort's wall foot sits below its node center.
@@ -270,7 +273,7 @@ func _place_decorations(rng: RandomNumberGenerator) -> void:
 		var at := Vector2(rng.randf_range(20, WORLD_SIZE.x - 20), rng.randf_range(20, WORLD_SIZE.y - 20))
 		if not _is_clear(at):
 			continue
-		var region := sin(at.x * 0.0042 + 1.3) * cos(at.y * 0.0051 + 0.7) + 0.35 * sin((at.x + at.y) * 0.003)
+		var region := region_value(at)
 		var piece: StringName
 		if region > 0.45:
 			piece = &"mountain_range" if rng.randf() < 0.5 else &"mountain"
@@ -287,6 +290,26 @@ func _place_decorations(rng: RandomNumberGenerator) -> void:
 		_decorations.append([piece, at])
 	# Drawn top to bottom, so lower pieces overlap the ones behind them.
 	_decorations.sort_custom(func(a: Array, b: Array) -> bool: return a[1].y < b[1].y)
+
+
+## The smooth wave field that picks the scenery: high = mountains, low = forest.
+static func region_value(at: Vector2) -> float:
+	return sin(at.x * 0.0042 + 1.3) * cos(at.y * 0.0051 + 0.7) + 0.35 * sin((at.x + at.y) * 0.003)
+
+
+## A grid square's battle ground (M21b, BattleField.Terrain) from the scenery drawn there: the
+## field averaged over the square; hills where mountains rise, forest where the woods are.
+static func square_terrain(grid: Vector2i) -> int:
+	var total := 0.0
+	for y in 3:
+		for x in 3:
+			total += region_value(MARGIN + (Vector2(grid) + Vector2(0.2 + x * 0.3, 0.2 + y * 0.3)) * CELL)
+	var average := total / 9.0
+	if average > SQUARE_HILL:
+		return BattleField.Terrain.HILL
+	if average < SQUARE_FOREST:
+		return BattleField.Terrain.FOREST
+	return BattleField.Terrain.PLAIN
 
 
 func _is_clear(at: Vector2) -> bool:

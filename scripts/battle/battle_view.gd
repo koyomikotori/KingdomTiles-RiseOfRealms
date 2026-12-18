@@ -70,6 +70,19 @@ const ALLY_COLOR_WEIGHT := 0.55
 const SKY_TOP_COLOR := Color(0.45, 0.68, 0.9)
 const SKY_HORIZON_COLOR := Color(0.82, 0.91, 0.97)
 const GROUND_COLOR := Color(0.47, 0.76, 0.35)
+## M21b terrain and weather (BattleField). Grey skies for rain, fog and snow; snow lies on the field.
+const GREY_SKY := Color(0.62, 0.66, 0.7)
+const GREY_SKY_SHARE := 0.6
+const SNOW_GROUND := Color(0.95, 0.97, 1.0, 0.68)
+## Forest: a line of trees along the horizon (TREE_STEP apart) and a few at the bottom edge.
+const TREE_STEP := 54.0
+const FRONT_TREES := 5
+## Hill: the defender's half rises (lighter), with a ridge on the horizon behind them.
+const HILL_TINT := Color(0.85, 1.0, 0.6, 0.22)
+const HILL_RIDGE := Color(0.5, 0.72, 0.36)
+const HILL_RIDGE_HEIGHT := 70.0
+const HILL_SLOPE := 120.0
+const RIDGE_PIXEL := 6.0
 const ZONE_LINE_COLOR := Color(1, 1, 1, 0.12)
 const BULLET_COLOR := Color(1.0, 0.9, 0.5)
 const ARROW_COLOR := Color(0.85, 0.75, 0.55)
@@ -723,6 +736,9 @@ func _draw() -> void:
 	for effect in _effects:
 		_draw_effect(effect)
 	_draw_charges()
+	if _simulator.record.terrain == BattleField.Terrain.FOREST:
+		_draw_front_trees()
+	_draw_weather()
 
 
 ## Sky, drifting clouds, far mountains and the field; the kingdom's walls behind the player when
@@ -730,8 +746,11 @@ func _draw() -> void:
 func _draw_backdrop() -> void:
 	var horizon := _ground_top()
 	var bands := 6
+	var weather := _simulator.record.weather if _simulator != null else BattleField.Weather.SUNNY
+	var terrain := _simulator.record.terrain if _simulator != null else BattleField.Terrain.PLAIN
+	var grey := GREY_SKY_SHARE if weather in [BattleField.Weather.RAIN, BattleField.Weather.FOG, BattleField.Weather.SNOW] else 0.0
 	for i in bands:
-		var color := SKY_TOP_COLOR.lerp(SKY_HORIZON_COLOR, float(i) / (bands - 1))
+		var color := SKY_TOP_COLOR.lerp(SKY_HORIZON_COLOR, float(i) / (bands - 1)).lerp(GREY_SKY, grey)
 		draw_rect(Rect2(0, horizon * i / bands, size.x, horizon / bands + 1), color)
 	var cloud := GameArt.battle(&"cloud")
 	if cloud != null:
@@ -744,13 +763,21 @@ func _draw_backdrop() -> void:
 		draw_set_transform(Vector2(0, horizon - height), 0.0, Vector2.ONE * BACKDROP_SCALE)
 		draw_texture_rect(mountains, Rect2(0, 0, size.x / BACKDROP_SCALE + 1, mountains.get_size().y), true)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	var ground := GameArt.battle(&"ground")
+	if terrain == BattleField.Terrain.HILL:
+		_draw_ridge(horizon)
+	var ground := GameArt.battle(&"ground_forest" if terrain == BattleField.Terrain.FOREST else &"ground")
 	if ground != null:
 		draw_set_transform(Vector2(0, horizon), 0.0, Vector2.ONE * GROUND_SCALE)
 		draw_texture_rect(ground, Rect2(0, 0, size.x / GROUND_SCALE + 1, (size.y - horizon) / GROUND_SCALE + 1), true)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
 		draw_rect(Rect2(0, horizon, size.x, size.y - horizon), GROUND_COLOR)
+	if terrain == BattleField.Terrain.HILL:
+		_draw_slope(horizon)
+	if weather == BattleField.Weather.SNOW:
+		draw_rect(Rect2(0, horizon, size.x, size.y - horizon), SNOW_GROUND)
+	if terrain == BattleField.Terrain.FOREST:
+		_draw_tree_line(horizon)
 	var defending := _left_side == BattleRecord.DEFENDER
 	var piece := GameArt.battle(&"town" if defending else &"camp")
 	if piece == null:
@@ -763,6 +790,93 @@ func _draw_backdrop() -> void:
 		var team := GameArt.battle(&"camp_team")
 		if team != null:
 			_draw_scaled(team, at, BACKDROP_SCALE, _simulator.record.sides[1 - _left_side].color)
+
+
+# --- Terrain and weather (M21b) -----------------------------------------------------------
+
+## The screen side the defender stands on (0 left, 1 right).
+func _defender_screen_side() -> int:
+	return 0 if _left_side == BattleRecord.DEFENDER else 1
+
+
+## A green ridge on the horizon behind the defender, in steps of RIDGE_PIXEL like the pixel art
+## (snow-covered in snow).
+func _draw_ridge(horizon: float) -> void:
+	var left := _defender_screen_side() == 0
+	var snow := _simulator.record.weather == BattleField.Weather.SNOW
+	var fill := HILL_RIDGE.lerp(Color.WHITE, 0.6) if snow else HILL_RIDGE
+	var rim := fill.lightened(0.2)
+	var start := 0.0 if left else size.x * 0.4
+	var width := size.x * 0.6
+	var columns := ceili(width / RIDGE_PIXEL)
+	for i in columns:
+		var t := (i + 0.5) / columns
+		var rise := sin(t * PI) * (1.0 - 0.2 * sin(t * 11.0))
+		var height := snappedf(HILL_RIDGE_HEIGHT * rise, RIDGE_PIXEL)
+		if height <= 0.0:
+			continue
+		var x := start + i * RIDGE_PIXEL
+		draw_rect(Rect2(x, horizon - height, RIDGE_PIXEL, height), fill)
+		draw_rect(Rect2(x, horizon - height, RIDGE_PIXEL, RIDGE_PIXEL), rim)
+
+
+## The defender's half of the field lighter, fading in over HILL_SLOPE from the middle.
+func _draw_slope(horizon: float) -> void:
+	var middle := size.x * 0.5
+	var left := _defender_screen_side() == 0
+	var top := horizon
+	var bottom := size.y
+	var solid := Rect2(0, top, middle - HILL_SLOPE * 0.5, bottom - top) if left \
+			else Rect2(middle + HILL_SLOPE * 0.5, top, size.x - middle - HILL_SLOPE * 0.5, bottom - top)
+	draw_rect(solid, HILL_TINT)
+	var steps := 8
+	for i in steps:
+		var share := float(i + 1) / (steps + 1)
+		var width := HILL_SLOPE / steps
+		var x := middle - HILL_SLOPE * 0.5 + i * width
+		var color := HILL_TINT
+		color.a *= (1.0 - share) if left else share
+		draw_rect(Rect2(x, top, width + 1, bottom - top), color)
+
+
+## Trees along the horizon (behind everyone), seeded so they stay put.
+func _draw_tree_line(horizon: float) -> void:
+	var pine := GameArt.battle(&"pine")
+	var broadleaf := GameArt.battle(&"broadleaf")
+	if pine == null or broadleaf == null:
+		return
+	var count := ceili(size.x / TREE_STEP) + 1
+	var piece := GameArt.battle(&"town")
+	var keep_clear := (piece.get_size().x * BACKDROP_SCALE + 8.0) if piece != null else 0.0
+	var defending := _left_side == BattleRecord.DEFENDER
+	for i in count:
+		var tree_x := i * TREE_STEP
+		if (defending and tree_x < keep_clear) or (not defending and tree_x > size.x - keep_clear):
+			continue
+		var tree := pine if (i * 7) % 3 != 0 else broadleaf
+		var jitter := float((i * 37) % 17) - 8.0
+		var scale := BACKDROP_SCALE * (0.9 + float((i * 13) % 5) * 0.06)
+		var tree_size := tree.get_size() * scale
+		_draw_scaled(tree, Vector2(tree_x + jitter - tree_size.x * 0.5, horizon - tree_size.y + 18 + (i % 2) * 6), scale)
+
+
+## A few trees standing at the bottom edge, in front of the soldiers.
+func _draw_front_trees() -> void:
+	var pine := GameArt.battle(&"pine")
+	if pine == null:
+		return
+	var scale := BACKDROP_SCALE * 1.2
+	var tree_size := pine.get_size() * scale
+	for i in FRONT_TREES:
+		var x := size.x * (float(i) + 0.5) / FRONT_TREES + float((i * 53) % 41) - 20.0
+		_draw_scaled(pine, Vector2(x - tree_size.x * 0.5, size.y - tree_size.y * 0.45), scale)
+
+
+## Rain, snow, wind streaks and fog over everything, moving with battle time.
+func _draw_weather() -> void:
+	var away := 1.0 if _defender_screen_side() == 0 else -1.0
+	WeatherDraw.draw(self, Rect2(Vector2.ZERO, size), _simulator.record.weather, _clock, _simulator.time,
+			_ground_top(), away)
 
 
 func _draw_scaled(texture: Texture2D, at: Vector2, scale: float, tint: Color = Color.WHITE) -> void:

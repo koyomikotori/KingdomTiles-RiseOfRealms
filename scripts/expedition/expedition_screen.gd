@@ -38,7 +38,12 @@ func open(report: Dictionary, stages: int) -> void:
 	var title := Label.new()
 	title.text = "Thảo phạt quân nổi loạn — %s" % stage_text
 	title.add_theme_font_size_override("font_size", 20)
-	layout.add_child(_margin(title, 8))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var header := HBoxContainer.new()
+	header.add_child(title)
+	if not report.battles.is_empty():
+		header.add_child(BattleScreen.field_row(report.battles[0], 20))
+	layout.add_child(_margin(header, 8))
 	_view = ExpeditionView.new()
 	_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var battles: Array[BattleRecord] = []

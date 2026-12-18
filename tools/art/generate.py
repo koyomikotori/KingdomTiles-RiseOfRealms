@@ -16,6 +16,7 @@ import general_art
 import item_art
 import portrait_art
 import achievement_art
+import field_art
 import skill_art
 import world_art
 import map_art
@@ -1021,6 +1022,7 @@ def main() -> None:
     portrait_art.draw_all()
     achievement_art.draw_all()
     skill_art.draw_all()
+    field_art.draw_all()
     world_art.draw_all()
     map_art.draw_all()
     print("Art written to", ASSETS)

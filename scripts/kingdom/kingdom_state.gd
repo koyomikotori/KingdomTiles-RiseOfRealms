@@ -114,6 +114,11 @@ static var castle_needs_clans := true
 static var origins_on := true
 ## New games shuffle the clans (ClanLayout, GDD §31); tests turn this off and keep the fixed map.
 static var shuffle_clans := true
+## Battles get terrain and weather (BattleField, GDD §47b, M21b); tests that are about something
+## else turn this off (run_tests.gd) and fight on sunny plains.
+static var fields_on := true
+## Rolls the battles' weather and unknown terrain, apart from `rng` so the other rolls stay as they were.
+var field_rng := RandomNumberGenerator.new()
 ## This game's clan layout (ClanLayout); {} = the fixed map of data/clans/.
 var clan_layout := {}
 var castle_levels: Array[CastleLevelData] = CastleLevelData.load_all()
@@ -143,6 +148,7 @@ func _init(p_board: BoardData, p_hand: PieceHand, p_terrains: Dictionary[StringN
 	diplomacy.rng.seed = seed_value + 9
 	realm.rng.seed = seed_value + 11
 	clan_wars.rng.seed = seed_value + 12
+	field_rng.seed = seed_value + 13
 	diplomacy.clan_enemy = clan_wars.enemy_of
 	diplomacy.admin_effect = building_effect
 	diplomacy.clan_tier = wars.tier
@@ -251,6 +257,28 @@ func sync_season() -> void:
 
 func season() -> int:
 	return Seasons.of(turn)
+
+
+## Puts `simulator`'s battle on `terrain` (BattleField.Terrain; -1 = rolled) in weather of this
+## season (M21b). Does nothing while `fields_on` is off. Returns the simulator (null stays null).
+func place_battle(simulator: BattleSimulator, terrain: int = -1) -> BattleSimulator:
+	if simulator == null or not fields_on:
+		return simulator
+	if terrain < 0:
+		terrain = BattleField.roll_terrain(field_rng)
+	return simulator.set_field(terrain, BattleField.roll_weather(season(), field_rng))
+
+
+## The kingdom's own ground on `direction`'s side (ClanData.Direction; NONE = every edge).
+func home_terrain(direction: int) -> int:
+	return BattleField.terrain_of_cells(BattleField.edge_terrains(board, direction))
+
+
+## The ground of a clan's land on the world map (its first square).
+func clan_terrain(clan_id: StringName) -> int:
+	if not diplomacy.clans.has(clan_id):
+		return BattleField.Terrain.PLAIN
+	return WorldMapView.square_terrain(diplomacy.clans[clan_id].squares()[0])
 
 
 func start() -> void:
@@ -1210,7 +1238,8 @@ func end_turn() -> Dictionary:
 			invaders = _invaders(invader, size)
 		morale_effects.apply(defenders, invaders, invader)
 		if forced or dares:
-			invasion = BattleSimulator.new(invaders, defenders, rng.randi())
+			invasion = place_battle(BattleSimulator.new(invaders, defenders, rng.randi()),
+					home_terrain(diplomacy.direction_to(invader)))
 		else:
 			report["invasion_held_back"] = invader
 	if not realm.pending_attacks.is_empty():
@@ -1223,7 +1252,8 @@ func end_turn() -> Dictionary:
 		clan_officers.lead_bandits(bandits, turn)
 		var defenders := create_kingdom_side(&"")
 		morale_effects.apply(defenders, bandits, ClanOfficers.BANDITS)
-		report["pending_raid"] = BattleSimulator.new(bandits, defenders, rng.randi())
+		var raided := field_rng.randi_range(ClanData.Direction.NORTH, ClanData.Direction.WEST)
+		report["pending_raid"] = place_battle(BattleSimulator.new(bandits, defenders, rng.randi()), home_terrain(raided))
 	# Rolled last so the invasion and raid rolls above stay as they were.
 	var no_events: Array[Dictionary] = []
 	report["events"] = events.roll(self, rng) if not victory.lost else no_events
@@ -1610,7 +1640,7 @@ func create_attack(clan_id: StringName, soldiers: int, enemy_morale: int = 0) ->
 	for unit in defenders.units:
 		if unit.ally == null:
 			unit.morale = maxf(MoraleEffects.MIN_MORALE, unit.morale + enemy_morale)
-	return BattleSimulator.new(attackers, defenders, rng.randi())
+	return place_battle(BattleSimulator.new(attackers, defenders, rng.randi()), clan_terrain(clan_id))
 
 
 ## Applies a finished attack. Winning loots resources and may make the clan surrender: it is

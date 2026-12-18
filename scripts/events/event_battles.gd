@@ -96,6 +96,12 @@ static func detachment(state: KingdomState, rng: RandomNumberGenerator) -> Array
 ## The battle's simulator, or null (nothing changes) when it cannot be fought any more: no
 ## commander, no squads at home, no enemy general. Stores the detachment in `battle.squads`.
 static func start(state: KingdomState, battle: Dictionary, rng: RandomNumberGenerator) -> BattleSimulator:
+	var simulator := _create(state, battle, rng)
+	# M21b: on rolled ground (a surprise attack is fought on the clan's land: create_attack).
+	return simulator if battle.kind == SURPRISE else state.place_battle(simulator)
+
+
+static func _create(state: KingdomState, battle: Dictionary, rng: RandomNumberGenerator) -> BattleSimulator:
 	var clan_id: StringName = battle.clan_id
 	match battle.kind:
 		DUEL:

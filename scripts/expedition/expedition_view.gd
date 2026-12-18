@@ -174,11 +174,11 @@ func _soldiers_at(record: BattleRecord, side: int, unit: int, time: float) -> fl
 func _draw() -> void:
 	if _phases.is_empty():
 		return
-	_draw_backdrop()
 	var phase := _phase_at(_clock)
 	var b: int = phase.battle
 	var record := _battles[b]
 	var battle_time := _battle_time(b, _clock)
+	_draw_backdrop(record)
 	var ground := size.y * 0.78
 	var front := size.x * 0.5
 	# The team's slots, front first.
@@ -203,6 +203,7 @@ func _draw() -> void:
 		for spot: Array in _formation(record.sides[BattleRecord.DEFENDER]).spots:
 			_draw_unit(record, BattleRecord.DEFENDER, spot[0], Vector2(enemy_front + spot[1].x, ground + spot[1].y), -1.0,
 					phase, battle_time)
+	WeatherDraw.draw(self, Rect2(Vector2.ZERO, size), record.weather, _clock, battle_time, size.y * 0.55, -1.0)
 	if not quiet:
 		_draw_banner(phase)
 
@@ -315,11 +316,14 @@ func _draw_officer(kind: StringName, side: BattleSide, foot: Vector2, facing: fl
 		GameArt.draw_aura_sparks(self, sprite, foot, SPRITE_SCALE, stars, _clock)
 
 
-func _draw_backdrop() -> void:
+func _draw_backdrop(record: BattleRecord) -> void:
 	var horizon := size.y * 0.55
 	var bands := 6
+	var grey := BattleView.GREY_SKY_SHARE if record.weather in [BattleField.Weather.RAIN, BattleField.Weather.FOG,
+			BattleField.Weather.SNOW] else 0.0
 	for i in bands:
-		var color := BattleView.SKY_TOP_COLOR.lerp(BattleView.SKY_HORIZON_COLOR, float(i) / (bands - 1))
+		var color := BattleView.SKY_TOP_COLOR.lerp(BattleView.SKY_HORIZON_COLOR, float(i) / (bands - 1)).lerp(
+				BattleView.GREY_SKY, grey)
 		draw_rect(Rect2(0, horizon * i / bands, size.x, horizon / bands + 1), color)
 	var cloud := GameArt.battle(&"cloud")
 	if cloud != null:
@@ -334,7 +338,8 @@ func _draw_backdrop() -> void:
 		draw_set_transform(Vector2(-shift, horizon - mountains.get_size().y * scale), 0.0, Vector2.ONE * scale)
 		draw_texture_rect(mountains, Rect2(0, 0, (size.x + width) / scale + 1, mountains.get_size().y), true)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	var ground := GameArt.battle(&"ground")
+	var forest := record.terrain == BattleField.Terrain.FOREST
+	var ground := GameArt.battle(&"ground_forest" if forest else &"ground")
 	if ground != null:
 		var scale := BattleView.GROUND_SCALE
 		var width := ground.get_size().x * scale
@@ -344,6 +349,30 @@ func _draw_backdrop() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
 		draw_rect(Rect2(0, horizon, size.x, size.y - horizon), BattleView.GROUND_COLOR)
+	# M21b: the stage's ground and weather.
+	if record.terrain == BattleField.Terrain.HILL:
+		draw_rect(Rect2(0, horizon, size.x, size.y - horizon), BattleView.HILL_TINT)
+	if record.weather == BattleField.Weather.SNOW:
+		draw_rect(Rect2(0, horizon, size.x, size.y - horizon), BattleView.SNOW_GROUND)
+	if forest:
+		_draw_tree_line(horizon)
+
+
+## Trees along the horizon, scrolling with the march (forest stages).
+func _draw_tree_line(horizon: float) -> void:
+	var pine := GameArt.battle(&"pine")
+	var broadleaf := GameArt.battle(&"broadleaf")
+	if pine == null or broadleaf == null:
+		return
+	var step := BattleView.TREE_STEP
+	var shift := fposmod(_scroll * 0.5, step * 3.0)
+	var first := floori(_scroll * 0.5 / (step * 3.0)) * 3
+	for i in ceili(size.x / step) + 4:
+		var index := first + i
+		var tree := pine if (index * 7) % 3 != 0 else broadleaf
+		var scale := BattleView.BACKDROP_SCALE * (0.9 + float(posmod(index * 13, 5)) * 0.06)
+		var tree_size := tree.get_size() * scale
+		_draw_scaled(tree, Vector2(i * step - shift - tree_size.x * 0.5, horizon - tree_size.y + 18 + posmod(index, 2) * 6), scale)
 
 
 func _draw_scaled(texture: Texture2D, at: Vector2, scale: float) -> void:
