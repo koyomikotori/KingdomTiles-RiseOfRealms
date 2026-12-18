@@ -66,6 +66,16 @@ func amounts(caption: String, values: Dictionary[StringName, int], signed: bool 
 	add_child(row)
 
 
+## What an edict pays (M21c): resource chips, then Bí kíp and Danh vọng.
+func rewards(values: Dictionary[StringName, int], scrolls: int, renown: int) -> void:
+	var row := _flow()
+	_add_chips(row, values, null, true)
+	for extra: Array in [[&"scroll", "Bí kíp", scrolls], [&"renown", "Danh vọng", renown]]:
+		if extra[2] > 0:
+			row.add_child(_chip(extra[0], extra[1], "%+d" % extra[2], UiPalette.TEXT))
+	add_child(row)
+
+
 ## "▲ text": something the action gives.
 func gain(text: String) -> void:
 	# Effect texts are written to be joined mid-sentence (BuildingData.EFFECT_TEXTS): capitalize.
@@ -124,13 +134,17 @@ func _add_chips(row: HFlowContainer, values: Dictionary[StringName, int], stockp
 			var held := stockpile.get_amount(type.resource_id)
 			color = MET_COLOR if held >= amount else UNMET_COLOR
 			tip = "%s: cần %d, đang có %d" % [type.display_name, amount, held]
-		var chip := HBoxContainer.new()
-		chip.add_theme_constant_override("separation", 3)
-		chip.tooltip_text = tip
-		chip.mouse_filter = Control.MOUSE_FILTER_PASS
-		chip.add_child(_icon(type.resource_id))
-		chip.add_child(_text("%+d" % amount if signed else str(amount), TEXT_SIZE + 1, color))
-		row.add_child(chip)
+		row.add_child(_chip(type.resource_id, tip, "%+d" % amount if signed else str(amount), color))
+
+
+func _chip(icon_id: StringName, tip: String, text: String, color: Color) -> HBoxContainer:
+	var chip := HBoxContainer.new()
+	chip.add_theme_constant_override("separation", 3)
+	chip.tooltip_text = tip
+	chip.mouse_filter = Control.MOUSE_FILTER_PASS
+	chip.add_child(_icon(icon_id))
+	chip.add_child(_text(text, TEXT_SIZE + 1, color))
+	return chip
 
 
 func _icon_line(icon_id: StringName, text: String, color: Color) -> HBoxContainer:

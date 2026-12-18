@@ -25,6 +25,11 @@ func show_unlocked(entry: Dictionary) -> void:
 		_next()
 
 
+## Any other news in the same note (M21c: an edict done, a new rank): an icon, a small caption, the title and a line.
+func show_note(icon_id: StringName, caption: String, title: String, line: String) -> void:
+	show_unlocked({"icon": icon_id, "caption": caption, "title": title, "line": line})
+
+
 func _next() -> void:
 	if _queue.is_empty():
 		_showing = false
@@ -63,7 +68,7 @@ func _build(entry: Dictionary) -> PanelContainer:
 	row.add_theme_constant_override("separation", 10)
 	margin.add_child(row)
 	var medal := TextureRect.new()
-	medal.texture = AchievementWindow.medal_texture(entry, true)
+	medal.texture = GameArt.icon(entry.icon) if entry.has("icon") else AchievementWindow.medal_texture(entry, true)
 	medal.custom_minimum_size = AchievementWindow.MEDAL_SIZE
 	medal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	medal.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -74,8 +79,11 @@ func _build(entry: Dictionary) -> PanelContainer:
 	column.add_theme_constant_override("separation", 0)
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(column)
-	column.add_child(_text("Đạt thành tựu!", 12, UiPalette.MUTED))
+	column.add_child(_text(entry.get("caption", "Đạt thành tựu!"), 12, UiPalette.MUTED))
 	column.add_child(_text(String(entry.title), 17, UiPalette.ACCENT))
+	if entry.has("line"):
+		column.add_child(_text(entry.line, 13, UiPalette.TEXT))
+		return panel
 	var reward := Achievements.reward_text(entry)
 	column.add_child(_text("Mở khóa · " + reward if not reward.is_empty() else String(entry.description), 13,
 			AchievementWindow.REWARD_COLOR if not reward.is_empty() else UiPalette.TEXT))

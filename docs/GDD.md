@@ -1804,7 +1804,13 @@ Người chơi chọn cả bốn mảng: nội chính, mục tiêu ngắn hạn,
 - **Thời tiết** (`BattleField.Weather`, tỉ lệ theo mùa Xuân / Hạ / Thu / Đông): Nắng 50/60/45/40, Mưa 30/25/10/0 (hỏa khí còn 50%, cung 80%, Hỏa công 50%), Sương mù 20/0/15/10 (mọi đòn bắn còn 60% trong 20 giây đầu), Gió lớn 0/15/30/10 (cung 85%, Hỏa công ×1,5), Tuyết chỉ mùa đông 40% (xung kích kỵ binh 75%, hồi sĩ khí một nửa).
 - **Hình:** trời xám khi mưa / sương / tuyết; rừng có hàng cây chân trời, nền rừng và vài cây phía trước; đồi có sườn đồi sau lưng bên phòng thủ và nửa sân sáng hơn; tuyết phủ trắng sân; mưa rơi chéo, tuyết bay, vệt gió và lá, sương dày tan dần lúc 20 giây.
 - Trận AI với AI ở thiên hạ vẫn là đồng bằng, trời nắng.
-### 47c Chiếu chỉ, Danh vọng, tước vị (M21c) — chưa bàn
+### 47c Chiếu chỉ, Danh vọng, tước vị (M21c) — đã làm, chờ chơi thử
+- **Chốt với người chơi:** game tự giao từng chiếu chỉ một; hết hạn chỉ mất thưởng, không có nút bỏ; Danh vọng từ chiếu chỉ và việc lớn; tước vị chỉ cho danh hiệu và ô Quốc sách (M21d), không có lợi ích riêng; thẻ ở đầu cột thông báo; 6 bậc kiểu quan chức; giai đoạn Thiên hạ vẫn có, với mục tiêu riêng.
+- **Chiếu chỉ** (`data/edicts/edicts.json`, 23 cái): từ lượt 3 (sau khi hết hướng dẫn), mỗi cái có hạn 3–7 lượt tùy độ khó; hoàn thành thì 10 lượt sau có cái mới, hết hạn thì 7 lượt; không lặp lại 5 cái gần nhất; chỉ giao việc làm được ngay (ví dụ: Thắng trận chỉ khi đang có chiến tranh, Dẹp loạn chỉ khi có vùng nổi loạn). Số lượng và thưởng theo bậc: thành cấp 1–2 ×1, 3–4 ×2, 5–6 ×4, Thiên hạ ×8. Dẹp loạn và Chiếm trấn thưởng thêm 1 Bí kíp.
+- **Riêng Thiên hạ:** Chiếm trấn, Chặn giặc, Giữ đất (4 lượt liền không mất trấn), Bang giao. Riêng giai đoạn gia tộc: đặt đất, xây mới, giao thương, quà, hợp đồng, liên minh, dẹp loạn.
+- **Danh vọng:** chiếu chỉ 4–12; thắng trận +2; lên cấp thành, dẹp xong vùng nổi loạn, chiếm trấn +10; gia tộc liên minh hoặc sáp nhập +10 mỗi ô (mỗi gia tộc một lần); một nước chịu làm chư hầu +20; diệt một nước +30. Không bao giờ giảm.
+- **Tước vị:** Trấn chủ 0, Huyện lệnh 60, Thái thú 160, Thứ sử 320, Châu mục 560, Vương 900; lên ngôi thì là Hoàng đế. Hiện trước tên Chúa công ở cửa sổ thành chính, kèm số Danh vọng.
+- Ván cũ: Danh vọng được tính lại từ số trận thắng, cấp thành, gia tộc và trấn đã có.
 ### 47d Quốc sách (M21d) — chưa bàn
 ### 47e Nghiên cứu kỹ thuật và Kỳ quan (M21e) — chưa bàn
 ### 47f Trung thành, Duyên phận, Tâm nguyện (M21f) — chưa bàn

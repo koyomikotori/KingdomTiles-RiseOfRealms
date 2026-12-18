@@ -4,6 +4,8 @@ extends RefCounted
 ## Pure logic, owned by KingdomState.
 
 signal changed
+## The player did business with a clan: &"trade", &"gift", &"agreement" or &"alliance" (M21c).
+signal dealt(kind: StringName, clan_id: StringName)
 
 enum Tier { HOSTILE, TENSE, NEUTRAL, FRIENDLY, CLOSE }
 enum GiftResult { OK, EMPTY, CANNOT_AFFORD, LIMIT_REACHED, ANNEXED, TOO_SMALL, TOO_FAR, SATED }
@@ -577,6 +579,7 @@ func give_gift(stockpile: Stockpile, clan_id: StringName, amounts: Dictionary[St
 	clans[clan_id].gift_gain_this_turn += gain
 	clans[clan_id].gift_fatigue += gain
 	change_relation(clan_id, gain, MEMORY_GIFT)
+	dealt.emit(&"gift", clan_id)
 	return GiftResult.OK
 
 
@@ -729,6 +732,7 @@ func trade(stockpile: Stockpile, clan_id: StringName, give_id: StringName, give_
 		change_relation(clan_id, TRADE_RELATION_GAIN, MEMORY_TRADE)
 	else:
 		changed.emit()
+	dealt.emit(&"trade", clan_id)
 	return TradeResult.OK
 
 
@@ -834,6 +838,7 @@ func propose(rng: RandomNumberGenerator, clan_id: StringName, give_id: StringNam
 	agreement.turns_left = turns
 	clans[clan_id].agreement = agreement
 	change_relation(clan_id, AGREEMENT_SIGN_GAIN, MEMORY_AGREEMENT)
+	dealt.emit(&"agreement", clan_id)
 	return ProposalResult.OK
 
 

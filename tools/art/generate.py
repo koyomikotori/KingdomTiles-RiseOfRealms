@@ -950,8 +950,21 @@ def icon_scroll() -> Canvas:
     return c
 
 
+def icon_renown() -> Canvas:
+    """Danh vọng: a red banner with a gold mark on a pole."""
+    c = Canvas(12, 12)
+    c.vline(2, 1, 10, P["wood"])
+    c.rect(3, 2, 7, 5, P["red"])
+    c.px(9, 4, (0, 0, 0, 0))
+    c.rect(4, 3, 3, 3, P["gold"])
+    c.px(5, 4, P["red"])
+    c.px(2, 1, P["gold"])
+    c.outline()
+    return c
+
+
 REQUIREMENT_ICONS = (("check", icon_check), ("cross", icon_cross), ("gain", icon_gain), ("time", icon_time),
-                     ("scroll", icon_scroll))
+                     ("scroll", icon_scroll), ("renown", icon_renown))
 
 
 def app_icon() -> Canvas:

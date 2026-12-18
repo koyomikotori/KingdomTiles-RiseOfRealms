@@ -128,7 +128,12 @@ func _ruler_row() -> Control:
 	var lines := VBoxContainer.new()
 	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
-	lines.add_child(_label("Chúa công %s\n%s" % [ruler.full_name(), ruler.describe()], 15, false))
+	lines.add_child(_label("%s\n%s" % [_state.ruler_title(), ruler.describe()], 15, false))
+	var renown := _state.renown
+	var rank_text := "Danh vọng %d" % renown.points
+	if renown.next_points() > 0 and not _state.victory.emperor:
+		rank_text += "/%d" % renown.next_points()
+	lines.add_child(_label(rank_text, 15, false))
 	var origin := _state.origin()
 	if not origin.is_empty():
 		var advantages := _label(RulerOrigin.summary(origin), 13)
