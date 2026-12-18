@@ -124,7 +124,7 @@ static func run_turn(realm: Realm, state: KingdomState) -> Dictionary:
 	for army in realm.armies:
 		if realm.towns[army.town].owner == army.nation and army.soldiers < army.max_soldiers \
 				and not realm.is_ally(army):
-			army.soldiers = mini(army.max_soldiers, army.soldiers + ceili(army.max_soldiers * ARMY_REGEN))
+			army.soldiers = mini(army.max_soldiers, army.soldiers + ceili(army.max_soldiers * ARMY_REGEN * (1.0 + realm.enemy_regen)))
 	news.append_array(ally_intercepts(realm, state))
 	# Attacks announced on an earlier turn, grouped by nation and town.
 	var groups := {}

@@ -229,6 +229,10 @@ var next_army_id := 1
 var pending_attacks: Array[Dictionary] = []
 ## The nations act at the end of a turn (tests turn it off to keep the map still).
 var ai_enabled := true
+## National policies' burdens (Policies, M21d; set by KingdomState): the nations' armies and
+## garrisons regrow this much faster, captured towns revolt this much more often.
+var enemy_regen := 0.0
+var unrest := 0.0
 ## The revolt waiting to be fought at the start of the turn: {"town", "rebels"} (end_turn →
 ## create_revolt / finish_revolt); saved.
 var pending_revolt := {}
@@ -996,8 +1000,8 @@ func revolt_chance(town: Town, turn: int) -> float:
 	if not town.is_captured() or turn - town.captured_turn < REVOLT_GRACE:
 		return 0.0
 	if nations[town.nation].destroyed:
-		return pacified_chance(nations[town.nation], turn)
-	return REVOLT_GUARDED if not forces_at(town.id).is_empty() else REVOLT_CHANCE
+		return pacified_chance(nations[town.nation], turn) * (1.0 + unrest)
+	return (REVOLT_GUARDED if not forces_at(town.id).is_empty() else REVOLT_CHANCE) * (1.0 + unrest)
 
 
 func rebels_for(town: Town, scale: float) -> int:
@@ -1289,7 +1293,7 @@ func end_turn(state: KingdomState) -> Dictionary:
 			disband(state, force, true)
 	for town in towns:
 		if town.owner != PLAYER and town.garrison < town.max_garrison:
-			town.garrison = mini(town.max_garrison, town.garrison + ceili(town.max_garrison * GARRISON_REGEN))
+			town.garrison = mini(town.max_garrison, town.garrison + ceili(town.max_garrison * GARRISON_REGEN * (1.0 + enemy_regen)))
 	var regained := 0
 	var home_share := state.replenish_fraction()
 	for force in forces:

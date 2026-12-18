@@ -131,6 +131,8 @@ class Pair:
 		return pair
 
 
+## Added to the chance nations accept peace and alliances (Policies, M21d; set by KingdomState).
+var policy_chance := 0.0
 var pairs: Dictionary = {}  # "a|b" (sorted) -> Pair
 var bloc: Array[StringName] = []
 ## Advisors away as envoys until the turn ends.
@@ -310,9 +312,14 @@ func factors(realm: Realm, state: KingdomState, a: StringName, b: StringName) ->
 	average /= maxf(1.0, ids.size())
 	var bigger := a if realm.count_owned(a) >= realm.count_owned(b) else b
 	var wary := mini(WARY_MAX, roundi(WARY_PER_TOWN * maxf(0.0, realm.count_owned(bigger) - average)))
+	if bigger == Realm.PLAYER:
+		wary = roundi(wary * (1.0 + state.policies.value(&"wariness")))
 	if wary > 0:
 		var who := "vương quốc ta" if bigger == Realm.PLAYER else name_of(realm, bigger)
 		result.append({"text": "E dè %s lớn mạnh" % who, "value": -wary})
+	var policy := roundi(state.policies.value(&"relation")) if Realm.PLAYER in [a, b] else 0
+	if policy != 0:
+		result.append({"text": "Quốc sách", "value": policy})
 	return result
 
 
@@ -661,7 +668,7 @@ func _peace_chance_of(realm: Realm, state: KingdomState, nation_id: StringName, 
 	chance += clampf(PEACE_STRENGTH * (ratio - 1.0), PEACE_STRENGTH_MIN, PEACE_STRENGTH_MAX)
 	chance += minf(PEACE_WAR_TURNS_MAX, PEACE_PER_WAR_TURN * (state.turn - p.war_since))
 	chance += PEACE_PER_DIPLOMACY * diplomacy_points
-	chance += p.relation() / 400.0
+	chance += p.relation() / 400.0 + policy_chance
 	return chance
 
 
@@ -750,7 +757,7 @@ func check_alliance(realm: Realm, state: KingdomState, nation_id: StringName, ad
 func alliance_chance(realm: Realm, nation_id: StringName, advisor: Advisor) -> float:
 	var points := advisor.stat_for(&"diplomacy") if advisor != null else 0
 	return clampf(ALLIANCE_BASE + (relation(Realm.PLAYER, nation_id) - ALLIANCE_MIN) * ALLIANCE_PER_RELATION
-			+ ALLIANCE_PER_DIPLOMACY * points, 0.0, ALLIANCE_MAX)
+			+ ALLIANCE_PER_DIPLOMACY * points + policy_chance, 0.0, ALLIANCE_MAX)
 
 
 ## The nations an alliance with `nation_id` takes us to war with (its enemies), and the ones it

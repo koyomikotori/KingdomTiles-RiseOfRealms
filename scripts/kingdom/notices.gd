@@ -120,6 +120,8 @@ static func _building_items(state: KingdomState, report: Dictionary) -> Array[Di
 	var unpaid: Array[String] = []
 	if not state.buildings_supplied:
 		unpaid.append("Không đủ phí duy trì: công trình tạm ngưng tác dụng lượt này")
+	if not state.policies.supplied:
+		unpaid.append("Không đủ phí duy trì: Quốc sách tạm ngưng")
 	return [_item(&"constructing", "Đang thi công", building), _item(&"completed", "Vừa hoàn thành", finished),
 			_item(&"forge", "Xưởng rèn", forge), _item(&"idle", "Bỏ hoang vì chiến sự", idle, true),
 			_item(&"upkeep", "Thiếu phí duy trì", unpaid, true)]
