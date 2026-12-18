@@ -82,8 +82,12 @@ func generate(stars: int) -> Advisor:
 	return advisor
 
 
+## The cap in this game: MAX_ADVISORS, Realm.MAX_ADVISORS in the realm phase (set by KingdomState).
+var max_advisors := MAX_ADVISORS
+
+
 func is_full() -> bool:
-	return advisors.size() >= MAX_ADVISORS
+	return advisors.size() >= max_advisors
 
 
 ## Adds an advisor (recruited) and gives them the first free post. False when there is no room.
@@ -106,9 +110,10 @@ func dismiss(advisor: Advisor) -> void:
 	changed.emit()
 
 
-## Gives `post_id` to the advisor. Whoever held it takes the advisor's old post (a swap).
+## Gives `post_id` to the advisor. Whoever held it takes the advisor's old post (a swap). A
+## strategist following an army (away, M20g) cannot take a post until they come home.
 func assign(advisor: Advisor, post_id: StringName) -> void:
-	if not advisors.has(advisor) or not POSTS.has(post_id) or advisor.post == post_id:
+	if not advisors.has(advisor) or not POSTS.has(post_id) or advisor.post == post_id or advisor.away:
 		return
 	var current := holder(post_id)
 	if current != null:
@@ -139,7 +144,11 @@ func post_stat(post_id: StringName) -> int:
 ## An item effect (ItemEffectData) of the working holder of `post_id`, when the effect works in
 ## that post (M12e); 0.0 otherwise.
 func post_effect(post_id: StringName, effect_id: StringName) -> float:
-	var advisor := active(post_id)
+	return officer_effect(active(post_id), post_id, effect_id)
+
+
+## An item effect of `advisor` working as `post_id` (a strategist works as &"military", M20g).
+func officer_effect(advisor: Advisor, post_id: StringName, effect_id: StringName) -> float:
 	var data: ItemEffectData = Equipment.effect_data().get(effect_id)
 	if advisor == null or data == null or (data.post != &"" and data.post != post_id):
 		return 0.0
@@ -359,6 +368,11 @@ func after_battle(record: BattleRecord, side: int) -> Dictionary:
 	var advisor := holder(&"military")
 	if record.sides[side].advisor_name.is_empty() or advisor == null:
 		return {"name": "", "fate": &"none", "xp": 0, "levels": 0}
+	return after_battle_of(advisor, record, side)
+
+
+## `advisor` fought on `side` (the Quân sự post or an army's strategist, M20g): XP, maybe a wound.
+func after_battle_of(advisor: Advisor, record: BattleRecord, side: int) -> Dictionary:
 	var won := record.winner == side
 	var fate := &"none"
 	if not won and rng.randf() < WOUND_CHANCE:

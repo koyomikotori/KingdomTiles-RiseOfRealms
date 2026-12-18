@@ -406,6 +406,7 @@ func load_save(data: Dictionary) -> void:
 	# Saves from before M18f have no realm phase.
 	realm.load_save(data.get("realm", {}), self)
 	generals.max_generals = Realm.MAX_GENERALS if realm.active else Generals.MAX_GENERALS
+	advisors.max_advisors = Realm.MAX_ADVISORS if realm.active else Advisors.MAX_ADVISORS
 	_apply_origin()
 
 
@@ -1707,6 +1708,7 @@ func start_realm() -> Array[StringName]:
 	if uprising.is_active() and expedition == null:
 		uprising.clear(board, turn)
 	generals.max_generals = Realm.MAX_GENERALS
+	advisors.max_advisors = Realm.MAX_ADVISORS
 	realm.start(self)
 	generals.changed.emit()
 	return joined

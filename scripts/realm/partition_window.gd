@@ -45,7 +45,7 @@ func open(state: KingdomState, joined: Array[String]) -> void:
 			"Mỗi lượt một đạo quân đi một chặng đường; tiến vào trấn địch là công thành.",
 			"Mỗi trấn của ta thêm %d chỗ cho quân. Trấn chiếm được còn nộp tài nguyên và tăng tốc bổ sung lính." % Realm.TOWN_SQUADS,
 			"Nước mất trấn sẽ tìm cách đánh chiếm lại. Chiếm kinh đô thì nước ấy bị diệt.",
-			"Số tướng tối đa tăng lên %d. Đạo tặc thôi nổi loạn, nhưng cướp phá vẫn có." % Realm.MAX_GENERALS]:
+			"Số tướng tối đa tăng lên %d, mưu sĩ lên %d (mưu sĩ có thể theo đạo quân làm quân sư). Đạo tặc thôi nổi loạn, nhưng cướp phá vẫn có." % [Realm.MAX_GENERALS, Realm.MAX_ADVISORS]]:
 		body.add_child(_label("• " + line, 14))
 	add_action("Mở bản đồ thiên hạ", func() -> void:
 		proceed.emit()

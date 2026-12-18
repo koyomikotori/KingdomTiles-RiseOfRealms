@@ -1,13 +1,13 @@
 class_name OfficerWindow
 extends ModalWindow
-## One general's or advisor's details (GDD §13, M12c): their portrait, a "Chỉ số" tab (stats with
-## bars and level points — item bonuses in brackets —, level and XP, trait or stratagems, post and
-## what it gives, upkeep) and a "Trang bị" tab (M12e: the three slots, the chosen slot's item, the
-## storage items that fit it, wear / take off / dismantle), with Làm tổng tướng / Sa thải below.
-## Generals also have a "Kỹ năng" tab (M20e, GDD §46.2): their passive, the skill tree
-## (SkillTreeView), the chosen node's ranks with "Nâng (1 điểm)", and Tẩy tủy.
-## The title is colored by stars; ← / → (keys or the buttons under the portrait) switch to the
-## previous / next general or advisor in the Tướng sĩ tab's order (M13b, buttons M14g).
+## Phủ tướng sĩ (GDD §46.6, M20g): every general and advisor in one window, opened on one of them.
+## Left: the roster (portrait, name, stars, role, "●" while points are left or a limit break is
+## possible); picking a row shows that officer without closing the window. Middle: their name and
+## the tabs Tổng quan (stats with item bonuses, passive, skill or stratagems, level, limit break,
+## upkeep), Kỹ năng (the tree: GeneralTree M20e / AdvisorTree M20f, Tẩy tủy) and Trang bị (M12e:
+## slots, storage, swaps, the forge). Right, "Giao việc": portrait, role, Tỉ thí / Đấu trí, Làm
+## tổng tướng or the posts, in the realm phase the army an advisor follows as strategist (Realm,
+## M20g), and Sa thải. ← / → pick the previous / next officer of the roster.
 
 const STAT_BAR_WIDTH := 160
 ## The tab pages keep this height whatever they show (their content scrolls).
@@ -16,16 +16,21 @@ const TABS_HEIGHT := 480
 ## in a box as tall as the tree, so picking a node never changes the tab's layout.
 const PASSIVE_HEIGHT := 48
 ## The window's share of the screen width (one size for every officer and tab).
-const WIDTH_SHARE_OFFICER := 0.7
+const WIDTH_SHARE_OFFICER := 0.96
+## The roster (left) and the Giao việc column (right) keep these widths.
+const LIST_WIDTH := 220
+const SIDE_WIDTH := 210
+const LIST_ROW_HEIGHT := 58
+## The roster's mark for unspent points or a possible limit break.
+const NOTICE_COLOR := Color("d23a2a")
 
 ## "Đến xưởng rèn" in the Trang bị tab: the kingdom scene opens the forge's Rèn tab for this
 ## officer's kind and the slot shown (M14h).
 signal forge_requested(kind: StringName, slot: StringName)
-## "Tỉ thí" under a general's portrait (Spar, M16j): the kingdom scene closes this window and
-## opens the SparScreen.
+## "Tỉ thí" for a general (Spar, M16j): the kingdom scene closes this window and opens the SparScreen.
 signal spar_requested(general: General)
-## "Đấu trí" under an advisor's portrait (MemoryMatch, M16k): the kingdom scene closes this
-## window and opens the MemoryScreen.
+## "Đấu trí" for an advisor (MemoryMatch, M16k): the kingdom scene closes this window and opens
+## the MemoryScreen.
 signal memory_requested(advisor: Advisor)
 
 var _state: KingdomState
@@ -33,90 +38,74 @@ var _officer: Officer
 var _resource_types: Array[ResourceTypeData] = ResourceTypeData.load_all()
 var _tabs: TabContainer
 var _stats: VBoxContainer
-var _role: Label
-var _commander_button: Button
-var _dismiss_button: Button
+var _name_label: Label
+var _list: VBoxContainer
+var _side: VBoxContainer
 var _equip_box: VBoxContainer
-## The Kỹ năng tab (generals only) and the tree node shown there.
+## The Kỹ năng tab and the tree node shown there.
 var _skills_box: VBoxContainer
 var _tree_node: StringName = GeneralTree.MIGHT
 ## The slot shown in the Trang bị tab.
 var _slot: StringName = &"weapon"
-## Item waiting for a second press on "Phân rã".
-## "Đột phá" was pressed once and waits for the second press.
-var _spar_button: Button
-var _spar_reason: Label
 
 
 func open(state: KingdomState, officer: Officer) -> void:
 	_state = state
-	_officer = officer
-	var body := build_frame("%s %s" % [officer.name, officer.star_text()], Officer.star_color(officer.stars), WIDTH_SHARE_OFFICER)
+	var body := build_frame("Phủ tướng sĩ", UiPalette.HEADER, WIDTH_SHARE_OFFICER)
 	var row := _row([])
-	row.add_theme_constant_override("separation", 16)
+	row.add_theme_constant_override("separation", 12)
 	body.add_child(row)
-	var left := VBoxContainer.new()
-	row.add_child(left)
-	var portrait := PortraitView.new()
-	portrait.setup(officer, 2)
-	left.add_child(portrait)
-	_role = _label("", 14)
-	_role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_role.custom_minimum_size = Vector2(PortraitView.SIZE * 2, 0)
-	left.add_child(_role)
-	var officers := _all_officers()
-	if officers.size() > 1:
-		var previous := _button("←", _switch.bind(-1))
-		var next := _button("→", _switch.bind(1))
-		for button in [previous, next]:
-			button.custom_minimum_size = Vector2(56, 40)
-			button.tooltip_text = Touch.keys("Xem người khác (phím ← →)")
-		var place := _label("%d/%d" % [officers.find(officer) + 1, officers.size()], 14, false)
-		place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		place.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		place.add_theme_color_override("font_color", MUTED_COLOR)
-		var switcher := _row([previous, place, next])
-		switcher.custom_minimum_size = Vector2(PortraitView.SIZE * 2, 0)
-		left.add_child(switcher)
-	if officer is General or officer is Advisor:
-		var general := officer is General
-		_spar_button = _button("Tỉ thí" if general else "Đấu trí", func() -> void:
-			close()
-			if _officer is General:
-				spar_requested.emit(_officer as General)
-			else:
-				memory_requested.emit(_officer as Advisor))
-		_spar_button.custom_minimum_size = Vector2(PortraitView.SIZE * 2, 40)
-		_spar_button.tooltip_text = "Tỉ thí võ công với một võ nhân giang hồ để lấy kinh nghiệm." if general 				else "Đấu trí lật thẻ với Chúa công để lấy kinh nghiệm."
-		left.add_child(_spar_button)
-		_spar_reason = _label("", 12)
-		_spar_reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_spar_reason.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_spar_reason.custom_minimum_size = Vector2(PortraitView.SIZE * 2, 0)
-		_spar_reason.add_theme_color_override("font_color", MUTED_COLOR)
-		left.add_child(_spar_reason)
-	var tabs := TabContainer.new()
-	_tabs = tabs
-	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	flex(tabs, TABS_HEIGHT)
-	row.add_child(tabs)
-	_stats = _tab(tabs, "Chỉ số")
-	_tree_node = GeneralTree.MIGHT if officer is General else AdvisorTree.ADMIN
-	if officer is General or officer is Advisor:
-		_skills_box = _tab(tabs, "Kỹ năng")
-	_equip_box = _tab(tabs, "Trang bị")
-	if officer is General:
-		_commander_button = add_action("Làm tổng tướng", _make_commander)
-	_dismiss_button = add_action("Sa thải", _dismiss, true)
+	_list = _column(row, LIST_WIDTH)
+	_main_column(row)
+	_side = _column(row, SIDE_WIDTH)
 	state.generals.changed.connect(_refresh)
 	state.advisors.changed.connect(_refresh)
 	state.equipment.changed.connect(_refresh)
 	# Cost chips turn green or red with the stockpile (RequirementView, M16c).
 	state.stockpile.changed.connect(_refresh)
+	show_officer(officer)
+
+
+## Shows `officer` in this window (same tab).
+func show_officer(officer: Officer) -> void:
+	if officer != _officer:
+		_tree_node = GeneralTree.MIGHT if officer is General else AdvisorTree.ADMIN
+		_slot = &"weapon"
+	_officer = officer
 	_refresh()
 
 
-## Generals, then advisors: the order of the Tướng sĩ tab.
+## A fixed-width column that scrolls as tall as the tabs.
+func _column(row: HBoxContainer, width: float) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
+	scroll.custom_minimum_size = Vector2(width, 0)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.add_child(scroll)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 6)
+	scroll.add_child(box)
+	return box
+
+
+func _main_column(row: HBoxContainer) -> void:
+	var main := VBoxContainer.new()
+	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(main)
+	_name_label = _label("", 18, false)
+	main.add_child(_name_label)
+	_tabs = TabContainer.new()
+	_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	flex(_tabs, TABS_HEIGHT)
+	main.add_child(_tabs)
+	_stats = _tab(_tabs, "Tổng quan")
+	_skills_box = _tab(_tabs, "Kỹ năng")
+	_equip_box = _tab(_tabs, "Trang bị")
+
+
+## Generals, then advisors: the roster's order.
 func _all_officers() -> Array[Officer]:
 	var result: Array[Officer] = []
 	result.append_array(_state.generals.generals)
@@ -124,21 +113,13 @@ func _all_officers() -> Array[Officer]:
 	return result
 
 
-## Replaces this window with the officer `step` places away (wrapping around), on the same tab.
+## Shows the officer `step` places away in the roster (wrapping around).
 func _switch(step: int) -> void:
 	var officers := _all_officers()
 	var index := officers.find(_officer)
 	if officers.size() < 2 or index == -1:
 		return
-	var window := OfficerWindow.new()
-	get_parent().add_child(window)
-	window.open(_state, officers[posmod(index + step, officers.size())])
-	window._tabs.current_tab = mini(_tabs.current_tab, window._tabs.get_tab_count() - 1)
-	# The new window answers the kingdom scene's requests too.
-	for signal_name in [&"forge_requested", &"spar_requested", &"memory_requested"]:
-		for connection in get_signal_connection_list(signal_name):
-			window.connect(signal_name, connection.callable)
-	queue_free()
+	show_officer(officers[posmod(index + step, officers.size())])
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -167,55 +148,232 @@ func _tab(tabs: TabContainer, title: String) -> VBoxContainer:
 	return box
 
 
+static func _clear(box: Control) -> void:
+	for child in box.get_children():
+		box.remove_child(child)
+		child.queue_free()
+
+
 func _refresh() -> void:
 	if not _is_still_here():
-		close()
-		return
-	for child in _stats.get_children():
-		_stats.remove_child(child)
-		child.queue_free()
+		var left := _all_officers()
+		if left.is_empty():
+			close()
+			return
+		_officer = left[0]
+	_name_label.text = "%s %s" % [_officer.name, _officer.star_text()]
+	_name_label.add_theme_color_override("font_color", _officer.name_color())
+	_fill_list()
+	_fill_side()
+	_clear(_stats)
 	if _officer is General:
 		_fill_general(_officer as General)
 	else:
 		_fill_advisor(_officer as Advisor)
 	_stats.add_child(_muted(_officer.level_text()))
-	if _spar_button != null and _officer is Advisor:
-		var advisor := _officer as Advisor
-		var memory := _state.check_memory(advisor)
-		_spar_button.disabled = memory != MemoryMatch.Result.OK
-		_spar_reason.text = MemoryMatch.describe(memory, advisor, _state.turn) if memory != MemoryMatch.Result.OK 				else "Chúa công thắng +%d KN, thua +%d KN" % [MemoryMatch.xp_reward(advisor, true), MemoryMatch.xp_reward(advisor, false)]
-	elif _spar_button != null:
-		var spar := _state.check_spar(_officer as General)
-		_spar_button.disabled = spar != Spar.Result.OK
-		_spar_reason.text = Spar.describe(spar, _officer as General, _state.turn) if spar != Spar.Result.OK \
-				else "Thắng +%d KN, thua +%d KN" % [Spar.xp_reward(_officer as General, true), Spar.xp_reward(_officer as General, false)]
 	_add_limit_break()
 	if _officer.points > 0:
-		var hint := "nâng chỉ số hoặc kỹ năng ở tab Kỹ năng" if _skills_box != null else "bấm +1 cạnh một chỉ số"
-		var points := _label("Còn %d điểm cộng: %s." % [_officer.points, hint], 13)
+		var points := _label("Còn %d điểm cộng: nâng chỉ số hoặc kỹ năng ở tab Kỹ năng." % _officer.points, 13)
 		points.add_theme_color_override("font_color", UiPalette.ACCENT)
 		_stats.add_child(points)
 	var upkeep := RequirementView.new()
 	upkeep.amounts("Phí nuôi mỗi lượt:", _state.generals.ranks[_officer.stars].upkeep)
 	_stats.add_child(upkeep)
-	if _skills_box != null:
-		_fill_skills(_officer)
+	_fill_skills(_officer)
 	_fill_equipment()
 
 
-## "Đang thảo phạt" or the wound under the role ("" when ready).
-func _status_text(officer: Officer) -> String:
-	if officer.away:
-		return "\n" + officer.away_title()
-	return "" if officer.wounded_turns <= 0 else "\nBị thương, còn %d lượt" % officer.wounded_turns
+# --- Roster (M20g) --------------------------------------------------------------------------
+
+func _fill_list() -> void:
+	_clear(_list)
+	var generals := _state.generals
+	_list.add_child(_section("Tướng (%d/%d)" % [generals.generals.size(), generals.max_generals]))
+	for general in generals.generals:
+		_list.add_child(_list_row(general))
+	var advisors := _state.advisors
+	_list.add_child(_section("Mưu sĩ (%d/%d)" % [advisors.advisors.size(), advisors.max_advisors]))
+	for advisor in advisors.advisors:
+		_list.add_child(_list_row(advisor))
+
+
+func _section(text: String) -> Label:
+	var label := _label(text, 15, false)
+	label.add_theme_color_override("font_color", UiPalette.HEADER)
+	return label
+
+
+## A row like a button (on release, so dragging the list scrolls it): face, name, role; the
+## officer shown sits on wood.
+func _list_row(officer: Officer) -> Control:
+	var chosen := officer == _officer
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = &"WoodPanel" if chosen else &"InsetPanel"
+	panel.custom_minimum_size = Vector2(0, LIST_ROW_HEIGHT)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	panel.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
+				and Rect2(Vector2.ZERO, panel.size).has_point(event.position):
+			show_officer(officer))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(row)
+	var face := PortraitView.new()
+	face.setup(officer, 0.5)
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(face)
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(column)
+	var title := _label("%s %s" % [officer.name, officer.star_text()], 13, false)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var role := _label(role_text(_state, officer), 11, false)
+	role.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	for label in [title, role]:
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if chosen:
+			label.theme_type_variation = &"WoodLabel"
+		column.add_child(label)
+	if not chosen:
+		title.add_theme_color_override("font_color", officer.name_color())
+		role.add_theme_color_override("font_color", MUTED_COLOR)
+	if officer.points > 0 or _state.check_limit_break(officer) == LimitBreak.Result.OK:
+		var mark := _label("●", 14, false)
+		mark.add_theme_color_override("font_color", NOTICE_COLOR)
+		mark.tooltip_text = "Còn điểm cộng" if officer.points > 0 else "Có thể đột phá"
+		row.add_child(mark)
+	return panel
+
+
+## "Tổng tướng" / "Dự bị", the post or "Quân sư", then away or wounded.
+static func role_text(state: KingdomState, officer: Officer) -> String:
+	var role := ""
+	if officer is General:
+		role = "Tổng tướng" if officer == state.generals.commander else "Dự bị"
+	elif state.realm.strategist_of(officer as Advisor) != null:
+		role = "Quân sư"
+	else:
+		var post: StringName = (officer as Advisor).post
+		role = Advisors.POST_NAMES[post] if post != Advisor.NO_POST else "Chưa giữ chức"
+	if officer.away and not (officer is Advisor and role == "Quân sư"):
+		return "%s · %s" % [role, officer.away_title()]
+	if officer.wounded_turns > 0:
+		return "%s · bị thương %d lượt" % [role, officer.wounded_turns]
+	return role
+
+
+# --- Giao việc (M20g) -------------------------------------------------------------------------
+
+func _fill_side() -> void:
+	_clear(_side)
+	var holder := CenterContainer.new()
+	var portrait := PortraitView.new()
+	portrait.setup(_officer, 1.5)
+	holder.add_child(portrait)
+	_side.add_child(holder)
+	var role := _label(role_text(_state, _officer), 14)
+	role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_side.add_child(role)
+	_add_spar()
+	_side.add_child(HSeparator.new())
+	_side.add_child(_section("Giao việc"))
+	if _officer is General:
+		var general := _officer as General
+		var commander := _side_button("Làm tổng tướng", _make_commander)
+		commander.disabled = general == _state.generals.commander or general.away
+		if general == _state.generals.commander:
+			commander.tooltip_text = "Đang là tổng tướng."
+	else:
+		_fill_posts(_officer as Advisor)
+	_side.add_child(HSeparator.new())
+	var dismiss := _side_button("Sa thải", _dismiss)
+	dismiss.disabled = _officer.away
+	dismiss.add_theme_color_override("font_color", UiPalette.WARNING)
+	if _officer.away:
+		_side.add_child(_muted("Đang vắng mặt: không sa thải được."))
+
+
+func _side_button(text: String, on_pressed: Callable) -> Button:
+	var button := _button(text, on_pressed)
+	button.custom_minimum_size = Vector2(0, 40)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.clip_text = true
+	_side.add_child(button)
+	return button
+
+
+## Tỉ thí (generals) or Đấu trí (advisors) and why not / the XP it gives.
+func _add_spar() -> void:
+	var general := _officer is General
+	var button := _side_button("Tỉ thí" if general else "Đấu trí", func() -> void:
+		close()
+		if _officer is General:
+			spar_requested.emit(_officer as General)
+		else:
+			memory_requested.emit(_officer as Advisor))
+	button.tooltip_text = "Tỉ thí võ công với một võ nhân giang hồ để lấy kinh nghiệm." if general \
+			else "Đấu trí lật thẻ với Chúa công để lấy kinh nghiệm."
+	var reason := ""
+	if general:
+		var spar := _state.check_spar(_officer as General)
+		button.disabled = spar != Spar.Result.OK
+		reason = Spar.describe(spar, _officer as General, _state.turn) if spar != Spar.Result.OK \
+				else "Thắng +%d KN, thua +%d KN" % [Spar.xp_reward(_officer as General, true), Spar.xp_reward(_officer as General, false)]
+	else:
+		var advisor := _officer as Advisor
+		var memory := _state.check_memory(advisor)
+		button.disabled = memory != MemoryMatch.Result.OK
+		reason = MemoryMatch.describe(memory, advisor, _state.turn) if memory != MemoryMatch.Result.OK \
+				else "Chúa công thắng +%d KN, thua +%d KN" % [MemoryMatch.xp_reward(advisor, true), MemoryMatch.xp_reward(advisor, false)]
+	var line := _muted(reason)
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_side.add_child(line)
+
+
+## The three posts, then (in the realm phase) the armies a strategist may follow (Realm, M20g).
+func _fill_posts(advisor: Advisor) -> void:
+	var advisors := _state.advisors
+	_side.add_child(_label("Chức ở triều:", 13))
+	for post_id in Advisors.POSTS:
+		var button := _side_button(Advisors.POST_NAMES[post_id], advisors.assign.bind(advisor, post_id))
+		button.disabled = advisor.post == post_id or advisor.away
+		if advisor.post == post_id:
+			button.tooltip_text = "Đang giữ chức này."
+	var realm := _state.realm
+	if not realm.active:
+		return
+	var following := realm.strategist_of(advisor)
+	if following != null:
+		_side.add_child(_label("Quân sư đạo quân %s." % (following.general.name if following.general != null else "?"), 13))
+		var recall := _side_button("Về triều", func() -> void:
+			if realm.recall_strategist(_state, following) == Realm.Result.OK:
+				set_status("%s đã về triều; giao chức cho họ ở trên." % advisor.name))
+		recall.disabled = realm.check_recall_strategist(following) != Realm.Result.OK
+		if recall.disabled:
+			recall.tooltip_text = "Chỉ về được khi đạo quân ở kinh đô."
+		return
+	_side.add_child(_label("Làm quân sư (rời chức ở triều):", 13))
+	if realm.forces.is_empty():
+		_side.add_child(_muted("Chưa có đạo quân nào."))
+	for force in realm.forces:
+		var name := force.general.name if force.general != null else "?"
+		var button := _side_button("Đạo %d · %s" % [force.flag + 1, name], func() -> void:
+			if realm.set_strategist(_state, force, advisor) == Realm.Result.OK:
+				set_status("%s theo đạo quân %s làm quân sư." % [advisor.name, name]))
+		var result := realm.check_strategist(_state, force, advisor)
+		button.disabled = result != Realm.Result.OK
+		button.tooltip_text = "Đạo quân %s%s." % [name, ", thay quân sư %s" % force.advisor.name if force.advisor != null else ""]
+		if result == Realm.Result.NOT_AT_CAPITAL:
+			button.tooltip_text = "Đạo quân phải ở kinh đô."
+		elif result == Realm.Result.ADVISOR_BUSY:
+			button.tooltip_text = "Mưu sĩ đang bị thương hoặc vắng mặt."
 
 
 func _fill_general(general: General) -> void:
-	var generals := _state.generals
-	var role := "Tổng tướng" if general == generals.commander else "Dự bị"
-	_role.text = role + _status_text(general)
-	_commander_button.disabled = general == generals.commander or general.away
-	_dismiss_button.disabled = general.away
 	# M20e: points go to the stats in the Kỹ năng tab (the tree's roots); here they are only shown.
 	_stat_row("Võ lực", general.might, general.stat_cap(Generals.STAT_MAX), false, Callable(), general.item_bonus(&"might"))
 	_stat_row("Thống suất", general.command, general.stat_cap(Generals.STAT_MAX), false, Callable(), general.item_bonus(&"command"))
@@ -248,9 +406,6 @@ static func skill_text(general: General) -> String:
 
 func _fill_advisor(advisor: Advisor) -> void:
 	var advisors := _state.advisors
-	var post := Advisors.POST_NAMES[advisor.post] if advisor.post != Advisor.NO_POST else "Chưa giữ chức"
-	_role.text = post + _status_text(advisor)
-	_dismiss_button.disabled = advisor.away
 	# M20f: points go to the stats in the Kỹ năng tab (the tree's roots); here they are only shown.
 	for stat in Advisors.STAT_IDS:
 		_stat_row(Advisors.STAT_NAMES[stat], advisor.get_stat(stat), advisor.stat_cap(Advisors.STAT_MAX),
@@ -258,12 +413,6 @@ func _fill_advisor(advisor: Advisor) -> void:
 	_stats.add_child(_label(advisor_passive_text(advisor), 13))
 	if advisor.post != Advisor.NO_POST:
 		_stats.add_child(_label(Advisors.describe_post(advisor.post, advisor.stat_for(advisor.post)), 13))
-	var posts := _row([_label("Giao chức:", 13, false)])
-	for post_id in Advisors.POSTS:
-		var button := _button(Advisors.POST_NAMES[post_id], advisors.assign.bind(advisor, post_id))
-		button.disabled = advisor.post == post_id
-		posts.add_child(button)
-	_stats.add_child(posts)
 	_stats.add_child(_label("Mưu kế (tự dùng khi theo quân, giữ chức Quân sự):", 13))
 	for line in stratagem_lines(advisor, advisors.stratagems):
 		_stats.add_child(_muted(line))
@@ -403,7 +552,9 @@ func _tree_details(general: Officer, node: StringName, height: float) -> Control
 	reset.disabled = _state.check_tree_reset(general) != KingdomState.ResetResult.OK or general.away
 	reset.custom_minimum_size = Vector2(0, 40)
 	reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_child(_row([raise, reset]))
+	# One above the other, so the details column stays narrow enough for the hall's middle.
+	column.add_child(raise)
+	column.add_child(reset)
 	return column
 
 

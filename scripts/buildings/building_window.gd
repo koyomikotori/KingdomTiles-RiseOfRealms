@@ -562,7 +562,7 @@ func _refresh_generals() -> void:
 		child.queue_free()
 	_recruit_box.add_child(_muted("Ứng viên tướng và mưu sĩ tới %d sao (cấp thành). Đang có %d/%d tướng, %d/%d mưu sĩ. Danh sách mới sau %d lượt." % [
 			_state.castle_level, generals.generals.size(), generals.max_generals, advisors.advisors.size(),
-			Advisors.MAX_ADVISORS, maxi(0, Generals.CANDIDATE_TURNS - (_state.turn - generals.candidates_turn))]))
+			advisors.max_advisors, maxi(0, Generals.CANDIDATE_TURNS - (_state.turn - generals.candidates_turn))]))
 	for i in generals.candidates.size():
 		var candidate := generals.candidates[i]
 		var is_advisor := candidate is Advisor
@@ -578,7 +578,7 @@ func _refresh_generals() -> void:
 		button.custom_minimum_size = Vector2(110, 44)
 		var reason := ""
 		if result == Generals.RecruitResult.NO_ROOM:
-			reason = "Đã đủ %d mưu sĩ." % Advisors.MAX_ADVISORS if is_advisor else "Đã đủ %d tướng." % generals.max_generals
+			reason = "Đã đủ %d mưu sĩ." % advisors.max_advisors if is_advisor else "Đã đủ %d tướng." % generals.max_generals
 		var upkeep := generals.ranks[candidate.stars].upkeep
 		if is_advisor:
 			_recruit_box.add_child(_advisor_row(candidate as Advisor, reason, [button], cost, upkeep))
