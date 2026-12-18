@@ -58,7 +58,7 @@ const PAGES := [
 	]],
 	["Tướng sĩ", [
 		"# Tướng và mưu sĩ",
-		"Tab Tướng sĩ liệt kê tướng và mưu sĩ; bấm vào một người để cộng điểm, trang bị đồ, giao chức hoặc sa thải. Tướng sĩ càng nhiều sao càng giỏi và có hình, hào quang riêng.",
+		"Tab Tướng sĩ liệt kê tướng và mưu sĩ; bấm vào một người để mở Phủ tướng sĩ: danh sách mọi người bên trái (chấm đỏ = còn điểm hoặc đột phá được), ở giữa các tab Tổng quan / Kỹ năng / Trang bị, bên phải Giao việc (tổng tướng, chức vụ, quân sư, sa thải). Bấm tên khác trong danh sách hoặc phím ← / → để đổi người. Tướng sĩ càng nhiều sao càng giỏi và có hình, hào quang riêng.",
 		"Lò rèn chế tạo trang bị; thắng trận cũng có thể nhặt được trang bị, kể cả đồ Huyền thoại có tên riêng.",
 		"# Đột phá",
 		"Tướng sĩ đã đạt cấp tối đa có thể đột phá để nâng thêm cấp và trần chỉ số. Cần tài nguyên và Bí kíp (thắng thảo phạt hoặc mua ở chợ đen).",
@@ -105,6 +105,7 @@ const PAGES := [
 		"Thống nhất cả 35 gia tộc là thắng. Khi đó có thể chọn \"Chinh phạt thiên hạ\": đồng minh xin quy phục và mở ra bản đồ 45 trấn của ta cùng tám quốc gia lớn (nút \"Thiên hạ\" trên thanh trên cùng).",
 		"# Đạo quân",
 		"Lập đạo quân ở kinh đô của ta: 1 tướng và tối đa 20 đơn vị. Lính không theo đạo nào ở lại giữ nhà.",
+		"Quân sư: ở Phủ tướng sĩ, giao một mưu sĩ theo đạo quân đang ở kinh đô. Mưu sĩ rời chức trong triều; trận của đạo đó (hoặc trận hợp quân do đạo đó dẫn) dùng mưu kế, nội tại và Mưu lược của quân sư như chức Quân sự. Quân sư nhận kinh nghiệm và có thể bị thương. Ở Thiên hạ được có tối đa 9 mưu sĩ.",
 		"Chọn đạo quân (hoặc bấm Tab để tới đạo đang chờ lệnh) rồi bấm một trấn kề bên để ra lệnh: trấn của ta là hành quân, trấn địch là công thành (có thanh so sánh lực lượng). Nhiều đạo được lệnh đánh cùng một trấn sẽ hợp quân đánh một trận, tướng giỏi nhất chỉ huy. Lệnh hiện bằng đường gạch đứt nhấp nháy và hủy được tới khi kết thúc lượt. Hành quân diễn ra khi hết lượt; công thành diễn ra ở đầu lượt sau.",
 		"\"Về kinh đô bổ sung quân\" đưa đạo quân về, mỗi lượt một chặng qua các trấn của ta. Quân giữ trấn có tường thành nên khó đánh hơn; kinh đô càng khó. Đạo quân đứng ở trấn của ta hồi một nửa tỉ lệ hồi quân ở nhà (tối đa 15% quân số mỗi lượt), ở kinh đô (của ta hoặc kinh đô địch đã chiếm) đúng tỉ lệ đó (tối đa 30%); \"Xem chi tiết đạo quân\" cho biết từng đơn vị còn bao lâu thì đầy.",
 		"# Trấn và nổi loạn",

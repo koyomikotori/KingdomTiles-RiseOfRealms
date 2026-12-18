@@ -546,6 +546,13 @@ func _fill_force(force: Realm.Force) -> void:
 			Realm.MAX_ARMY_SQUADS, force.soldiers()], 13))
 	if general.wounded_turns > 0:
 		info.add_child(_line("Tướng bị thương, còn %d lượt" % general.wounded_turns, 13, UiPalette.WARNING))
+	# The strategist (M20g), assigned in Phủ tướng sĩ.
+	if force.advisor != null:
+		var wound := " (bị thương, còn %d lượt)" % force.advisor.wounded_turns if force.advisor.wounded_turns > 0 else ""
+		info.add_child(_line("Quân sư: %s %s%s" % [force.advisor.name, force.advisor.star_text(), wound], 13,
+				UiPalette.WARNING if wound != "" else UiPalette.TEXT))
+	else:
+		info.add_child(_line("Chưa có quân sư (giao ở Phủ tướng sĩ)", 13, UiPalette.MUTED))
 	head.add_child(info)
 	_panel.add_child(head)
 	_panel.add_child(_unit_chips(force))

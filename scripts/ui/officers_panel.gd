@@ -23,7 +23,7 @@ func refresh(state: KingdomState) -> void:
 		var role := "Tổng tướng" if general == generals.commander else "Dự bị"
 		add_child(_row(state, general, role))
 	var advisors := state.advisors
-	add_child(_header("Mưu sĩ (%d/%d)" % [advisors.advisors.size(), Advisors.MAX_ADVISORS]))
+	add_child(_header("Mưu sĩ (%d/%d)" % [advisors.advisors.size(), advisors.max_advisors]))
 	if advisors.advisors.is_empty():
 		add_child(_small("Chưa có mưu sĩ nào. Tuyển ở thành chính, tab Chiêu hiền."))
 	for advisor in advisors.advisors:

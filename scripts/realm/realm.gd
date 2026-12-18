@@ -27,7 +27,7 @@ extends RefCounted
 
 enum Result { OK, NOT_ACTIVE, NO_GENERAL, GENERAL_BUSY, NO_SQUADS, TOO_MANY_SQUADS, SQUAD_BUSY, NOT_AT_CAPITAL,
 		ALREADY_MOVED, NOT_NEIGHBOR, ENEMY_TOWN, OWN_TOWN, GENERAL_WOUNDED, ALREADY_HOME, NO_ROUTE, NO_ORDER, NO_ENEMY_ARMY, NOT_MARCHING,
-		NOT_CONQUERED, ALREADY_VASSAL, IS_COMMANDER, NOT_AT_WAR }
+		NOT_CONQUERED, ALREADY_VASSAL, IS_COMMANDER, NOT_AT_WAR, ADVISOR_BUSY, NO_ADVISOR }
 
 ## Army orders (GDD §34, M18g): given during the turn, carried out when it ends (a march, a step of
 ## the way home) or at the start of the next one (a siege, after the turn's raid or expedition).
@@ -49,6 +49,8 @@ const REBEL_COLOR := Color(0.42, 0.36, 0.3)
 const HOME_CAPITAL := RealmMap.HOME_REGION * RealmMap.TOWNS_PER_REGION + RealmMap.CAPITAL
 ## Generals the kingdom may keep in the realm phase (GDD §33: 3 → 9; 12 from M19b).
 const MAX_GENERALS := 12
+## Advisors who may serve in the realm phase (GDD §46.5, M20g): three posts at home and strategists.
+const MAX_ADVISORS := 9
 const MAX_ARMY_SQUADS := 20
 ## Each army's own flag color (Force.flag), told apart on the map and in the lists; MAX_GENERALS of them.
 const FLAG_COLORS: Array[Color] = [Color(0.96, 0.78, 0.12), Color(0.12, 0.78, 0.88), Color(0.95, 0.4, 0.75),
@@ -189,6 +191,9 @@ class Nation:
 class Force:
 	extends RefCounted
 	var general: General
+	## The strategist (quân sư, M20g): their stratagems, passive and Mưu lược work in this army's
+	## battles; away from any post while they follow it. null = none.
+	var advisor: Advisor
 	var squads: Array[Army.Squad] = []
 	var town := HOME_CAPITAL
 	## The standing order: &"" (none), MOVE / SIEGE `target`, or HOME (to the capital).
@@ -484,10 +489,83 @@ func disband(state: KingdomState, force: Force, anywhere: bool = false) -> Resul
 		_set_away(squad, false)
 	if force.general != null:
 		_set_away(force.general, false)
+	if force.advisor != null:
+		_set_away(force.advisor, false)
+		force.advisor = null
+		state.advisors.changed.emit()
 	forces.erase(force)
 	state.army.changed.emit()
 	state.generals.changed.emit()
 	return Result.OK
+
+
+# --- Strategists (M20g, GDD §46.5) -------------------------------------------------------------
+
+## The army `advisor` follows, or null.
+func strategist_of(advisor: Advisor) -> Force:
+	for force in forces:
+		if force.advisor == advisor:
+			return force
+	return null
+
+
+## Whether `advisor` may follow `force`: at the kingdom's capital, a ready advisor of the kingdom
+## (wounded, away on other duty or following another army: ADVISOR_BUSY).
+func check_strategist(state: KingdomState, force: Force, advisor: Advisor) -> Result:
+	if not active:
+		return Result.NOT_ACTIVE
+	if not state.advisors.advisors.has(advisor):
+		return Result.NO_ADVISOR
+	if force.town != HOME_CAPITAL:
+		return Result.NOT_AT_CAPITAL
+	if force.advisor == advisor:
+		return Result.OK
+	if advisor.away or advisor.wounded_turns > 0:
+		return Result.ADVISOR_BUSY
+	return Result.OK
+
+
+## `advisor` leaves their post and follows `force` (the army's old strategist comes home).
+## Nothing changes unless check_strategist is OK.
+func set_strategist(state: KingdomState, force: Force, advisor: Advisor) -> Result:
+	var result := check_strategist(state, force, advisor)
+	if result != Result.OK or force.advisor == advisor:
+		return result
+	if force.advisor != null:
+		_set_away(force.advisor, false)
+	force.advisor = advisor
+	advisor.post = Advisor.NO_POST
+	_set_away(advisor, true, strategist_duty(force))
+	state.advisors.changed.emit()
+	return Result.OK
+
+
+## The strategist of an army at the capital comes home (no post until given one).
+func check_recall_strategist(force: Force) -> Result:
+	if force.advisor == null:
+		return Result.NO_ADVISOR
+	return Result.OK if force.town == HOME_CAPITAL else Result.NOT_AT_CAPITAL
+
+
+func recall_strategist(state: KingdomState, force: Force) -> Result:
+	var result := check_recall_strategist(force)
+	if result == Result.OK:
+		_set_away(force.advisor, false)
+		force.advisor = null
+		state.advisors.changed.emit()
+	return result
+
+
+static func strategist_duty(force: Force) -> String:
+	return "quân sư đạo quân %s" % force.general.name if force.general != null else "quân sư"
+
+
+## The strategist of `force` after a battle (Advisors.after_battle_of): XP, maybe wounded (they
+## stay with the army; a wounded strategist does not help until healed).
+func _advisor_after(state: KingdomState, force: Force, record: BattleRecord, side: int) -> Dictionary:
+	if force == null or force.advisor == null or record.sides[side].advisor_name != force.advisor.name:
+		return {"name": "", "fate": &"none", "xp": 0, "levels": 0}
+	return state.advisors.after_battle_of(force.advisor, record, side)
 
 
 static func _set_away(who: Object, away: bool, duty: String = "") -> void:
@@ -675,6 +753,10 @@ func group_side(state: KingdomState, group: Array) -> BattleSide:
 	state.bless_army(side)
 	if leader != null and leader.general != null and leader.general.wounded_turns <= 0:
 		state.generals.lead_officer(side, leader.general)
+	# The leading army's strategist (M20g) works like the Quân sự post.
+	if leader != null and leader.advisor != null and leader.advisor.wounded_turns <= 0:
+		state.advisors.assist_officer(side, leader.advisor, leader.advisor.stat_for(&"military"),
+				state.advisors.officer_effect(leader.advisor, &"military", &"stratagem"))
 	return side
 
 
@@ -761,6 +843,7 @@ func finish_siege(state: KingdomState, group: Array, town_id: int, record: Battl
 	var result := BattleOutcome.apply_to_army(state.army, record, BattleRecord.ATTACKER, false,
 			state.building_effect(&"retreat_keep"))
 	var general := _general_after(state, leader_of(group), record, BattleRecord.ATTACKER)
+	var advisor := _advisor_after(state, leader_of(group), record, BattleRecord.ATTACKER)
 	var enemy_lost := BattleOutcome.soldiers_lost(record, BattleRecord.DEFENDER)
 	var loot: Dictionary[StringName, int] = {}
 	var destroyed: StringName = &""
@@ -790,7 +873,7 @@ func finish_siege(state: KingdomState, group: Array, town_id: int, record: Battl
 		if force.squads.is_empty() or force.general == null:
 			disband(state, force, true)
 			disbanded += 1
-	result.merge({"record": record, "won": won, "town": town_id, "enemy_lost": enemy_lost, "general": general,
+	result.merge({"record": record, "won": won, "town": town_id, "enemy_lost": enemy_lost, "general": general, "advisor": advisor,
 			"loot": loot, "destroyed": destroyed, "gained": gained, "holdouts": holdouts, "disbanded": disbanded, "armies": group.size(),
 			"item": state.equipment.roll_loot(true, state.stockpile) if won else {}})
 	return result
@@ -1381,6 +1464,7 @@ func finish_intercept(state: KingdomState, group: Array, army_id: int, record: B
 	var result := BattleOutcome.apply_to_army(state.army, record, BattleRecord.ATTACKER, false,
 			state.building_effect(&"retreat_keep"))
 	var general := _general_after(state, leader_of(group), record, BattleRecord.ATTACKER)
+	var advisor := _advisor_after(state, leader_of(group), record, BattleRecord.ATTACKER)
 	var enemy_lost := BattleOutcome.soldiers_lost(record, BattleRecord.DEFENDER)
 	var nation: StringName = army.nation if army != null else &""
 	if army != null:
@@ -1396,7 +1480,7 @@ func finish_intercept(state: KingdomState, group: Array, army_id: int, record: B
 		if force.squads.is_empty() or force.general == null:
 			disband(state, force, true)
 			disbanded += 1
-	result.merge({"record": record, "won": won, "enemy_lost": enemy_lost, "general": general,
+	result.merge({"record": record, "won": won, "enemy_lost": enemy_lost, "general": general, "advisor": advisor,
 			"disbanded": disbanded, "armies": group.size(), "nation": nation,
 			"item": state.equipment.roll_loot(true, state.stockpile) if won else {}})
 	return result
@@ -1465,6 +1549,8 @@ func _finish_town_battle(state: KingdomState, town: Town, record: BattleRecord, 
 			state.building_effect(&"retreat_keep"))
 	var general := _general_after(state, leader_of(here) if not here.is_empty() else null, record,
 			BattleRecord.DEFENDER)
+	var advisor := _advisor_after(state, leader_of(here) if not here.is_empty() else null, record,
+			BattleRecord.DEFENDER)
 	var enemy_lost := BattleOutcome.soldiers_lost(record, BattleRecord.ATTACKER)
 	var retreated_to := -1
 	_vassal_losses(town, record, won)
@@ -1477,7 +1563,7 @@ func _finish_town_battle(state: KingdomState, town: Town, record: BattleRecord, 
 		if force.squads.is_empty() or force.general == null:
 			disband(state, force, true)
 	result.merge({"record": record, "won": won, "town": town.id, "nation": town.nation, "enemy_lost": enemy_lost,
-			"general": general, "lost_town": not won, "retreated_to": retreated_to, "owner": town.owner,
+			"general": general, "advisor": advisor, "lost_town": not won, "retreated_to": retreated_to, "owner": town.owner,
 			"vassals_fallen": check_vassals()})
 	return result
 
@@ -1584,6 +1670,7 @@ func to_save(state: KingdomState) -> Dictionary:
 	var force_saves: Array = []
 	for force in forces:
 		force_saves.append({"general": state.generals.generals.find(force.general), "town": force.town,
+				"advisor": state.advisors.advisors.find(force.advisor),
 				"order": String(force.order), "target": force.target, "order_turn": force.order_turn, "army": force.army, "flag": force.flag,
 				"squads": force.squads.map(func(squad: Army.Squad) -> int: return state.army.squads.find(squad))})
 	var treasury_saves := {}
@@ -1672,6 +1759,10 @@ func load_save(data: Dictionary, state: KingdomState) -> void:
 		_set_away(force.general, true, "dẫn đạo quân")
 		for squad in force.squads:
 			_set_away(squad, true, "theo đạo quân %s" % force.general.name)
+		var advisor_index := int(entry.get("advisor", -1))
+		if advisor_index >= 0 and advisor_index < state.advisors.advisors.size():
+			force.advisor = state.advisors.advisors[advisor_index]
+			_set_away(force.advisor, true, strategist_duty(force))
 		forces.append(force)
 	for entry: Dictionary in data.get("armies", []):
 		armies.append(NationArmy.from_save(entry))

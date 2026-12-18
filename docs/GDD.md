@@ -1665,7 +1665,7 @@ Mục tiêu: làm sâu vòng chơi chính (đặt đất và trận đánh), kh�
 ### 45e. M20e trở đi: xem §46
 Bản nháp nội tại / cây kỹ năng tướng đã gộp vào thiết kế tổng **§46 Tướng sĩ v2** (cả tướng lẫn mưu sĩ).
 
-## 46. Tướng sĩ v2: bản sắc và xây dựng (đã duyệt; M20e–f xong, chờ chơi thử; M20g chưa làm)
+## 46. Tướng sĩ v2: bản sắc và xây dựng (đã duyệt; M20e–g xong, chờ chơi thử)
 
 ### 46.1 Mục tiêu và nguyên tắc
 - Tướng và mưu sĩ có giá trị nhờ **bản sắc** (nội tại riêng, không đổi) và **xây dựng** (chọn nâng gì), không phải nhờ số sao. (Đã bàn: không làm hệ "duyên / hợp kích".)
@@ -1744,10 +1744,11 @@ Bản nháp nội tại / cây kỹ năng tướng đã gộp vào thiết kế 
 - **Mưu sĩ địch** (gia tộc, đạo tặc, các nước) tự xây cây một lần (sao + 1 điểm), ưu tiên nhánh Mưu kế.
 - **Ván cũ:** mưu sĩ nhận nội tại theo tên, giữ mọi mưu kế đã có (cái đầu tiên tính là bẩm sinh), cây trống.
 
-### 46.5 Quân sư theo đạo quân (chiến tranh quốc gia)
-- Mỗi đạo quân ở Thiên hạ có ô **Quân sư** bên cạnh tướng; trận của đạo đó dùng mưu kế của quân sư ấy. Trận ở nhà vẫn dùng mưu sĩ giữ chức Quân sự.
-- Quân sư theo quân thì vắng mặt (như tướng đi đánh), không giữ chức ở nhà.
-- Số mưu sĩ tối đa tăng ở Thiên hạ như tướng (gợi ý: 3 → 9 khi vào Thiên hạ, 12 cuối game).
+### 46.5 Quân sư theo đạo quân (chiến tranh quốc gia) — M20g xong, chờ chơi thử
+- Mỗi đạo quân ở Thiên hạ có ô **Quân sư** (`Realm.Force.advisor`, lưu theo số thứ tự mưu sĩ). Giao / đổi / gọi về chỉ khi đạo quân ở kinh đô (`check_strategist`, `set_strategist`, `recall_strategist`); giải tán đạo quân thì quân sư về.
+- **Phải rời chức:** quân sư bỏ chức ở triều (không giữ chức nào) và vắng mặt như tướng đi đánh; đã vắng thì không giao chức được tới khi về.
+- **Như chức Quân sự:** trận của đạo đó dùng mưu kế, nội tại, cây và Mưu lược (sĩ khí, tầm bắn) của quân sư (`Advisors.assist_officer`); hợp quân dùng quân sư của đạo dẫn đầu. Sau trận quân sư nhận kinh nghiệm và có thể bị thương (`Advisors.after_battle_of`); quân sư bị thương vẫn theo quân nhưng không giúp tới khi lành. Trận ở nhà vẫn dùng mưu sĩ giữ chức Quân sự.
+- Số mưu sĩ tối đa: 3, vào Thiên hạ lên 9 (`Advisors.max_advisors`, `Realm.MAX_ADVISORS`).
 
 ### 46.6 Bảng Phủ tướng sĩ (thay tab "Tướng sĩ" và cửa sổ từng người)
 ```
@@ -1763,7 +1764,7 @@ Bản nháp nội tại / cây kỹ năng tướng đã gộp vào thiết kế 
 └───────────────┴──────────────────────────────────┴──────────────────┘
 ```
 - Danh sách bên trái luôn thấy; đổi người không đóng cửa sổ. Cột phải gom mọi việc giao (tổng tướng, chức vụ, đạo quân, quân sư), thay cho các nút rải rác hiện nay.
-- Tỉ thí / Đấu trí, Đột phá, Tẩy tủy nằm ở tab Tổng quan.
+- **Đã làm (M20g):** `OfficerWindow` thành cửa sổ "Phủ tướng sĩ" 3 cột, một cỡ cố định (danh sách 220 px trái, tab giữa, cột Giao việc 210 px phải; cả ba cuộn riêng). Hàng danh sách: chân dung nhỏ, tên, sao, vai trò, chấm đỏ khi còn điểm hoặc đột phá được; người đang xem nằm trên nền gỗ. Cột phải: chân dung, vai trò, Tỉ thí / Đấu trí, Giao việc (Làm tổng tướng / chức trong triều, ở Thiên hạ thêm "Làm quân sư" cho từng đạo quân hoặc "Về triều"), Sa thải. Đột phá nằm ở tab Tổng quan, Tẩy tủy ở tab Kỹ năng. Bỏ bộ lọc (danh sách tối đa 21 người, cuộn được). Tab "Tướng sĩ" bên cạnh vẫn giữ danh sách ngắn để mở nhanh.
 
 ### 46.7 Tướng sĩ địch
 - Có nội tại ngẫu nhiên và cây tự xây theo sao (số điểm như tướng ta cùng sao ở cấp vừa phải; AI ưu tiên nhánh hợp nội tại / vũ khí). Đạo tặc, phản quân, các nước giống vậy.
