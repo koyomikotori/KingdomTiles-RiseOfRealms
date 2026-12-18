@@ -24,6 +24,9 @@ var end_reason: EndReason = EndReason.TIME_LIMIT
 ## The side that pressed retreat, or NO_SIDE.
 var retreated_side: int = NO_SIDE
 var duration := 0.0
+## Where and in what weather (M21b, BattleField.Terrain / Weather); set before the first step.
+var terrain: int = BattleField.Terrain.PLAIN
+var weather: int = BattleField.Weather.SUNNY
 
 
 func _init(attacker: BattleSide, defender: BattleSide) -> void:

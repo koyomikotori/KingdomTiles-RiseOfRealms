@@ -114,13 +114,19 @@ func run_stage(state: KingdomState, rng: RandomNumberGenerator) -> Dictionary:
 	rebel_morale_next = 0
 	var duel := {}
 	var fallen: General = null
+	# M21b: the rebels hold forests and hills; the stage's weather follows the season.
+	var terrain := BattleField.Terrain.PLAIN
+	var weather := BattleField.Weather.SUNNY
+	if KingdomState.fields_on:
+		terrain = BattleField.Terrain.FOREST if state.field_rng.randf() < 0.5 else BattleField.Terrain.HILL
+		weather = BattleField.roll_weather(state.season(), state.field_rng)
 	if general != null and rng.randf() < DUEL_CHANCE:
 		var rebel := state.rebels.generate(mini(MAX_BOSS_STARS, 1 + stage + cleared_before / 3))
 		duel = {"rebel": rebel.name, "accepted": accept_duels, "won": false, "index": -1}
 		if accept_duels:
 			var ours := Generals.duel_side(general, "Đạo thảo phạt", state.player_color, _luck(rng))
 			var theirs := Generals.duel_side(rebel, REBEL_NAME, RaidSystem.BANDIT_COLOR, _luck(rng))
-			var record := BattleSimulator.simulate(ours, theirs, rng.randi())
+			var record := BattleSimulator.simulate(ours, theirs, rng.randi(), terrain, weather)
 			battles.append(record)
 			duel.index = 0
 			duel.won = record.winner == BattleRecord.ATTACKER
@@ -142,7 +148,7 @@ func run_stage(state: KingdomState, rng: RandomNumberGenerator) -> Dictionary:
 		_change_morale(enemy, rebel_morale)
 		if is_boss:
 			boss_name = enemy.general_name
-		var record := BattleSimulator.simulate(team, enemy, rng.randi())
+		var record := BattleSimulator.simulate(team, enemy, rng.randi(), terrain, weather)
 		battles.append(record)
 		won = record.winner == BattleRecord.ATTACKER
 		lost.append_array(_apply_losses(state, record, won))

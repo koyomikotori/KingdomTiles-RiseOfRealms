@@ -11,6 +11,9 @@ signal finished(record: BattleRecord)
 
 ## Real seconds the result banner stays before `finished` is emitted.
 const RESULT_DELAY := 1.6
+## Terrain / weather icons in the top bar (M21b).
+const FIELD_ICON_SIZE := 28
+const FIELD_GAP := 24
 ## Battle seconds a stratagem message stays on screen.
 const STRATAGEM_MESSAGE_TIME := 4.0
 const STRATAGEM_COLOR := Color(1.0, 0.85, 0.35)
@@ -63,7 +66,7 @@ func start(simulator: BattleSimulator, player_side: int, title: String) -> void:
 	layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layout.add_theme_constant_override("separation", 0)
 	add_child(layout)
-	layout.add_child(_build_top_bar(title))
+	layout.add_child(_build_top_bar(title, simulator.record))
 	layout.add_child(_build_middle(simulator))
 	layout.add_child(_build_controls())
 	_select_speed(mini(GameSettings.battle_speed(), BattlePlayback.SPEEDS.size() - 1), false)
@@ -184,17 +187,44 @@ static func _dark_theme() -> Theme:
 	return dark
 
 
-func _build_top_bar(title: String) -> Control:
+func _build_top_bar(title: String, record: BattleRecord) -> Control:
 	var bar := _margin(HBoxContainer.new(), 8)
 	var title_label := Label.new()
 	title_label.text = title
 	title_label.add_theme_font_size_override("font_size", 20)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.get_child(0).add_child(title_label)
+	bar.get_child(0).add_child(field_row(record, 20))
 	_time_label = Label.new()
 	_time_label.add_theme_font_size_override("font_size", 20)
 	bar.get_child(0).add_child(_time_label)
 	return bar
+
+
+## The battle's terrain and weather as two icons with their names (M21b; no rules text).
+static func field_row(record: BattleRecord, font_size: int) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var parts := [[BattleField.TERRAIN_ICONS[record.terrain], BattleField.TERRAIN_NAMES[record.terrain]],
+			[BattleField.WEATHER_ICONS[record.weather], BattleField.WEATHER_NAMES[record.weather]]]
+	for part in parts:
+		var texture := GameArt.icon(part[0])
+		if texture != null:
+			var icon := TextureRect.new()
+			icon.texture = texture
+			icon.custom_minimum_size = Vector2(FIELD_ICON_SIZE, FIELD_ICON_SIZE)
+			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			row.add_child(icon)
+		var label := Label.new()
+		label.text = part[1]
+		label.add_theme_font_size_override("font_size", font_size)
+		row.add_child(label)
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(FIELD_GAP, 0)
+	row.add_child(spacer)
+	return row
 
 
 func _build_middle(simulator: BattleSimulator) -> Control:

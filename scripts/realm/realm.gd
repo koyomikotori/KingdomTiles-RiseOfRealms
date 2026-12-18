@@ -731,7 +731,7 @@ func create_siege(state: KingdomState, group: Array, town_id: int) -> BattleSimu
 	if guard != null:
 		state.generals.lead_officer(defenders, guard.general, true)
 	man_walls(defenders, town)
-	return BattleSimulator.new(attackers, defenders, rng.randi())
+	return state.place_battle(BattleSimulator.new(attackers, defenders, rng.randi()), town_terrain(town.id))
 
 
 ## The army as a battle side, led by its general.
@@ -1373,7 +1373,8 @@ func create_enemy_attack(state: KingdomState) -> BattleSimulator:
 			pending_attacks.pop_front()
 			continue
 		var attackers := RealmWar.army_side(self, state, group, "Quân %s" % nations[group[0].nation].name)
-		return BattleSimulator.new(attackers, town_defenders(state, town), rng.randi())
+		return state.place_battle(BattleSimulator.new(attackers, town_defenders(state, town), rng.randi()),
+				town_terrain(town.id))
 	return null
 
 
@@ -1451,7 +1452,8 @@ func create_intercept(state: KingdomState, group: Array, army_id: int) -> Battle
 			return null
 	var defenders := RealmWar.army_side(self, state, [army], "Đạo quân %s (%s)" % [army.general.name,
 			nations[army.nation].name])
-	return BattleSimulator.new(group_side(state, group), defenders, rng.randi())
+	return state.place_battle(BattleSimulator.new(group_side(state, group), defenders, rng.randi()),
+			town_terrain(army.town))
 
 
 ## Applies an interception. Won: the enemy army breaks up and its attack is off. Our armies stay
@@ -1519,6 +1521,11 @@ func town_defenders(state: KingdomState, town: Town) -> BattleSide:
 
 
 ## The pending revolt's battle: the rebels attack, the town's armies and militia defend.
+## The ground around a town (M21b): the same every battle there.
+static func town_terrain(town_id: int) -> int:
+	return BattleField.terrain_of_key("town_%d" % town_id)
+
+
 func create_revolt(state: KingdomState) -> BattleSimulator:
 	if pending_revolt.is_empty():
 		return null
@@ -1526,7 +1533,8 @@ func create_revolt(state: KingdomState) -> BattleSimulator:
 	var attackers := BattleSide.new("%s ở %s" % [REBEL_NAME, town.name])
 	attackers.color = REBEL_COLOR
 	_add_rebels(attackers, pending_revolt.rebels, state)
-	return BattleSimulator.new(attackers, town_defenders(state, town), rng.randi())
+	return state.place_battle(BattleSimulator.new(attackers, town_defenders(state, town), rng.randi()),
+			town_terrain(town.id))
 
 
 ## Applies the revolt's battle: a lost town goes to its nation or the rebels (_finish_town_battle).

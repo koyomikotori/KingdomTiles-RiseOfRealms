@@ -114,8 +114,16 @@ func _init(attacker: BattleSide, defender: BattleSide, seed_value: int) -> void:
 
 
 ## Runs a whole battle with nobody retreating.
-static func simulate(attacker: BattleSide, defender: BattleSide, seed_value: int) -> BattleRecord:
-	var simulator := BattleSimulator.new(attacker, defender, seed_value)
+## The battle's terrain and weather (M21b, BattleField); call before the first step.
+func set_field(terrain: int, weather: int) -> BattleSimulator:
+	record.terrain = terrain
+	record.weather = weather
+	return self
+
+
+static func simulate(attacker: BattleSide, defender: BattleSide, seed_value: int,
+		terrain: int = BattleField.Terrain.PLAIN, weather: int = BattleField.Weather.SUNNY) -> BattleRecord:
+	var simulator := BattleSimulator.new(attacker, defender, seed_value).set_field(terrain, weather)
 	while not simulator.finished:
 		simulator.step()
 	return simulator.record
@@ -404,7 +412,8 @@ func _advance_moves(s: int) -> void:
 ## Out of melee for REST_DELAY: morale comes back (not for broken units; Hồi khí: faster).
 func _rest(s: int, unit: BattleSide.Unit) -> void:
 	if unit.is_active() and time - unit.last_melee >= REST_DELAY and unit.morale < unit.start_morale:
-		unit.morale = minf(unit.start_morale, unit.morale + REST_MORALE * _sides[s].rest_mult * TICK)
+		var rest := REST_MORALE * _sides[s].rest_mult * (BattleField.SNOW_REST if record.weather == BattleField.Weather.SNOW else 1.0)
+		unit.morale = minf(unit.start_morale, unit.morale + rest * TICK)
 
 
 func _ai_orders(s: int) -> void:
@@ -529,6 +538,10 @@ func _use_stratagem(s: int, stratagem: StratagemData, chained: bool = false) -> 
 	var power := 1.0
 	if stratagem.stratagem_id == Advisors.FIRE_ATTACK:
 		power += side.fire_power
+		if record.weather == BattleField.Weather.RAIN:
+			power *= BattleField.RAIN_FIRE
+		elif record.weather == BattleField.Weather.WIND:
+			power *= BattleField.WIND_FIRE
 	if stratagem.trigger == StratagemData.Trigger.SITUATION:
 		power += side.situation_power
 	var on_enemy := stratagem.targets_enemy()
@@ -610,6 +623,7 @@ func _fire_arrows(s: int) -> void:
 
 ## Arrows rain on every row; bullets hit the front row. Damage within a row is split by soldiers.
 func _ranged_attack(s: int, source: BattleSide.Unit, factor: float, spread_over_rows: bool) -> void:
+	factor *= shooting_factor(s, source.data)
 	var targets := _pick_targets(1 - s, spread_over_rows)
 	for target_index in targets:
 		var target := _sides[1 - s].units[target_index]
@@ -617,6 +631,36 @@ func _ranged_attack(s: int, source: BattleSide.Unit, factor: float, spread_over_
 		var ratio := _ratio(source.range_attack(), armor)
 		_hit(1 - s, target_index, source, source.alive() * source.data.damage_per_soldier * ratio * factor * targets[target_index],
 				&"ranged")
+
+
+## What the field and the weather do to side `s`'s shooting with `data` (M21b, BattleField).
+func shooting_factor(s: int, data: UnitData) -> float:
+	var factor := 1.0
+	var gun := data.attack_kind == UnitData.AttackKind.GUN
+	if record.terrain == BattleField.Terrain.FOREST and not gun:
+		factor *= BattleField.FOREST_ARROWS
+	elif record.terrain == BattleField.Terrain.HILL and s == BattleRecord.DEFENDER:
+		factor *= BattleField.HILL_SHOOTING
+	match record.weather:
+		BattleField.Weather.RAIN:
+			factor *= BattleField.RAIN_GUNS if gun else BattleField.RAIN_ARROWS
+		BattleField.Weather.WIND:
+			if not gun:
+				factor *= BattleField.WIND_ARROWS
+		BattleField.Weather.FOG:
+			if time < BattleField.FOG_TIME:
+				factor *= BattleField.FOG_SHOOTING
+	return factor
+
+
+## A cavalry charge's share left by the field and the weather (M21b).
+func cavalry_charge_factor() -> float:
+	var factor := 1.0
+	if record.terrain == BattleField.Terrain.FOREST:
+		factor *= BattleField.FOREST_CAVALRY_CHARGE
+	if record.weather == BattleField.Weather.SNOW:
+		factor *= BattleField.SNOW_CAVALRY_CHARGE
+	return factor
 
 
 ## Only the front row fights the enemy's front row (M20c; ranged units there too). Riders that went
@@ -666,10 +710,12 @@ func _target_info(side: int, targets: Dictionary) -> Dictionary:
 	if targets.is_empty():
 		return {}
 	var info := {"ids": targets.keys(), "shares": [], "defenses": [], "cavalry": [], "resists": []}
+	# The high ground (M21b).
+	var ground := BattleField.HILL_DEFENSE if record.terrain == BattleField.Terrain.HILL and side == BattleRecord.DEFENDER else 1.0
 	for target_index in info.ids:
 		var target := _sides[side].units[target_index]
 		info.shares.append(targets[target_index])
-		info.defenses.append(target.melee_defense())
+		info.defenses.append(target.melee_defense() * ground)
 		info.cavalry.append(target.data.is_cavalry)
 		info.resists.append(target.data.charge_resist)
 	return info
@@ -694,6 +740,8 @@ func _strike(s: int, i: int, unit: BattleSide.Unit, targets: Dictionary) -> void
 	var base_attack := unit.melee_attack()
 	var pierce := 1.0 - unit.defense_pierce
 	var charge_attack := unit.data.charge_attack * unit.charge_mult
+	if unit.data.is_cavalry:
+		charge_attack *= cavalry_charge_factor()
 	if charging and flanking:
 		charge_attack *= 1.0 + _sides[s].flank_charge_bonus
 	if charging and unit.skill_charge > 0.0:

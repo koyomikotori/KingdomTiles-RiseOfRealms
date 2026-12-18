@@ -1797,7 +1797,13 @@ Người chơi chọn cả bốn mảng: nội chính, mục tiêu ngắn hạn,
 - **Báo cáo sau trận:** mỗi loại lính hai bên thêm lính địch hạ được chia theo cận chiến / bắn / xung kích / mưu kế; đánh dấu đơn vị hạ nhiều địch nhất. Không có dòng gợi ý.
 - Không làm: xem trước trận, bảng khắc chế riêng, rung màn hình.
 - **Đã làm:** chữ "Xung kích!" chỉ hiện cho kỵ binh (và kỵ binh đánh vòng); bộ binh xông vào chỉ tung bụi và vòng sóng nhỏ, để lúc hai hàng chạm nhau không ngập chữ. "Bị chặn!" hiện cho mọi cú xung kích vào đơn vị chống xung kích. Lính trúng xung kích bị hất xa ×1,9 trong 0,8 giây. Cung thủ bắn: khung 1 kéo căng, 2 vừa thả, 3 nghỉ. Tướng (bảng hình riêng) khi xung phong vẫn dùng dáng đi.
-### 47b Địa hình và thời tiết trận (M21b) — chưa bàn
+### 47b Địa hình và thời tiết trận (M21b) — đã làm, chờ chơi thử
+- **Chốt với người chơi:** địa hình theo bối cảnh; 3 loại tối giản; thời tiết theo mùa, cố định cả trận; cảnh trận đổi theo + 2 biểu tượng (tên, không tooltip, không lời khuyên); áp dụng cả thảo phạt.
+- **Địa hình** (`BattleField.Terrain`): Đồng bằng (không đổi); Rừng (xung kích của kỵ binh còn 60%, cung / nỏ còn 75%); Đồi (bên phòng thủ +15% phòng thủ cận chiến và +15% sức bắn).
+- **Lấy từ đâu:** bị xâm lược → dải đất 3 ô ở mép bản đồ phía gia tộc tràn vào (≥ 35% rừng → Rừng, ≥ 35% đồi / núi → Đồi); đạo tặc → một mép ngẫu nhiên; đi đánh gia tộc (và đánh úp sự kiện) → cảnh vẽ trên ô của họ ở bản đồ thế giới (vùng núi → Đồi, vùng rừng → Rừng); trận thiên hạ → mỗi trấn một địa hình cố định (băm tên); trận sự kiện → ngẫu nhiên 50/25/25; thảo phạt → Rừng hoặc Đồi (cả ải).
+- **Thời tiết** (`BattleField.Weather`, tỉ lệ theo mùa Xuân / Hạ / Thu / Đông): Nắng 50/60/45/40, Mưa 30/25/10/0 (hỏa khí còn 50%, cung 80%, Hỏa công 50%), Sương mù 20/0/15/10 (mọi đòn bắn còn 60% trong 20 giây đầu), Gió lớn 0/15/30/10 (cung 85%, Hỏa công ×1,5), Tuyết chỉ mùa đông 40% (xung kích kỵ binh 75%, hồi sĩ khí một nửa).
+- **Hình:** trời xám khi mưa / sương / tuyết; rừng có hàng cây chân trời, nền rừng và vài cây phía trước; đồi có sườn đồi sau lưng bên phòng thủ và nửa sân sáng hơn; tuyết phủ trắng sân; mưa rơi chéo, tuyết bay, vệt gió và lá, sương dày tan dần lúc 20 giây.
+- Trận AI với AI ở thiên hạ vẫn là đồng bằng, trời nắng.
 ### 47c Chiếu chỉ, Danh vọng, tước vị (M21c) — chưa bàn
 ### 47d Quốc sách (M21d) — chưa bàn
 ### 47e Nghiên cứu kỹ thuật và Kỳ quan (M21e) — chưa bàn

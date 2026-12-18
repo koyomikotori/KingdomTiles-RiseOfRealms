@@ -195,7 +195,8 @@ func _start_battle() -> void:
 	var kingdom := _state.create_kingdom_side(clan_id, false)
 	var soldiers := roundi(kingdom.start_total() * _rng.randf_range(0.8, 1.3))
 	var clan := _state.wars.create_clan_side(clan_id, soldiers, _state.units)
-	var simulator := BattleSimulator.new(kingdom, clan, _rng.randi())
+	var simulator := BattleSimulator.new(kingdom, clan, _rng.randi()).set_field(BattleField.roll_terrain(_rng),
+			BattleField.roll_weather(_rng.randi() % 4, _rng))
 	_playback = BattlePlayback.new(simulator)
 	_playback.speed = BATTLE_SPEED
 	_battle_view = BattleView.new()
