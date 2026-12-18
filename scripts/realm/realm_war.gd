@@ -313,7 +313,7 @@ static func fight(realm: Realm, state: KingdomState, group: Array, town: Realm.T
 	realm.add_nation_units(defenders, owner, soldiers, state)
 	var guard := leader_of(defenders_armies)
 	if guard != null:
-		state.generals.lead_officer(defenders, guard.general)
+		state.generals.lead_officer(defenders, guard.general, true)
 	realm.man_walls(defenders, town)
 	var simulator := BattleSimulator.new(attackers, defenders, realm.rng.randi())
 	while not simulator.finished:

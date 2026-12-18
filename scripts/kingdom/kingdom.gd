@@ -762,7 +762,7 @@ func _ally_lines(result: Dictionary) -> Array[String]:
 		&"dead":
 			lines.append("%s %s đã tử trận, mất luôn trang bị đang đeo!" % [rank, general.name])
 		&"wounded":
-			lines.append("%s %s ngã ngựa, bị thương, nghỉ %d lượt." % [rank, general.name, Generals.WOUND_TURNS])
+			lines.append("%s %s ngã ngựa, bị thương, nghỉ %d lượt." % [rank, general.name, general.get("turns", Generals.WOUND_TURNS)])
 	var advisor: Dictionary = result.get("advisor", {})
 	if advisor.get("fate", &"none") == &"wounded":
 		lines.append("Mưu sĩ %s bị thương khi rút chạy, nghỉ %d lượt." % [advisor.name, Advisors.WOUND_TURNS])

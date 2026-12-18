@@ -68,12 +68,12 @@ func test_the_weapon_picks_the_skill() -> void:
 	check(seen.size() >= 4, "enemies differ")
 
 
-func test_might_and_command_raise_the_skill() -> void:
-	check(GeneralSkill.power(GeneralSkill.BLOOD, 8, 1) > GeneralSkill.power(GeneralSkill.BLOOD, 2, 9), "Huyết chiến by might")
-	check(GeneralSkill.power(GeneralSkill.HOLD, 1, 8) > GeneralSkill.power(GeneralSkill.HOLD, 9, 2), "Kiên thủ by command")
-	check_eq(GeneralSkill.power(GeneralSkill.TERROR, 3, 5), 3.0, "Chấn nhiếp 2 + 0.2 × 5")
+func test_the_skill_grows_with_its_rank() -> void:
 	for skill in GeneralSkill.NAMES:
-		check(not GeneralSkill.describe(skill, GeneralSkill.power(skill, 5, 5)).is_empty(), "%s is described" % skill)
+		check(GeneralSkill.power(skill, 3) > GeneralSkill.power(skill, 2) and GeneralSkill.power(skill, 2) > GeneralSkill.power(skill, 1),
+				"%s grows by rank" % skill)
+		check(not GeneralSkill.describe(skill, GeneralSkill.power(skill, 2)).is_empty(), "%s is described" % skill)
+	check_eq(GeneralSkill.power(GeneralSkill.TERROR, 1), 2.5, "Chấn nhiếp rank 1")
 
 
 func test_a_skill_is_used_once_while_the_general_stands() -> void:
@@ -174,7 +174,7 @@ func test_generals_bring_their_skill_into_battle() -> void:
 	var side := BattleSide.new("ours")
 	generals.lead_officer(side, general)
 	check_eq(side.skill, GeneralSkill.BLOOD, "our general's sword skill")
-	check_eq(side.skill_power, GeneralSkill.power(GeneralSkill.BLOOD, general.total_might(), general.total_command()), "its power")
+	check_eq(side.skill_power, GeneralSkill.power(GeneralSkill.BLOOD, 1), "its power at rank 1")
 	var duel := Generals.duel_side(general, "duel", Color.WHITE)
 	check_eq(duel.skill, &"", "no skills in a duel")
 	check(OfficerWindow.skill_text(general).contains("Huyết chiến"), "the officer window names it")

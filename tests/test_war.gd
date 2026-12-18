@@ -235,7 +235,7 @@ func test_retreating_from_an_attack_keeps_half() -> void:
 
 func test_winning_attack_loots_and_can_annex() -> void:
 	var state := _state()
-	for i in 4:
+	for i in 6:  # M20e: a 1★ clan general brings 6 guards
 		state.army.add_squad(&"swordsman", 20)
 	state.wars.declare_war(&"south_farmers")
 	state.wars.fronts[&"south_farmers"].strength = 6

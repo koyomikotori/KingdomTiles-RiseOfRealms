@@ -59,6 +59,13 @@ const AI_FLANK_RESIST := 0.3
 const AI_SKILL_DELAY := 1.0
 const AI_RECHARGE_DELAY := 6.0
 const AI_SKILL_LOW := 0.55
+## M20e (GDD §46.3): the tree and passives shorten swaps and flank rides down to these; a skill
+## used twice (Vô song) waits SKILL_GAP between uses; Uy chấn never takes morale below
+## MIN_START_MORALE.
+const MIN_SWAP_COOLDOWN := 3.0
+const MIN_FLANK_TIME := 1.0
+const SKILL_GAP := 10.0
+const MIN_START_MORALE := 1.0
 
 var record: BattleRecord
 var time := 0.0
@@ -77,6 +84,8 @@ var _hits: Array = []
 var _swap_ready: Array[float] = [0.0, 0.0]
 ## Timed skill bonuses to take back: [end time, unit, &"attack" / &"defense", amount].
 var _skill_ends: Array = []
+## Battle time each side may next use its skill (Vô song's second use, M20e).
+var _skill_ready: Array[float] = [0.0, 0.0]
 
 
 func _init(attacker: BattleSide, defender: BattleSide, seed_value: int) -> void:
@@ -111,6 +120,13 @@ func step() -> void:
 	if _ticks == 0:
 		for s in 2:
 			_use_stratagems(s)
+		# Uy chấn (M20e): the enemy enters the field shaken.
+		for s in 2:
+			var drop := _sides[s].enemy_morale_drop
+			if drop > 0.0:
+				for unit in _sides[1 - s].units:
+					if not unit.data.steadfast:
+						unit.morale = maxf(MIN_START_MORALE, unit.morale - drop)
 		# Resting brings morale back to where the battle began, stratagems included (M20c).
 		for side in _sides:
 			for unit in side.units:
@@ -131,7 +147,7 @@ func step() -> void:
 			_apply_hits(_sides[s].units[i], _hits[s][i])
 	for s in 2:
 		for i in _sides[s].units.size():
-			_rest(_sides[s].units[i])
+			_rest(s, _sides[s].units[i])
 			_update_morale(s, i)
 		_check_general(s)
 	time += TICK
@@ -188,10 +204,10 @@ func swap_rows(side: int, a: int, b: int) -> bool:
 	for unit in _sides[side].units:
 		if unit.is_active() and not unit.is_flanking() and (unit.row == a or unit.row == b):
 			unit.move_to = b if unit.row == a else a
-			unit.move_done = time + SWAP_TIME
+			unit.move_done = time + _sides[side].swap_time
 			moved = true
 	if moved:
-		_swap_ready[side] = time + SWAP_COOLDOWN
+		_swap_ready[side] = time + maxf(MIN_SWAP_COOLDOWN, SWAP_COOLDOWN - _sides[side].swap_cooldown_cut)
 		record.events.append({"time": time, "type": &"swap", "side": side, "unit": -1, "rows": [a, b]})
 	return moved
 
@@ -215,7 +231,7 @@ func flank(side: int) -> int:
 	for i in sent:
 		var unit := _sides[side].units[i]
 		unit.has_flanked = true
-		unit.flank_at = maxf(time, CONTACT_TIME) + FLANK_TIME
+		unit.flank_at = maxf(time, CONTACT_TIME) + maxf(MIN_FLANK_TIME, FLANK_TIME - _sides[side].flank_time_cut)
 		record.events.append({"time": time, "type": &"flank", "side": side, "unit": i})
 	return sent.size()
 
@@ -227,11 +243,13 @@ func skill_of(side: int) -> StringName:
 	return _sides[side].skill
 
 
-## Whether `side` may use its general's skill now: it has one, has not used it, the battle runs
-## and the bodyguard still stands.
+## Whether `side` may use its general's skill now: it has one, has uses left (SKILL_GAP after the
+## last), the battle runs and the bodyguard still stands.
 func can_use_skill(side: int) -> bool:
 	var battle_side := _sides[side]
 	if finished or _ticks == 0 or battle_side.skill == &"" or battle_side.skill_used or battle_side.general_fallen:
+		return false
+	if time + 0.0001 < _skill_ready[side]:
 		return false
 	return _guard(side) != null
 
@@ -242,7 +260,14 @@ func use_skill(side: int) -> bool:
 		return false
 	var battle_side := _sides[side]
 	var amount := battle_side.skill_power
-	battle_side.skill_used = true
+	battle_side.skill_count += 1
+	battle_side.skill_used = battle_side.skill_count >= battle_side.skill_uses
+	_skill_ready[side] = time + SKILL_GAP
+	# Khích tướng (M20e): the army cheers its general on.
+	if battle_side.skill_morale > 0.0:
+		for unit in battle_side.units:
+			if unit.is_active():
+				unit.morale += battle_side.skill_morale
 	match battle_side.skill:
 		GeneralSkill.BLOOD:
 			var front := battle_side.front_row()
@@ -355,10 +380,10 @@ func _advance_moves(s: int) -> void:
 				unit.has_charged = false
 
 
-## Out of melee for REST_DELAY: morale comes back (not for broken units).
-func _rest(unit: BattleSide.Unit) -> void:
+## Out of melee for REST_DELAY: morale comes back (not for broken units; Hồi khí: faster).
+func _rest(s: int, unit: BattleSide.Unit) -> void:
 	if unit.is_active() and time - unit.last_melee >= REST_DELAY and unit.morale < unit.start_morale:
-		unit.morale = minf(unit.start_morale, unit.morale + REST_MORALE * TICK)
+		unit.morale = minf(unit.start_morale, unit.morale + REST_MORALE * _sides[s].rest_mult * TICK)
 
 
 func _ai_orders(s: int) -> void:
@@ -476,7 +501,7 @@ func _ranged_attack(s: int, source: BattleSide.Unit, factor: float, spread_over_
 	var targets := _pick_targets(1 - s, spread_over_rows)
 	for target_index in targets:
 		var target := _sides[1 - s].units[target_index]
-		var armor := target.data.armor * target.defense_mult * (1.0 - source.data.armor_pierce)
+		var armor := target.data.armor * target.defense_mult * (1.0 - minf(0.9, source.data.armor_pierce + source.pierce_bonus))
 		var ratio := _ratio(source.range_attack(), armor)
 		_hit(1 - s, target_index, source, source.alive() * source.data.damage_per_soldier * ratio * factor * targets[target_index])
 
@@ -552,6 +577,8 @@ func _strike(s: int, i: int, unit: BattleSide.Unit, targets: Dictionary) -> void
 	var base_attack := unit.melee_attack()
 	var pierce := 1.0 - unit.defense_pierce
 	var charge_attack := unit.data.charge_attack * unit.charge_mult
+	if charging and flanking:
+		charge_attack *= 1.0 + _sides[s].flank_charge_bonus
 	if charging and unit.skill_charge > 0.0:
 		charge_attack *= 1.0 + unit.skill_charge
 		unit.skill_charge = 0.0
@@ -651,7 +678,7 @@ func _update_morale(s: int, i: int) -> void:
 		if time >= unit.hold_until:
 			unit.morale -= (quarters_lost - unit.morale_steps) * MORALE_LOSS_PER_QUARTER
 		unit.morale_steps = quarters_lost
-	if unit.alive() > 0 and unit.morale <= 0.0:
+	if unit.alive() > 0 and unit.morale <= 0.0 and not unit.unbreakable:
 		unit.broken = true
 		record.events.append({"time": time, "type": &"broken", "side": s, "unit": i})
 
@@ -669,7 +696,7 @@ func _check_general(s: int) -> void:
 			record.events.append({"time": time, "type": &"general_fallen", "side": s, "unit": i})
 			for other in side.units:
 				if other != unit and other.is_active() and not other.data.steadfast:
-					other.morale -= Generals.FALL_MORALE_LOSS
+					other.morale -= Generals.FALL_MORALE_LOSS * side.fall_loss_mult
 			return
 
 

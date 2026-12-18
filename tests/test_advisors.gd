@@ -44,11 +44,10 @@ func test_generated_advisors_follow_the_stars() -> void:
 	var advisors := Advisors.new()
 	advisors.rng.seed = 3
 	for stars in range(1, 7):
-		var rank := advisors.ranks[stars]
 		for i in 20:
 			var advisor := advisors.generate(stars)
 			var total := advisor.admin + advisor.diplomacy + advisor.strategy
-			check(total >= roundi(rank.total_min * 1.5) and total <= roundi(rank.total_max * 1.5), "%d★ total %d" % [stars, total])
+			check(total >= roundi(Advisors.TOTALS[stars].x * 1.5) and total <= roundi(Advisors.TOTALS[stars].y * 1.5), "%d★ total %d" % [stars, total])
 			for stat in [advisor.admin, advisor.diplomacy, advisor.strategy]:
 				check(stat >= 1 and stat <= 10, "Stats 1-10")
 			check_eq(advisor.stratagems.size(), stars, "%d★: %d stratagems" % [stars, stars])

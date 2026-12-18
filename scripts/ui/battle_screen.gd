@@ -381,6 +381,8 @@ func _refresh_orders() -> void:
 	_skill_button.visible = skill != &""
 	_skill_button.disabled = locked or not simulator.can_use_skill(_player_side)
 	_skill_button.text = Touch.keys("%s (phím R)" % GeneralSkill.skill_name(skill))
+	if side.skill_uses > 1 and side.skill_count > 0 and not side.skill_used:
+		_skill_button.text = Touch.keys("%s (còn %d, phím R)" % [GeneralSkill.skill_name(skill), side.skill_uses - side.skill_count])
 	if side.skill_used:
 		_skill_button.text = "%s (đã dùng)" % GeneralSkill.skill_name(skill)
 

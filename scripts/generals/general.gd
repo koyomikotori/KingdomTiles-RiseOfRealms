@@ -1,13 +1,16 @@
 class_name General
 extends Officer
-## One general (GDD §8, M11d): Võ lực (might), Thống suất (command) and an optional trait, on top
-## of what every officer has (name, stars, wounds, level).
-
-const NO_TRAIT: StringName = &""
+## One general (GDD §8, M11d): Võ lực (might), Thống suất (command), their own passive and skill
+## tree (GDD §46, M20e), on top of what every officer has (name, stars, wounds, level).
 
 var might: int
 var command: int
-var trait_id: StringName = NO_TRAIT
+## Their passive (GeneralPassive id), rolled when they appear; its rank is on the tree.
+var passive: StringName = &""
+## Points put in each GeneralTree node.
+var tree: Dictionary[StringName, int] = {}
+## The tree was built for them (GeneralTree.auto_build: generals nobody plays), so it is not again.
+var auto_built := false
 ## Turn of the last sparring match (Spar, M16j); far back = never.
 var last_spar_turn := -100
 ## Battle record for the end-of-game statistics (GDD §41, M18h): battles led and won, and the
@@ -26,6 +29,14 @@ func total_command() -> int:
 	return command + item_bonus(&"command")
 
 
+## Danh tướng (GeneralPassive.RENOWNED) brings more XP.
+func gain_xp(amount: int) -> int:
+	if passive == GeneralPassive.RENOWNED:
+		amount = roundi(amount * (1.0 + GeneralPassive.value(passive, GeneralTree.rank(self, GeneralTree.PASSIVE),
+				GeneralTree.passive_scale(self))))
+	return super.gain_xp(amount)
+
+
 ## The worn weapon's type (Item.WEAPON_TYPES), or &"" without one.
 func weapon_type() -> StringName:
 	var weapon: Item = items.get(&"weapon")
@@ -34,7 +45,7 @@ func weapon_type() -> StringName:
 
 func to_save() -> Dictionary:
 	var data := _officer_save()
-	data.merge({"might": might, "command": command, "trait_id": String(trait_id), "last_spar_turn": last_spar_turn,
+	data.merge({"might": might, "command": command, "passive": String(passive), "tree": tree, "auto_built": auto_built, "last_spar_turn": last_spar_turn,
 			"battles_led": battles_led, "battles_won": battles_won, "kills": kills})
 	return data
 
@@ -44,7 +55,19 @@ static func from_save(data: Dictionary) -> General:
 	general._officer_load(data)
 	general.might = int(data.might)
 	general.command = int(data.command)
-	general.trait_id = StringName(data.trait_id)
+	# Saves from before M20e have a trait (or none) instead of a passive: the trait becomes the
+	# passive of the same name, otherwise one is picked from the name.
+	var trait_id := StringName(data.get("trait_id", ""))
+	if data.has("passive"):
+		general.passive = StringName(data.passive)
+	elif GeneralPassive.FROM_TRAIT.has(trait_id):
+		general.passive = GeneralPassive.FROM_TRAIT[trait_id]
+	else:
+		general.passive = GeneralPassive.from_name(general.name)
+	general.auto_built = bool(data.get("auto_built", false))
+	var saved_tree: Dictionary = data.get("tree", {})
+	for node: String in saved_tree:
+		general.tree[StringName(node)] = int(saved_tree[node])
 	general.last_spar_turn = int(data.get("last_spar_turn", -100))
 	# Saves from before M18h have no battle record.
 	general.battles_led = int(data.get("battles_led", 0))

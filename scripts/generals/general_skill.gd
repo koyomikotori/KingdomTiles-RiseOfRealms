@@ -1,8 +1,8 @@
 class_name GeneralSkill
 extends RefCounted
 ## A general's battle skill (GDD §45d, M20d): one per weapon type, used once a battle while the
-## general stands. The striking skills grow with Võ lực (might), the army-wide ones with Thống
-## suất (command). Pure numbers and texts; BattleSimulator.use_skill applies them.
+## general stands (twice with Vô song). It grows with its rank on the skill tree (M20e). Pure
+## numbers and texts; BattleSimulator.use_skill applies them.
 
 const BLOOD: StringName = &"blood"      # Đao: Huyết chiến
 const CHARGE: StringName = &"charge"    # Thương: Đột kích
@@ -15,31 +15,18 @@ const BY_WEAPON: Dictionary[StringName, StringName] = {&"dao": BLOOD, &"thuong":
 		&"kich": SWEEP, &"chuy": TERROR, &"": RALLY}
 const NAMES: Dictionary[StringName, String] = {BLOOD: "Huyết chiến", CHARGE: "Đột kích", HOLD: "Kiên thủ",
 		SWEEP: "Hoành tảo", TERROR: "Chấn nhiếp", RALLY: "Cổ vũ"}
-## Skills that grow with might; the rest grow with command.
-const MIGHT_SKILLS: Array[StringName] = [BLOOD, CHARGE, SWEEP]
-
-## Huyết chiến: the front row's melee attack +BLOOD_BASE + BLOOD_PER_POINT × might for BLOOD_TIME s.
-const BLOOD_BASE := 0.2
-const BLOOD_PER_POINT := 0.02
-const BLOOD_TIME := 10.0
+## M20e (GDD §46.3): the strength comes from the skill's rank on the tree (GeneralTree.SKILL,
+## 1–3), not from the stats. Amounts at ranks 1 / 2 / 3:
+## Huyết chiến: the front row's melee attack for BLOOD_TIME s.
 ## Đột kích: the bodyguard and every rider charge again, the charge stronger by this share.
-const CHARGE_BASE := 0.3
-const CHARGE_PER_POINT := 0.04
-## Kiên thủ: every unit's defense +HOLD_BASE + HOLD_PER_POINT × command for HOLD_TIME s, and losses
-## cost no morale meanwhile.
-const HOLD_BASE := 0.2
-const HOLD_PER_POINT := 0.02
+## Kiên thủ: every unit's defense for HOLD_TIME s, and losses cost no morale meanwhile.
+## Hoành tảo: seconds the bodyguard strikes every enemy front-row unit in full.
+## Chấn nhiếp: morale the enemy front row loses at once.
+## Cổ vũ: morale every unit of ours gains.
+const POWER: Dictionary[StringName, Array] = {BLOOD: [0.25, 0.35, 0.45], CHARGE: [0.4, 0.6, 0.8],
+		HOLD: [0.25, 0.35, 0.45], SWEEP: [7.0, 9.0, 11.0], TERROR: [2.5, 3.5, 4.5], RALLY: [1.5, 2.0, 3.0]}
+const BLOOD_TIME := 10.0
 const HOLD_TIME := 10.0
-## Hoành tảo: the bodyguard strikes every enemy front-row unit in full for SWEEP_BASE +
-## SWEEP_PER_POINT × might seconds (instead of splitting its blows).
-const SWEEP_BASE := 6.0
-const SWEEP_PER_POINT := 0.4
-## Chấn nhiếp: the enemy front row loses TERROR_BASE + TERROR_PER_POINT × command morale at once.
-const TERROR_BASE := 2.0
-const TERROR_PER_POINT := 0.2
-## Cổ vũ: every unit of ours gains RALLY_BASE + RALLY_PER_POINT × command morale.
-const RALLY_BASE := 1.0
-const RALLY_PER_POINT := 0.2
 
 
 ## The skill `general` brings: their weapon's. Our own generals without a weapon rally; enemy
@@ -53,22 +40,10 @@ static func of(general: General, ours: bool) -> StringName:
 	return BY_WEAPON[weapon]
 
 
-## The skill's strength for a general with this might and command (see the constants).
-static func power(skill: StringName, might: int, command: int) -> float:
-	match skill:
-		BLOOD:
-			return BLOOD_BASE + BLOOD_PER_POINT * might
-		CHARGE:
-			return CHARGE_BASE + CHARGE_PER_POINT * might
-		HOLD:
-			return HOLD_BASE + HOLD_PER_POINT * command
-		SWEEP:
-			return SWEEP_BASE + SWEEP_PER_POINT * might
-		TERROR:
-			return TERROR_BASE + TERROR_PER_POINT * command
-		RALLY:
-			return RALLY_BASE + RALLY_PER_POINT * command
-	return 0.0
+## The skill's strength at `rank` (1–3, see POWER).
+static func power(skill: StringName, rank: int) -> float:
+	var values: Array = POWER.get(skill, [0.0, 0.0, 0.0])
+	return float(values[clampi(rank, 1, 3) - 1])
 
 
 static func skill_name(skill: StringName) -> String:
@@ -92,11 +67,6 @@ static func describe(skill: StringName, amount: float) -> String:
 		RALLY:
 			return "Cả quân +%s nhuệ khí." % _number(amount)
 	return ""
-
-
-## Which stat raises the skill, for the officer window.
-static func stat_hint(skill: StringName) -> String:
-	return "theo Võ lực" if skill in MIGHT_SKILLS else "theo Thống suất"
 
 
 static func _number(value: float) -> String:

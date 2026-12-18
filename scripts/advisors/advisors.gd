@@ -20,6 +20,10 @@ const STAT_MIN := 1
 const STAT_MAX := 10
 ## Advisors have three stats: their total is this many times a general's of the same stars.
 const STAT_TOTAL_FACTOR := 1.5
+## The stat total range by stars before STAT_TOTAL_FACTOR (the generals' ranges before M20e
+## narrowed theirs; advisors keep these until their own tree, M20f).
+const TOTALS: Dictionary[int, Vector2i] = {1: Vector2i(3, 5), 2: Vector2i(6, 8), 3: Vector2i(9, 11),
+		4: Vector2i(12, 14), 5: Vector2i(15, 17), 6: Vector2i(18, 20)}
 
 ## Nội chính, per point: production building yield, building and castle cost (less), army and
 ## generals upkeep (less).
@@ -59,7 +63,8 @@ func generate(stars: int) -> Advisor:
 	advisor.look = OfficerLook.random(rng)
 	advisor.name = Officer.random_name(rng, advisor.look.is_female(), ADVISOR_NAMES)
 	GameArt.assign_portrait(advisor)
-	var total := clampi(roundi(rng.randi_range(rank.total_min, rank.total_max) * STAT_TOTAL_FACTOR),
+	var range_of: Vector2i = TOTALS[rank.stars]
+	var total := clampi(roundi(rng.randi_range(range_of.x, range_of.y) * STAT_TOTAL_FACTOR),
 			STAT_MIN * 3, STAT_MAX * 3)
 	var stats := [STAT_MIN, STAT_MIN, STAT_MIN]
 	for i in total - STAT_MIN * 3:

@@ -651,7 +651,7 @@ func create_siege(state: KingdomState, group: Array, town_id: int) -> BattleSimu
 	add_nation_units(defenders, nations[town.owner], town_soldiers(town), state)
 	var guard := RealmWar.leader_of(armies_at(town.id))
 	if guard != null:
-		state.generals.lead_officer(defenders, guard.general)
+		state.generals.lead_officer(defenders, guard.general, true)
 	man_walls(defenders, town)
 	return BattleSimulator.new(attackers, defenders, rng.randi())
 
@@ -674,7 +674,7 @@ func group_side(state: KingdomState, group: Array) -> BattleSide:
 			side.add_unit(state.units[squad.unit_id], squad.soldiers, squad)
 	state.bless_army(side)
 	if leader != null and leader.general != null and leader.general.wounded_turns <= 0:
-		state.generals.lead_officer(side, leader.general, state.generals.active_trait(leader.general, state.board, false))
+		state.generals.lead_officer(side, leader.general)
 	return side
 
 

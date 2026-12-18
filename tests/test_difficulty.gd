@@ -80,8 +80,8 @@ func test_clan_officers_follow_the_clans_strength() -> void:
 		for officer: Officer in [s.general, s.advisor]:
 			check(officer.stars >= entry[2] and officer.stars <= entry[3], "%d–%d stars" % [entry[2], entry[3]])
 		check(not (s.general.stars == entry[3] and s.advisor.stars == entry[3]), "Only one at the top stars")
-	check(officers.staff(clan).general.items.is_empty() and officers.staff(clan).general.trait_id == &"",
-			"No items, no trait")
+	check(officers.staff(clan).general.items.is_empty() and officers.staff(clan).general.passive in GeneralPassive.IDS,
+			"No items, a passive")
 	check(officers.describe(clan, wars, state.difficulty).contains("Mưu sĩ"), "Shown in the clan panel")
 	var strong_general := officers.staff(clan).general
 	officers.ensure(clan, wars, state.difficulty)

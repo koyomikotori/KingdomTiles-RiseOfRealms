@@ -4,7 +4,7 @@ extends RefCounted
 ## Squads: 3 levels by XP per soldier, from battles and barracks training (training stops at
 ## Veteran); new soldiers join with 0 XP and dilute the squad's average (Army.add_soldiers).
 ## Generals: only the commander who led a battle gains XP; each level gives 1 point the player
-## adds to Võ lực or Thống suất (Generals.spend_point).
+## spends in their skill tree (GeneralTree.raise: the roots Võ lực / Thống suất or a node).
 
 ## XP a squad needs for each level: Recruit, Veteran, Elite.
 const SQUAD_LEVEL_XP: Array[float] = [0.0, 100.0, 300.0]

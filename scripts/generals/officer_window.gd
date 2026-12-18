@@ -4,12 +4,19 @@ extends ModalWindow
 ## bars and level points — item bonuses in brackets —, level and XP, trait or stratagems, post and
 ## what it gives, upkeep) and a "Trang bị" tab (M12e: the three slots, the chosen slot's item, the
 ## storage items that fit it, wear / take off / dismantle), with Làm tổng tướng / Sa thải below.
+## Generals also have a "Kỹ năng" tab (M20e, GDD §46.2): their passive, the skill tree
+## (SkillTreeView), the chosen node's ranks with "Nâng (1 điểm)", and Tẩy tủy.
 ## The title is colored by stars; ← / → (keys or the buttons under the portrait) switch to the
 ## previous / next general or advisor in the Tướng sĩ tab's order (M13b, buttons M14g).
 
 const STAT_BAR_WIDTH := 160
 ## The tab pages keep this height whatever they show (their content scrolls).
 const TABS_HEIGHT := 480
+## Kỹ năng tab: the passive line keeps two lines of room and the details beside the tree scroll
+## in a box as tall as the tree, so picking a node never changes the tab's layout.
+const PASSIVE_HEIGHT := 48
+## The window's share of the screen width (one size for every officer and tab).
+const WIDTH_SHARE_OFFICER := 0.7
 
 ## "Đến xưởng rèn" in the Trang bị tab: the kingdom scene opens the forge's Rèn tab for this
 ## officer's kind and the slot shown (M14h).
@@ -30,6 +37,9 @@ var _role: Label
 var _commander_button: Button
 var _dismiss_button: Button
 var _equip_box: VBoxContainer
+## The Kỹ năng tab (generals only) and the tree node shown there.
+var _skills_box: VBoxContainer
+var _tree_node: StringName = GeneralTree.MIGHT
 ## The slot shown in the Trang bị tab.
 var _slot: StringName = &"weapon"
 ## Item waiting for a second press on "Phân rã".
@@ -41,7 +51,7 @@ var _spar_reason: Label
 func open(state: KingdomState, officer: Officer) -> void:
 	_state = state
 	_officer = officer
-	var body := build_frame("%s %s" % [officer.name, officer.star_text()], Officer.star_color(officer.stars), 0.6)
+	var body := build_frame("%s %s" % [officer.name, officer.star_text()], Officer.star_color(officer.stars), WIDTH_SHARE_OFFICER)
 	var row := _row([])
 	row.add_theme_constant_override("separation", 16)
 	body.add_child(row)
@@ -91,6 +101,8 @@ func open(state: KingdomState, officer: Officer) -> void:
 	flex(tabs, TABS_HEIGHT)
 	row.add_child(tabs)
 	_stats = _tab(tabs, "Chỉ số")
+	if officer is General:
+		_skills_box = _tab(tabs, "Kỹ năng")
 	_equip_box = _tab(tabs, "Trang bị")
 	if officer is General:
 		_commander_button = add_action("Làm tổng tướng", _make_commander)
@@ -120,7 +132,7 @@ func _switch(step: int) -> void:
 	var window := OfficerWindow.new()
 	get_parent().add_child(window)
 	window.open(_state, officers[posmod(index + step, officers.size())])
-	window._tabs.current_tab = _tabs.current_tab
+	window._tabs.current_tab = mini(_tabs.current_tab, window._tabs.get_tab_count() - 1)
 	# The new window answers the kingdom scene's requests too.
 	for signal_name in [&"forge_requested", &"spar_requested", &"memory_requested"]:
 		for connection in get_signal_connection_list(signal_name):
@@ -144,6 +156,8 @@ func _tab(tabs: TabContainer, title: String) -> VBoxContainer:
 	tabs.add_child(margin)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# The scrollbar's room is always kept, so a page growing past the bottom never narrows it.
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	margin.add_child(scroll)
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -176,12 +190,15 @@ func _refresh() -> void:
 				else "Thắng +%d KN, thua +%d KN" % [Spar.xp_reward(_officer as General, true), Spar.xp_reward(_officer as General, false)]
 	_add_limit_break()
 	if _officer.points > 0:
-		var points := _label("Còn %d điểm cộng: bấm +1 cạnh một chỉ số." % _officer.points, 13)
+		var hint := "nâng chỉ số hoặc kỹ năng ở tab Kỹ năng" if _officer is General else "bấm +1 cạnh một chỉ số"
+		var points := _label("Còn %d điểm cộng: %s." % [_officer.points, hint], 13)
 		points.add_theme_color_override("font_color", UiPalette.ACCENT)
 		_stats.add_child(points)
 	var upkeep := RequirementView.new()
 	upkeep.amounts("Phí nuôi mỗi lượt:", _state.generals.ranks[_officer.stars].upkeep)
 	_stats.add_child(upkeep)
+	if _skills_box != null:
+		_fill_skills(_officer as General)
 	_fill_equipment()
 
 
@@ -198,30 +215,34 @@ func _fill_general(general: General) -> void:
 	_role.text = role + _status_text(general)
 	_commander_button.disabled = general == generals.commander or general.away
 	_dismiss_button.disabled = general.away
-	_stat_row("Võ lực", general.might, general.stat_cap(Generals.STAT_MAX), generals.can_spend_point(general, &"might"),
-			generals.spend_point.bind(general, &"might"), general.item_bonus(&"might"))
-	_stat_row("Thống suất", general.command, general.stat_cap(Generals.STAT_MAX), generals.can_spend_point(general, &"command"),
-			generals.spend_point.bind(general, &"command"), general.item_bonus(&"command"))
+	# M20e: points go to the stats in the Kỹ năng tab (the tree's roots); here they are only shown.
+	_stat_row("Võ lực", general.might, general.stat_cap(Generals.STAT_MAX), false, Callable(), general.item_bonus(&"might"))
+	_stat_row("Thống suất", general.command, general.stat_cap(Generals.STAT_MAX), false, Callable(), general.item_bonus(&"command"))
 	var armor := general.item_bonus(&"guard_armor")
 	if armor > 0:
 		_stats.add_child(_muted("Giáp cận vệ +%d: phòng thủ cận vệ +%d%%, khả năng tử trận %d%%." % [armor,
 				roundi(armor * Generals.ARMOR_DEFENSE * 100), roundi(Generals.death_chance(general, _state.building_effect(&"commander_survival")) * 100)]))
-	var trait_data: GeneralTraitData = generals.traits.get(general.trait_id)
-	if trait_data != null:
-		var active := trait_data.is_active(_state.board, trait_data.defending_only)
-		_stats.add_child(_label("Đặc tính %s: %s (%s%s)" % [trait_data.display_name, trait_data.description,
-				trait_data.describe_condition(_state.terrains, _state.buildings),
-				" — đang có tác dụng" if active else " — chưa đạt"], 13))
+	_stats.add_child(_label(passive_text(general), 13))
 	_stats.add_child(_label(skill_text(general), 13))
+	var learned := GeneralTree.summary(general)
+	_stats.add_child(_label("Cây kỹ năng: %s" % (learned if learned != "" else "chưa nâng nút nào"), 13))
 
 
-## The general's battle skill (M20d): name, what it does now and what raises it.
+## The general's passive (M20e): name, rank and what it does now.
+static func passive_text(general: General) -> String:
+	var rank := GeneralTree.rank(general, GeneralTree.PASSIVE)
+	return "Nội tại %s (bậc %d): %s" % [GeneralPassive.passive_name(general.passive), rank,
+			GeneralPassive.describe(general.passive, rank, GeneralTree.passive_scale(general))]
+
+
+## The general's battle skill (M20d): name, rank on the tree and what it does now.
 static func skill_text(general: General) -> String:
 	var skill := GeneralSkill.of(general, true)
-	var amount := GeneralSkill.power(skill, general.total_might(), general.total_command())
+	var rank := GeneralTree.rank(general, GeneralTree.SKILL)
 	var weapon: String = Item.WEAPON_NAMES.get(general.weapon_type(), "không vũ khí")
-	return "Kỹ năng %s (%s, %s, mỗi trận 1 lần): %s" % [GeneralSkill.skill_name(skill), weapon,
-			GeneralSkill.stat_hint(skill), GeneralSkill.describe(skill, amount)]
+	var uses := GeneralTree.UNRIVALED_USES if GeneralTree.has(general, GeneralTree.UNRIVALED) else 1
+	return "Kỹ năng %s (%s, bậc %d, mỗi trận %d lần): %s" % [GeneralSkill.skill_name(skill), weapon, rank, uses,
+			GeneralSkill.describe(skill, GeneralSkill.power(skill, rank))]
 
 
 func _fill_advisor(advisor: Advisor) -> void:
@@ -261,12 +282,114 @@ func _stat_row(stat_name: String, value: int, most: int, can_add: bool, add: Cal
 	if bonus > 0:
 		value_label.add_theme_color_override("font_color", UiPalette.GOOD)
 	var row := _row([name_label, bar, value_label])
-	if _officer.points > 0:
+	if _officer.points > 0 and add.is_valid():
 		var plus := _button("+1", add)
 		plus.custom_minimum_size = Vector2(56, 36)
 		plus.disabled = not can_add
 		row.add_child(plus)
 	_stats.add_child(row)
+
+
+# --- Kỹ năng (M20e) -------------------------------------------------------------------------
+
+## The passive, the points left and Tẩy tủy, the tree, then the chosen node's ranks and button.
+func _fill_skills(general: General) -> void:
+	for child in _skills_box.get_children():
+		_skills_box.remove_child(child)
+		child.queue_free()
+	var passive_icon := TextureRect.new()
+	passive_icon.texture = GameArt.icon(StringName("passive_" + String(general.passive)))
+	passive_icon.custom_minimum_size = Vector2(48, 48)
+	passive_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	passive_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var passive := _label(passive_text(general), 14)
+	passive.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	passive.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	passive.custom_minimum_size.y = PASSIVE_HEIGHT
+	passive.max_lines_visible = 2
+	_skills_box.add_child(_row([passive_icon, passive]))
+	var tree := SkillTreeView.new()
+	tree.setup(general)
+	tree.selected = _tree_node
+	tree.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	tree.node_pressed.connect(func(node: StringName) -> void:
+		_tree_node = node
+		_refresh())
+	var details := _tree_details(general, _tree_node, tree.custom_minimum_size.y)
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row := _row([tree, details])
+	row.add_theme_constant_override("separation", 12)
+	_skills_box.add_child(row)
+
+
+## Beside the tree: the points left, the chosen node (name, tier, rank, what each rank does — the
+## current one in green —, why it cannot be raised, "Nâng (1 điểm)"), then Tẩy tủy.
+func _tree_details(general: General, node: StringName, height: float) -> Control:
+	var column := VBoxContainer.new()
+	column.custom_minimum_size.y = height
+	column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	# The text scrolls in the space the buttons leave; the buttons stay at the bottom.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(scroll)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(box)
+	var points := _label("Điểm còn: %d · đã nâng: %d" % [general.points, GeneralTree.spent(general)], 14)
+	points.add_theme_color_override("font_color", UiPalette.ACCENT if general.points > 0 else UiPalette.MUTED)
+	box.add_child(points)
+	box.add_child(HSeparator.new())
+	var rank := GeneralTree.rank(general, node)
+	var most := GeneralTree.max_rank(general, node)
+	var root := GeneralTree.is_root(node)
+	var title := _label("%s · %s%d/%d" % [GeneralTree.node_name(node), "" if root else "bậc ", rank, most], 15)
+	title.add_theme_color_override("font_color", UiPalette.HEADER)
+	box.add_child(title)
+	if root:
+		var bonus := general.item_bonus(node)
+		box.add_child(_label(GeneralTree.describe(general, node, rank), 13))
+		if bonus > 0:
+			box.add_child(_muted("Trang bị +%d (tính khi mở nút)." % bonus))
+	else:
+		for r in range(1, most + 1):
+			var line := _label("Bậc %d: %s" % [r, GeneralTree.describe(general, node, r)], 13)
+			line.add_theme_color_override("font_color", UiPalette.GOOD if r == rank else UiPalette.MUTED)
+			box.add_child(line)
+	var needs := GeneralTree.requirement_lines(general, node)
+	if not needs.is_empty() and rank < most:
+		var view := RequirementView.new()
+		for need: Array in needs:
+			view.requirement(need[0], need[1])
+		box.add_child(view)
+	var result := GeneralTree.check_raise(general, node)
+	if result in [GeneralTree.Result.NO_POINTS, GeneralTree.Result.MAXED]:
+		box.add_child(_muted(GeneralTree.describe_result(result)))
+	var raise := _button("Nâng (1 điểm)", func() -> void:
+		if _state.raise_tree(general, node) == GeneralTree.Result.OK:
+			Sfx.play(&"upgrade"))
+	raise.custom_minimum_size = Vector2(0, 40)
+	raise.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	raise.disabled = result != GeneralTree.Result.OK
+	var reset := _button("Tẩy tủy (%d Bí kíp)" % KingdomState.RESET_SCROLLS, _ask_tree_reset)
+	reset.tooltip_text = "Trả lại mọi điểm đã nâng ở các nút (chỉ số giữ nguyên; đang có %d Bí kíp)." % _state.scrolls
+	reset.disabled = _state.check_tree_reset(general) != KingdomState.ResetResult.OK or general.away
+	reset.custom_minimum_size = Vector2(0, 40)
+	reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_child(_row([raise, reset]))
+	return column
+
+
+func _ask_tree_reset() -> void:
+	var general := _officer as General
+	ConfirmWindow.ask(self, "Tẩy tủy", "Tẩy tủy cho %s?" % general.name, func(view: RequirementView) -> void:
+		view.line(&"scroll", "%d Bí kíp (đang có %d)" % [KingdomState.RESET_SCROLLS, _state.scrolls])
+		view.gain("Trả lại %d điểm đã nâng ở các nút" % GeneralTree.spent(general))
+		view.note("Chỉ số đã cộng giữ nguyên."),
+		"Tẩy tủy", func() -> void:
+			if _state.reset_tree(general) == KingdomState.ResetResult.OK:
+				set_status("%s đã tẩy tủy, có lại %d điểm." % [general.name, general.points]))
 
 
 # --- Trang bị (M12e) ------------------------------------------------------------------------

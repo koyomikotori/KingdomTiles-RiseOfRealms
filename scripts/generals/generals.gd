@@ -21,20 +21,22 @@ const CANDIDATE_TURNS := 5
 const REFRESH_COST: Dictionary[StringName, int] = {&"food": 20}
 const STAT_MIN := 1
 const STAT_MAX := 10
-## Per point of Võ lực: melee attack and charge.
-const MIGHT_ATTACK := 0.03
+## Per point of Võ lực: melee attack and charge (M20e: halved, the tree carries the rest).
+const MIGHT_ATTACK := 0.015
 ## Per point of Thống suất: morale, and melee defense / armor.
-const COMMAND_MORALE := 0.4
-const COMMAND_DEFENSE := 0.02
+const COMMAND_MORALE := 0.25
+const COMMAND_DEFENSE := 0.01
 ## The bodyguard fights beside the general: extra attack per Võ lực point and extra defense per
 ## Thống suất point, on top of the army-wide bonus.
-const GUARD_MIGHT_ATTACK := 0.05
-const GUARD_COMMAND_DEFENSE := 0.05
+const GUARD_MIGHT_ATTACK := 0.03
+const GUARD_COMMAND_DEFENSE := 0.03
 ## Every unit of the side loses this much morale when the general falls.
 const FALL_MORALE_LOSS := 3.0
 const DEATH_CHANCE := 0.3
 ## Death chance never drops below this, whatever the armor (M12e).
 const MIN_DEATH_CHANCE := 0.05
+## Phúc tướng never cuts the death chance by more than this share.
+const MAX_LUCK := 0.9
 ## Per point of the worn armor (Item main bonus): bodyguard defense / armor, less death chance.
 const ARMOR_DEFENSE := 0.05
 const ARMOR_SURVIVAL := 0.03
@@ -66,14 +68,13 @@ var advisor_share := 0.5
 ## Turn the candidate list was last made.
 var candidates_turn := -100
 var ranks: Dictionary[int, GeneralRankData] = GeneralRankData.load_all()
-var traits: Dictionary[StringName, GeneralTraitData] = GeneralTraitData.load_all()
 var guard_unit: UnitData = load(GUARD_UNIT_PATH)
 ## Own random numbers, so generals never shift the kingdom's raid, invasion and event rolls.
 var rng := RandomNumberGenerator.new()
 
 
 ## A new random general: the total of Võ lực + Thống suất comes from the rank, split at random;
-## generals of 2 stars and more get a random trait.
+## every general gets a random passive (GDD §46, M20e).
 func generate(stars: int) -> General:
 	var rank := ranks[clampi(stars, 1, ranks.size())]
 	var general := General.new()
@@ -86,11 +87,7 @@ func generate(stars: int) -> General:
 	var high := mini(STAT_MAX, total - STAT_MIN)
 	general.might = rng.randi_range(low, high)
 	general.command = total - general.might
-	if general.stars >= 2 and not traits.is_empty():
-		var ids: Array[StringName] = []
-		ids.assign(traits.keys())
-		ids.sort()
-		general.trait_id = ids[rng.randi_range(0, ids.size() - 1)]
+	general.passive = GeneralPassive.random(rng)
 	return general
 
 
@@ -257,41 +254,94 @@ func end_turn(max_stars: int, turn: int, extra_healing: int = 0) -> Array[Genera
 
 # --- Battle -------------------------------------------------------------------------------
 
-## The commander's trait, if it works with this territory (and battle side).
-func active_trait(general: General, board: BoardData, defending: bool) -> GeneralTraitData:
-	var data: GeneralTraitData = traits.get(general.trait_id)
-	return data if data != null and data.is_active(board, defending) else null
-
-
 ## Puts the home leader (the commander or a stand-in) at the head of `side`: their bonuses on every unit of the kingdom's
 ## own army (not on units lent by allies) and their bodyguard as a unit of its own.
 func lead(side: BattleSide, board: BoardData, defending: bool) -> void:
 	var general := home_leader()
 	if general == null:
 		return
-	lead_officer(side, general, active_trait(general, board, defending))
+	lead_officer(side, general, defending)
 
 
-## Puts `general` at the head of `side` (the kingdom's commander, or a clan's general, M14h).
-func lead_officer(side: BattleSide, general: General, trait_data: GeneralTraitData = null) -> void:
-	side.add_unit(guard_unit, ranks[general.stars].guards)
-	_arm_guard(side, general, generals.has(general))
+## Puts `general` at the head of `side` (the kingdom's commander, or a clan's general, M14h):
+## the bodyguard (more with Cận vệ tinh nhuệ / Hộ chủ), the stat bonuses, the tree and the
+## passive (GDD §46.3, M20e). Generals not in this roster build their tree first (auto_build).
+## `defending`: the side holds its own walls (Giữ thành).
+func lead_officer(side: BattleSide, general: General, defending: bool = false) -> void:
+	var ours := generals.has(general)
+	if not ours:
+		GeneralTree.auto_build(general, GeneralTree.enemy_points(general.stars))
+	side.add_unit(guard_unit, guards_of(general))
+	_arm_guard(side, general, ours)
 	var might := general.total_might()
 	var command := general.total_command()
+	var passive := general.passive
+	var amount := GeneralPassive.value(passive, GeneralTree.rank(general, GeneralTree.PASSIVE),
+			GeneralTree.passive_scale(general))
+	var discipline := GeneralTree.DISCIPLINE_MORALE * GeneralTree.rank(general, GeneralTree.DISCIPLINE)
+	var legion := GeneralTree.LEGION_BONUS if GeneralTree.has(general, GeneralTree.LEGION) else 0.0
 	for unit in side.units:
 		if unit.ally != null:
 			continue
-		unit.attack_mult += might * MIGHT_ATTACK + general.item_effect(&"army_attack")
+		unit.attack_mult += might * MIGHT_ATTACK + general.item_effect(&"army_attack") + legion
 		unit.charge_mult += might * MIGHT_ATTACK
-		unit.defense_mult += command * COMMAND_DEFENSE + general.item_effect(&"army_defense")
-		unit.morale += command * COMMAND_MORALE + general.item_effect(&"morale")
-		if trait_data == null or not _trait_applies(trait_data, unit):
-			continue
-		unit.attack_mult += trait_data.melee_attack_bonus
-		unit.charge_mult += trait_data.charge_bonus
-		unit.defense_mult += trait_data.defense_bonus
-		unit.range_mult += trait_data.range_bonus
-		unit.morale += trait_data.morale_bonus
+		unit.defense_mult += command * COMMAND_DEFENSE + general.item_effect(&"army_defense") + legion
+		unit.morale += command * COMMAND_MORALE + general.item_effect(&"morale") + discipline
+		_apply_passive(unit, passive, amount, general, defending)
+	var r := GeneralTree.rank(general, GeneralTree.PASSIVE) - 1
+	match passive:
+		GeneralPassive.AWE:
+			side.enemy_morale_drop = amount
+		GeneralPassive.BREAKER:
+			side.flank_charge_bonus = amount
+		GeneralPassive.SECOND_WIND:
+			side.rest_mult = 1.0 + amount
+		GeneralPassive.SWIFT_FEET:
+			side.swap_cooldown_cut += amount
+			side.swap_time = GeneralPassive.SWIFT_SWAP_TIME[clampi(r, 0, 2)]
+		GeneralPassive.INSPIRING:
+			side.skill_morale = amount
+	side.swap_cooldown_cut += GeneralTree.MANEUVER_CUT * GeneralTree.rank(general, GeneralTree.MANEUVER)
+	if GeneralTree.has(general, GeneralTree.STEADY):
+		side.fall_loss_mult = GeneralTree.STEADY_LOSS
+	if GeneralTree.has(general, GeneralTree.SWIFT):
+		side.flank_time_cut = GeneralTree.SWIFT_CUT
+
+
+## Bodyguard soldiers: the rank's, plus Cận vệ tinh nhuệ and Hộ chủ.
+func guards_of(general: General) -> int:
+	var extra := GeneralTree.GUARD_ELITE_SOLDIERS * GeneralTree.rank(general, GeneralTree.GUARD_ELITE)
+	if general.passive == GeneralPassive.PROTECTOR:
+		extra += roundi(GeneralPassive.value(general.passive, GeneralTree.rank(general, GeneralTree.PASSIVE),
+				GeneralTree.passive_scale(general)))
+	return ranks[clampi(general.stars, 1, ranks.size())].guards + extra
+
+
+## The passive's effect on one unit of the general's own army (side-wide ones are in lead_officer).
+static func _apply_passive(unit: BattleSide.Unit, passive: StringName, amount: float, general: General,
+		defending: bool) -> void:
+	match passive:
+		GeneralPassive.IRON_CAVALRY:
+			if unit.data.is_cavalry:
+				unit.charge_mult += amount
+		GeneralPassive.VANGUARD:
+			if unit.row == UnitData.Row.FRONT and not unit.is_general_guard:
+				unit.attack_mult += amount
+		GeneralPassive.CASTLE_KEEPER:
+			if defending:
+				var r := clampi(GeneralTree.rank(general, GeneralTree.PASSIVE), 1, 3) - 1
+				unit.morale += amount
+				unit.defense_mult += GeneralPassive.CASTLE_KEEPER_DEFENSE[r] * GeneralTree.passive_scale(general)
+		GeneralPassive.MOUNTAIN_BORN:
+			unit.defense_mult += amount
+		GeneralPassive.FOREST_HUNTER:
+			if unit.data.is_ranged():
+				unit.range_mult += amount
+		GeneralPassive.FARMER_GENERAL:
+			unit.morale += amount
+		GeneralPassive.PIERCER:
+			if unit.data.is_ranged() and (unit.data.armor_pierce > 0.0 or unit.data.attack_kind == UnitData.AttackKind.GUN):
+				unit.pierce_bonus += amount
 
 
 ## A side of `general` alone, for a duel (M16e): one fighter with their bodyguard's bonuses
@@ -302,8 +352,11 @@ static func duel_side(general: General, side_name: String, color: Color, luck: f
 	side.color = color
 	side.add_unit(load(DUELIST_PATH), soldiers)
 	var fighter := _arm_guard(side, general, true)
-	# A duel is the two fighters alone: no skills.
+	# A duel is the two fighters alone: no skills. Chiến thần tay đôi hits harder (M20e).
 	side.skill = &""
+	if general.passive == GeneralPassive.DUELIST:
+		fighter.attack_mult += GeneralPassive.value(general.passive, GeneralTree.rank(general, GeneralTree.PASSIVE),
+				GeneralTree.passive_scale(general))
 	fighter.attack_mult *= luck
 	fighter.charge_mult *= luck
 	return side
@@ -331,23 +384,27 @@ static func _arm_guard(side: BattleSide, general: General, ours: bool) -> Battle
 	side.general_stars = general.stars
 	side.general_weapon = general.weapon_type()
 	side.skill = GeneralSkill.of(general, ours)
-	side.skill_power = GeneralSkill.power(side.skill, might, command)
+	side.skill_power = GeneralSkill.power(side.skill, GeneralTree.rank(general, GeneralTree.SKILL))
+	side.skill_uses = GeneralTree.UNRIVALED_USES if GeneralTree.has(general, GeneralTree.UNRIVALED) else 1
+	# The tree and passive on the bodyguard itself (M20e).
+	if GeneralTree.has(general, GeneralTree.VALOR):
+		guard.attack_mult += GeneralTree.VALOR_ATTACK
+		guard.charge_mult += GeneralTree.VALOR_ATTACK
+	var amount := GeneralPassive.value(general.passive, GeneralTree.rank(general, GeneralTree.PASSIVE),
+			GeneralTree.passive_scale(general))
+	match general.passive:
+		GeneralPassive.UNSTOPPABLE:
+			guard.charge_mult += amount
+		GeneralPassive.UNYIELDING:
+			guard.unbreakable = true
+			guard.defense_mult += amount
 	return guard
-
-
-func _trait_applies(trait_data: GeneralTraitData, unit: BattleSide.Unit) -> bool:
-	match trait_data.target:
-		GeneralTraitData.Target.RANGED:
-			return unit.data.is_ranged()
-		GeneralTraitData.Target.FRONT_ROW:
-			return unit.data.row == UnitData.Row.FRONT
-	return true
 
 
 ## After a battle the commander led on `side`: if they fell, death_chance() they died (with the
 ## items they wore), otherwise they are wounded for WOUND_TURNS turns. A commander who lives gains
 ## battle XP (Experience.general_battle_xp, wounded or not; items may add more).
-## Returns {"name", "fate": &"none" | &"dead" | &"wounded", "xp": int, "levels": int}.
+## Returns {"name", "fate": &"none" | &"dead" | &"wounded", "xp": int, "levels": int, "turns": wound turns}.
 func after_battle(record: BattleRecord, side: int) -> Dictionary:
 	return after_battle_of(home_leader(), record, side)
 
@@ -363,7 +420,7 @@ func after_battle_of(general: General, record: BattleRecord, side: int) -> Dicti
 		if rng.randf() < death_chance(general, survival):
 			dismiss(general)
 			return {"name": general.name, "fate": &"dead", "xp": 0, "levels": 0}
-		general.wounded_turns = WOUND_TURNS
+		general.wounded_turns = wound_turns(general)
 		fate = &"wounded"
 	var guard_kills := 0.0
 	for unit in battle_side.units:
@@ -372,7 +429,7 @@ func after_battle_of(general: General, record: BattleRecord, side: int) -> Dicti
 	var xp := roundi(Experience.general_battle_xp(guard_kills, record.winner == side) * (1.0 + general.item_effect(&"general_xp")))
 	var levels := general.gain_xp(xp)
 	changed.emit()
-	return {"name": general.name, "fate": fate, "xp": xp, "levels": levels}
+	return {"name": general.name, "fate": fate, "xp": xp, "levels": levels, "turns": general.wounded_turns}
 
 
 ## Adds the battle to `general`'s record (GDD §41): led, won, and the soldiers the other side lost.
@@ -384,10 +441,23 @@ static func record_battle(general: General, record: BattleRecord, side: int) -> 
 
 
 ## The chance a fallen commander dies: less with armor and survival items, and `extra` less
-## (the kingdom's Y quán, KingdomState.building_effect(&"commander_survival")).
+## (the kingdom's Y quán, KingdomState.building_effect(&"commander_survival")); Phúc tướng cuts
+## what is left by its share (M20e).
 static func death_chance(general: General, extra: float = 0.0) -> float:
-	return maxf(MIN_DEATH_CHANCE, DEATH_CHANCE - general.item_bonus(&"guard_armor") * ARMOR_SURVIVAL
-			- general.item_effect(&"survival") - extra)
+	var chance := DEATH_CHANCE - general.item_bonus(&"guard_armor") * ARMOR_SURVIVAL - general.item_effect(&"survival") - extra
+	if general.passive == GeneralPassive.LUCKY:
+		chance *= 1.0 - minf(MAX_LUCK, GeneralPassive.value(general.passive,
+				GeneralTree.rank(general, GeneralTree.PASSIVE), GeneralTree.passive_scale(general)))
+	return maxf(MIN_DEATH_CHANCE, chance)
+
+
+## Turns a fallen commander who lives stays wounded (Phúc tướng: fewer).
+static func wound_turns(general: General) -> int:
+	if general.passive != GeneralPassive.LUCKY:
+		return WOUND_TURNS
+	var r := clampi(GeneralTree.rank(general, GeneralTree.PASSIVE), 1, 3) - 1
+	var cut := GeneralPassive.LUCKY_WOUND_CUT[r] * roundi(GeneralTree.passive_scale(general))
+	return maxi(1, WOUND_TURNS - cut)
 
 
 # --- Save (GDD §10.1) ---------------------------------------------------------------------

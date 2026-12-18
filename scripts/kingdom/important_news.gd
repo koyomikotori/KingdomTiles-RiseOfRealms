@@ -46,7 +46,7 @@ static func build(state: KingdomState, report: Dictionary, battle: Dictionary = 
 		&"dead":
 			officers.append("Tổng tướng %s đã tử trận, mất luôn trang bị đang đeo!" % general.name)
 		&"wounded":
-			officers.append("Tổng tướng %s bị thương, nghỉ %d lượt." % [general.name, Generals.WOUND_TURNS])
+			officers.append("Tổng tướng %s bị thương, nghỉ %d lượt." % [general.name, general.get("turns", Generals.WOUND_TURNS)])
 	var advisor: Dictionary = battle.get("advisor", {})
 	if advisor.get("fate", &"none") == &"wounded":
 		officers.append("Mưu sĩ %s bị thương, nghỉ %d lượt." % [advisor.name, Advisors.WOUND_TURNS])

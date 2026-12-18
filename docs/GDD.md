@@ -357,20 +357,22 @@ Giới hạn số lượng tính từ cấp thành mở khóa công trình: +1 m
 **Một tổng tướng cho cả đạo quân.** Vương quốc giữ tối đa **3 tướng** (đều tốn phí nuôi): một người làm **tổng tướng**, những người khác dự bị (thay khi tổng tướng bị thương hoặc tử trận). Có thể sa thải tướng (có xác nhận).
 
 **Sao (1–6) và chỉ số:** mỗi tướng có **Võ lực** và **Thống suất** (mỗi chỉ số 1–10). Số sao quyết định **tổng điểm** hai chỉ số; tổng điểm và cách chia đều ngẫu nhiên (sao càng cao tổng càng cao, nhưng vẫn có may rủi).
-- **Võ lực:** mỗi điểm **+3% tấn công cận chiến và xung phong** cho cả đạo quân.
-- **Thống suất:** mỗi điểm **+0,4 sĩ khí** và **+2% phòng thủ** (cận chiến và giáp) cho cả đạo quân.
+- **Võ lực:** mỗi điểm **+1,5% tấn công cận chiến và xung phong** cho cả đạo quân (M20e; trước là 3%), cận vệ +3%.
+- **Thống suất:** mỗi điểm **+0,25 sĩ khí** và **+1% phòng thủ** (cận chiến và giáp) cho cả đạo quân (M20e; trước là 0,4 và 2%), cận vệ +3%.
 - Chỉ cộng cho quân của vương quốc, không cộng cho quân đồng minh gửi đến.
 
 | Sao | Tổng Võ + Thống | Cận vệ | Giá tuyển | Phí nuôi/lượt |
 |---|---|---|---|---|
-| 1★ | 3–5 | 4 kỵ binh | 30 Lương thực, 20 Gỗ | 2 Lương thực |
-| 2★ | 6–8 | 6 | 40 Lương thực, 20 Gỗ, 5 Ngựa | 3 Lương thực |
-| 3★ | 9–11 | 7 | 60 Lương thực, 10 Khoáng sản, 10 Ngựa | 4 Lương thực |
-| 4★ | 12–14 | 9 | 80 Lương thực, 20 Khoáng sản, 10 Gỗ cứng, 15 Ngựa | 5 Lương thực, 1 Khoáng sản |
-| 5★ | 15–17 | 10 | 100 Lương thực, 35 Khoáng sản, 20 Gỗ cứng, 20 Ngựa | 6 Lương thực, 2 Khoáng sản |
-| 6★ | 18–20 | 12 | 140 Lương thực, 50 Khoáng sản, 30 Gỗ cứng, 30 Ngựa | 8 Lương thực, 3 Khoáng sản |
+| 1★ | 6–7 | 6 kỵ binh | 30 Lương thực, 20 Gỗ | 2 Lương thực |
+| 2★ | 7–8 | 7 | 40 Lương thực, 20 Gỗ, 5 Ngựa | 3 Lương thực |
+| 3★ | 8–9 | 8 | 60 Lương thực, 10 Khoáng sản, 10 Ngựa | 4 Lương thực |
+| 4★ | 9–10 | 8 | 80 Lương thực, 20 Khoáng sản, 10 Gỗ cứng, 15 Ngựa | 5 Lương thực, 1 Khoáng sản |
+| 5★ | 10–11 | 9 | 100 Lương thực, 35 Khoáng sản, 20 Gỗ cứng, 20 Ngựa | 6 Lương thực, 2 Khoáng sản |
+| 6★ | 11–12 | 10 | 140 Lương thực, 50 Khoáng sản, 30 Gỗ cứng, 30 Ngựa | 8 Lương thực, 3 Khoáng sản |
 
-**Đặc tính** (`data/traits/`): tướng từ **2★** có 1 đặc tính, **chỉ kích hoạt khi lãnh thổ đạt điều kiện**:
+(Tổng chỉ số và cận vệ thu hẹp ở M20e, xem §46: sao chỉ mở trần.)
+
+**Đặc tính** — *đã bỏ ở M20e, thay bằng nội tại (§46.3); bảng dưới chỉ còn để tham khảo, ván cũ đổi đặc tính sang nội tại cùng tên.* Trước đây tướng từ **2★** có 1 đặc tính, **chỉ kích hoạt khi lãnh thổ đạt điều kiện**:
 
 | Đặc tính | Điều kiện | Hiệu ứng |
 |---|---|---|
@@ -381,7 +383,7 @@ Giới hạn số lượng tính từ cấp thành mở khóa công trình: +1 m
 | Tướng đồn điền | Từ 15 ô ruộng | +1,5 sĩ khí |
 | Tiên phong | Từ 3 doanh trại | Hàng đầu +15% tấn công cận chiến |
 
-**Chiêu hiền:** bấm vào thành chính → tab **Chiêu hiền**: 3 ứng viên (tên, sao, Võ lực, Thống suất, đặc tính, giá). Số sao không vượt **cấp thành**; sao càng cao càng hiếm. Danh sách đổi sau mỗi **5 lượt**, hoặc trả **20 Lương thực** để đổi ngay. Tab **Tướng**: xem tướng, chọn tổng tướng, sa thải. Phí nuôi tướng trả cùng phí nuôi quân; thiếu lương thực thì quân đào ngũ trước.
+**Chiêu hiền:** bấm vào thành chính → tab **Chiêu hiền**: 3 ứng viên (tên, sao, Võ lực, Thống suất, nội tại, giá). Số sao không vượt **cấp thành**; sao càng cao càng hiếm. Danh sách đổi sau mỗi **5 lượt**, hoặc trả **20 Lương thực** để đổi ngay. Tab **Tướng**: xem tướng, chọn tổng tướng, sa thải. Phí nuôi tướng trả cùng phí nuôi quân; thiếu lương thực thì quân đào ngũ trước.
 
 **Trong trận:** tổng tướng ra trận cùng một **đơn vị cận vệ kỵ binh** riêng (cờ vàng), **đứng giữa, trước hàng đầu** của đội hình. Cận vệ mạnh như tướng trong Total War Three Kingdoms: chỉ số cao hơn hẳn lính thường, **mỗi cận vệ gây sát thương bằng 4 lính và cần 5 đòn mới ngã**, và còn mạnh thêm theo tướng (+5% tấn công mỗi điểm Võ lực, +5% phòng thủ mỗi điểm Thống suất, ngoài phần cộng cho cả quân). Loại lính có thêm 2 chỉ số chung cho việc này: sát thương mỗi lính và máu mỗi lính (lính thường = 1). Cận vệ **bị vỡ hoặc bị diệt → tướng ngã**: mọi đơn vị phe đó **−3 sĩ khí**. Sau trận: **30% tử trận, 70% bị thương nghỉ 3 lượt** (không ra trận; tướng dự bị không tự thay, người chơi chọn). Không có tổng tướng ra trận được thì quân đi đánh không tướng.
 
@@ -1659,3 +1661,120 @@ Mục tiêu: làm sâu vòng chơi chính (đặt đất và trận đánh), kh�
 - Võ lực / Thống suất tính cả trang bị. Bảng tướng (tab Chỉ số) ghi kỹ năng, vũ khí và mức hiện tại.
 - **Tướng địch** (gia tộc, các nước, đạo tặc, phản quân) cũng có kỹ năng; không mang vũ khí thì vũ khí được chọn theo tên tướng (cố định cho mỗi tướng). AI dùng: Huyết chiến / Chấn nhiếp 1 giây sau khi giáp trận, Hoành tảo khi cận vệ ở hàng Tiền, Đột kích 6 giây sau giáp trận, Kiên thủ khi hàng Tiền còn dưới 55%, Cổ vũ khi nhuệ khí cả quân còn dưới 55%.
 - **Bỏ qua trận:** AI chỉ huy tiếp phe ta (đổi hàng, đánh vòng) nhưng **không dùng kỹ năng tướng ta**. Trận tỉ thí (đấu tay đôi) không có kỹ năng.
+
+### 45e. M20e trở đi: xem §46
+Bản nháp nội tại / cây kỹ năng tướng đã gộp vào thiết kế tổng **§46 Tướng sĩ v2** (cả tướng lẫn mưu sĩ).
+
+## 46. Tướng sĩ v2: bản sắc và xây dựng (đã duyệt; M20e xong, chờ chơi thử; M20f–g chưa làm)
+
+### 46.1 Mục tiêu và nguyên tắc
+- Tướng và mưu sĩ có giá trị nhờ **bản sắc** (nội tại riêng, không đổi) và **xây dựng** (chọn nâng gì), không phải nhờ số sao. (Đã bàn: không làm hệ "duyên / hợp kích".)
+- **Sao chỉ mở trần:** sao cao = cấp tối đa cao hơn, nhiều điểm hơn về lâu dài, đột phá nhiều lần hơn; lúc mới chiêu mộ không áp đảo.
+- **Mọi điểm đều là lựa chọn:** mỗi lần lên cấp được 1 điểm, cộng vào **chỉ số** HOẶC một bậc trên **cây kỹ năng**.
+- **Không ai có mọi thứ:** mỗi cây có tầng Tối thượng chọn 1 trong 3.
+- **Vai trò khác nhau:** cùng một người có thể đi nhiều hướng (tướng xung kích / tướng giữ trận; mưu sĩ làm quan / làm quân sư), nên đội hình tướng sĩ là bài toán phân vai.
+- **Ít sao vẫn có chỗ:** rẻ, duy trì thấp, nội tại vẫn quý; với cây, tướng 3★ luyện kỹ vẫn hơn tướng 6★ mới về.
+
+### 46.2 Phần chung cho tướng và mưu sĩ
+- **Nội tại:** mỗi người 1 nội tại ngẫu nhiên lúc xuất hiện (ứng viên chiêu hiền ghi rõ), 3 bậc; bậc 1 có sẵn, bậc 2–3 nâng trên cây.
+- **Điểm cấp:** 1 điểm / cấp, chọn chỉ số hoặc cây. Cấp tối đa vẫn là 2 + sao (+2 mỗi lần đột phá).
+- **Tẩy tủy:** 1 Bí kíp trả lại mọi điểm đã cộng vào cây (chỉ số không trả lại).
+- **Tối thượng:** cần 8 điểm trong cây, chọn 1 trong 3, đổi được bằng Tẩy tủy.
+- **Tổng chỉ số lúc xuất hiện thu hẹp:** 1★ 6–7, 2★ 7–8, 3★ 8–9, 4★ 9–10, 5★ 10–11, 6★ 11–12 (cũ: 3–5 … 18–20).
+- **Giao diện:** cửa sổ tướng sĩ thêm tab **"Kỹ năng"**: các nút có icon pixel art, vạch bậc, đường nối giữa các tầng, nút chưa đủ điều kiện mờ đi, bấm vào nút xem mô tả từng bậc và nút "Nâng (1 điểm)". Dòng trên cùng: nội tại (icon lớn + mô tả), số điểm còn lại, nút Tẩy tủy.
+
+### 46.3 Tướng
+- **Cận vệ:** 6 / 7 / 8 / 8 / 9 / 10 người theo sao (cũ: 4 … 12).
+- **Giảm cộng thẳng từ chỉ số:** mỗi Võ lực +1,5% tấn công cả quân (cũ 3%), cận vệ +3% (cũ 5%); mỗi Thống suất +1% phòng thủ (cũ 2%), +0,25 nhuệ khí (cũ 0,4).
+- **Cây tướng** (13 điểm là tối đa của tướng 6★ đột phá đủ, nên không thể lấy hết):
+  - *Tầng 1 (mở sẵn):* **Kỹ năng vũ khí** (M20d; bậc 2–3 mạnh hơn và thêm hiệu ứng, ví dụ Huyết chiến bậc 3 còn +1 nhuệ khí hàng Tiền; không còn tăng theo chỉ số) · **Nội tại** (bậc 2–3).
+  - *Tầng 2 (cần 2 điểm), 2 bậc mỗi nút:* Cận vệ tinh nhuệ (+2 người / bậc) · Kỷ luật (cả quân +0,5 nhuệ khí / bậc) · Điều binh (hồi đổi hàng −3 giây / bậc).
+  - *Tầng 3 (cần 5 điểm), 1 bậc:* Dũng tướng (cận vệ và tay đôi +15% sát thương) · Trấn quân (tướng ngã chỉ làm quân mất nửa nhuệ khí) · Thần tốc (kỵ đánh vòng tới sớm 2 giây).
+  - *Tối thượng (cần 8 điểm, chọn 1):* Vô song (kỹ năng vũ khí dùng 2 lần mỗi trận) · Bách chiến (nội tại mạnh gấp đôi) · Thống lĩnh thiên quân (mọi đơn vị +10% cận chiến và phòng thủ).
+- **Nội tại tướng** (bậc 1 / 2 / 3; 6 Đặc tính cũ được gộp vào, Đặc tính bị bỏ):
+  - Chiến thần tay đôi: đấu tay đôi +20 / 30 / 40% sát thương.
+  - Không thể cản phá: xung kích của cận vệ ×1,5 / ×2 / ×2,5.
+  - Thiết kỵ: kỵ binh xung kích +20 / 30 / 40%.
+  - Tiên phong: hàng Tiền +10 / 15 / 20% tấn công cận chiến.
+  - Giữ thành: khi phòng thủ +1 / 2 / 3 nhuệ khí, +5 / 10 / 15% phòng thủ.
+  - Sinh ra trên núi: +10 / 15 / 20% phòng thủ khi lãnh thổ có đồi.
+  - Thợ săn rừng: cung thủ +15 / 25 / 35% sát thương bắn.
+  - Tướng đồn điền: quân no đủ +1 / 1,5 / 2 nhuệ khí.
+  - Bách bộ xuyên dương: nỏ / hỏa khí xuyên giáp thêm 10 / 20 / 30%.
+  - Bất khuất: cận vệ không vỡ vì nhuệ khí; bậc 2–3 thêm phòng thủ cận vệ +10 / 20%.
+  - Uy chấn: địch −1 / 1,5 / 2 nhuệ khí lúc vào trận.
+  - Phá trận: kỵ đánh vòng xung kích +25 / 50 / 75%.
+  - Hồi khí: hồi nhuệ khí khi nghỉ ×1,5 / ×2 / ×2,5.
+  - Thần hành: hồi đổi hàng −3 / 5 / 7 giây, đổi hàng mất 1,5 / 1 / 0,5 giây.
+  - Phúc tướng: khả năng tử trận −30 / 50 / 70%, bị thương ít đi 1 / 1 / 2 lượt.
+  - Danh tướng: kinh nghiệm +20 / 35 / 50%.
+  - Hộ chủ: cận vệ +2 / 3 / 4 người.
+  - Khích tướng: khi dùng kỹ năng vũ khí, cả quân +0,5 / 1 / 1,5 nhuệ khí.
+
+- **Đã làm ở M20e (khác bản nháp):**
+  - Nội tại không còn điều kiện lãnh thổ: Sinh ra trên núi = cả quân +10 / 15 / 20% phòng thủ; Thợ săn rừng = mọi quân bắn +15 / 25 / 35%; Tướng đồn điền = cả quân +1 / 1,5 / 2 nhuệ khí. Chỉ Giữ thành vẫn cần đang phòng thủ (bị cướp / xâm lược, giữ trấn ở Thiên hạ).
+  - Bách bộ xuyên dương chỉ cho nỏ và hỏa khí; xuyên giáp cộng dồn tối đa 90%.
+  - Kỹ năng vũ khí theo bậc (bậc 1 / 2 / 3): Huyết chiến +25 / 35 / 45% (10 giây), Đột kích +40 / 60 / 80%, Kiên thủ +25 / 35 / 45% (10 giây), Hoành tảo 7 / 9 / 11 giây, Chấn nhiếp −2,5 / 3,5 / 4,5, Cổ vũ +1,5 / 2 / 3. Không còn tăng theo chỉ số; chưa có hiệu ứng thêm ở bậc 3.
+  - Vô song: lần 2 cách lần 1 ít nhất 10 giây. Điều binh / Thần hành không làm hồi đổi hàng dưới 3 giây; Thần tốc không làm đánh vòng dưới 1 giây.
+  - **Cây theo nhánh (sau góp ý của người chơi, thay cho 4 tầng mở theo tổng điểm):** hai gốc trên cùng là chính chỉ số **Võ lực** và **Thống suất** (1 điểm = +1 chỉ số, tới trần sao / đột phá). Mọi điểm cấp đều tiêu trong tab Kỹ năng; tab Chỉ số chỉ còn để xem (thanh chỉ số, nội tại, kỹ năng, tóm tắt các nút đã nâng).
+    - Nhánh Võ lực: Kỹ năng vũ khí (bậc 1 miễn phí, tối đa 3) · Cận vệ tinh nhuệ (2) → Dũng tướng (cần Kỹ năng vũ khí bậc 2) → Vô song (cần Kỹ năng vũ khí bậc 3 + Dũng tướng).
+    - Nhánh Thống suất: Kỷ luật (2) · Điều binh (2) → Trấn quân (cần Kỷ luật) / Thần tốc (cần Điều binh) → Thống lĩnh thiên quân (cần Kỷ luật bậc 2 + Trấn quân).
+    - Nội tại ở giữa (bậc 1 miễn phí): bậc 2–3 cần một nút tầng 2 ở **mỗi** bên (Kỹ năng vũ khí bậc 2 hoặc Cận vệ tinh nhuệ, và Kỷ luật hoặc Điều binh). Bách chiến cần Nội tại bậc 3 + một trong Dũng tướng / Trấn quân / Thần tốc.
+    - Mỗi nút còn cần chỉ số gốc (tính cả trang bị): tầng 2 ≥ 5, tầng 3 ≥ 7, tối thượng ≥ 9 (Bách chiến: Võ lực hoặc Thống suất ≥ 9). Chỉ chọn 1 tối thượng.
+  - Tẩy tủy tốn 1 Bí kíp, trả lại điểm ở các nút (chỉ số đã cộng giữ nguyên).
+  - Tướng địch (gia tộc, đạo tặc, phản quân, các nước) tự xây cây một lần, lần đầu ra trận (`General.auto_built`): sao + 1 điểm theo thứ tự cố định (kỹ năng, cận vệ, kỷ luật, nội tại, …; tối thượng chọn theo tên); nút thiếu chỉ số thì cộng chỉ số trước.
+  - Mưu sĩ giữ tổng chỉ số cũ tới M20f.
+  - Giao diện: tab "Kỹ năng" giữa "Chỉ số" và "Trang bị": nội tại trên cùng, cây bên trái (2 gốc chỉ số ở trên, nhánh xuống dưới, nút chưa mở mờ đi), bên phải điểm còn lại, nút đang chọn (mô tả từng bậc, "Nâng (1 điểm)") và "Tẩy tủy". Icon pixel art vẽ bằng `tools/art/skill_art.py`.
+
+### 46.4 Mưu sĩ
+- **Hai vai:** *Quan* (ở nhà, giữ chức Nội chính / Ngoại giao / Quân sự như hiện nay) hoặc *Quân sư* (đi theo một đạo quân ở Thiên hạ, xem 46.5). Cây cho phép build theo vai.
+- **Chỉ số giữ nguyên 3:** Nội chính, Ngoại giao, Mưu lược; tổng lúc xuất hiện thu hẹp như tướng; hiệu ứng chức vụ theo chỉ số giảm khoảng một nửa (sức mạnh dời sang cây).
+- **Mưu kế học trên cây:** thay vì mỗi mưu sĩ có sẵn vài mưu kế ngẫu nhiên, mưu sĩ có sẵn **1 mưu kế** (theo nội tại / ngẫu nhiên) và học thêm trên cây.
+- **Mưu kế tự tung trong cả trận (không có nút bấm; chỉ tướng có kỹ năng dùng tay):** mỗi mưu kế có một kiểu kích hoạt riêng:
+  - *Mở màn:* chắc chắn dùng lúc vào trận (ví dụ Bày trận, Trống trận).
+  - *Định kỳ:* mỗi 5 giây có 25% (tăng theo bậc / Mưu lược) dùng, tối đa 1–2 lần mỗi trận (ví dụ Mưa tên, Hỏa công).
+  - *Theo tình huống:* dùng khi điều kiện xảy ra, ví dụ một đơn vị ta vỡ, hàng Tiền còn dưới nửa, địch đổi hàng (ví dụ Khích tướng, Phục binh).
+  - Bậc của mưu kế (nâng trên cây) tăng sức mạnh, tỉ lệ hoặc số lần dùng.
+- **Cây mưu sĩ** (3 nhánh song song, mỗi nhánh 3 tầng; tối thượng chọn 1 trên cả cây):
+  - *Nội chính:* Khai khẩn (+% sản lượng khi giữ chức) · Tiết kiệm (giảm duy trì) · Đốc công (công trình xây nhanh 1 lượt, tầng 3).
+  - *Ngoại giao:* Biện sĩ (+% cơ hội đề nghị) · Thương thuyết (giá mua bán tốt hơn) · Uy danh (giảm cảnh giác các gia tộc, tầng 3).
+  - *Mưu kế:* Học mưu kế (mỗi bậc học 1 mưu kế mới) · Tinh thông (+% tỉ lệ mưu kế định kỳ) · Thâm mưu (mưu kế định kỳ được dùng thêm 1 lần).
+  - *Tối thượng (chọn 1):* Tể tướng (hiệu ứng chức vụ ×1,5) · Thuyết khách (mỗi lượt +1 quan hệ với mọi gia tộc / nước trong tầm) · Liên hoàn kế (mỗi khi một mưu kế được dùng, 30% dùng thêm một mưu kế khác).
+- **Nội tại mưu sĩ** (bậc 1 / 2 / 3, ví dụ): Liêm chính (duy trì của chính mình −50%, giảm duy trì quân 3 / 5 / 7%) · Thần toán (tỉ lệ tự tung mưu kế +5 / 8 / 12%) · Hỏa công sư (Hỏa công mạnh +30 / 50 / 70%) · Biện tài (cơ hội ngoại giao +3 / 5 / 7%) · Bác học (kinh nghiệm tướng sĩ cùng đạo / cả triều +10 / 15 / 20%) · Nhân đức (quân +0,5 / 1 / 1,5 nhuệ khí) · Thiên văn (báo trước xâm lược 1 lượt; bậc 2–3 thêm phòng thủ khi bị xâm lược) · Phú thương (chợ đen giảm giá 10 / 15 / 20%) · Trị thủy (Bến cá, nông trại +5 / 8 / 12% lương thực) · Thần cơ (mưu kế theo tình huống dùng thêm 1 lần, bậc 3).
+
+### 46.5 Quân sư theo đạo quân (chiến tranh quốc gia)
+- Mỗi đạo quân ở Thiên hạ có ô **Quân sư** bên cạnh tướng; trận của đạo đó dùng mưu kế của quân sư ấy. Trận ở nhà vẫn dùng mưu sĩ giữ chức Quân sự.
+- Quân sư theo quân thì vắng mặt (như tướng đi đánh), không giữ chức ở nhà.
+- Số mưu sĩ tối đa tăng ở Thiên hạ như tướng (gợi ý: 3 → 9 khi vào Thiên hạ, 12 cuối game).
+
+### 46.6 Bảng Phủ tướng sĩ (thay tab "Tướng sĩ" và cửa sổ từng người)
+```
+┌──────────────── Phủ tướng sĩ ─────────────────────────────────────────┐
+│ [Tướng] [Mưu sĩ]   Lọc: Ở nhà · Theo quân · Bị thương      Điểm chưa dùng │
+├───────────────┬──────────────────────────────────┬──────────────────┤
+│ Danh sách      │ Chân dung · tên · sao · cấp      │ Vai trò hiện tại  │
+│ (chân dung,    │ [Tổng quan] [Kỹ năng] [Trang bị] │ (Tổng tướng / đạo │
+│  sao, cấp,     │                                  │  quân số 3 / giữ  │
+│  icon nội tại, │   (tab Kỹ năng: cây nút + mô tả) │  chức Nội chính)  │
+│  chấm đỏ khi   │                                  │ Giao việc:        │
+│  còn điểm)     │                                  │ [Đạo quân ▾] …    │
+└───────────────┴──────────────────────────────────┴──────────────────┘
+```
+- Danh sách bên trái luôn thấy; đổi người không đóng cửa sổ. Cột phải gom mọi việc giao (tổng tướng, chức vụ, đạo quân, quân sư), thay cho các nút rải rác hiện nay.
+- Tỉ thí / Đấu trí, Đột phá, Tẩy tủy nằm ở tab Tổng quan.
+
+### 46.7 Tướng sĩ địch
+- Có nội tại ngẫu nhiên và cây tự xây theo sao (số điểm như tướng ta cùng sao ở cấp vừa phải; AI ưu tiên nhánh hợp nội tại / vũ khí). Đạo tặc, phản quân, các nước giống vậy.
+
+### 46.8 Ván cũ
+- Đặc tính đổi sang nội tại cùng tên (bậc 1); mưu kế cũ của mưu sĩ giữ nguyên như đã học; điểm đã cộng chỉ số giữ nguyên. Tổng chỉ số / cận vệ mới chỉ áp cho người xuất hiện sau. Không ai mất sức mạnh khi tải ván cũ, chỉ có phần cộng thẳng theo chỉ số giảm.
+
+### 46.9 Chia đợt
+- **M20e — Tướng:** nội tại (thay Đặc tính), cây tướng, sao mở trần, giảm cộng thẳng, tab Kỹ năng (trong cửa sổ hiện có), tướng địch có nội tại + cây.
+- **M20f — Mưu sĩ:** nội tại mưu sĩ, cây mưu sĩ, mưu kế học trên cây, mưu kế tự tung trong cả trận (mở màn / định kỳ / theo tình huống).
+- **M20g — Phủ tướng sĩ + quân sư theo đạo quân:** bảng quản lý chung (46.6), ô quân sư ở đạo quân Thiên hạ, số mưu sĩ tối đa tăng.
+
+### 46.10 Câu hỏi còn mở
+- Số liệu từng nút (chốt khi làm từng đợt, cân bằng sau khi chơi thử).
+- Icon: vẽ bằng script pixel art (như icon thành tựu) hay dùng SpriteCook.
+- Ứng viên chiêu hiền có cho xem trước nội tại không (đề xuất: có, để chọn người theo build).
