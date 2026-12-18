@@ -35,7 +35,7 @@ func setup_unit(unit: UnitData, scale: int = 2, team: Color = KingdomState.shown
 
 func _fit() -> void:
 	var sheet := GameArt.unit_sheet(_sprite_id)
-	var frame_size := GameArt.unit_frame(sheet, &"stand", 0, GameArt.frames_of(_sprite_id)).size if sheet != null else Vector2(16, 16)
+	var frame_size := GameArt.unit_frame(sheet, &"stand", 0, GameArt.frames_of(_sprite_id), GameArt.rows_of(_sprite_id)).size if sheet != null else Vector2(16, 16)
 	custom_minimum_size = frame_size * art_scale
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	queue_redraw()

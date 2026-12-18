@@ -277,7 +277,7 @@ func _draw_unit(record: BattleRecord, side: int, i: int, foot: Vector2, facing: 
 		foot += Vector2(away * FLY_SPEED.x * flown, FLY_SPEED.y * flown + 0.5 * GRAVITY * flown * flown)
 		rotation = away * SPIN * flown
 		state = &"fall"
-	var frame := int(_clock * ANIM_FPS) % GameArt.UNIT_FRAMES
+	var frame := GameArt.anim_frame(unit.data.get_sprite_id(), _clock * ANIM_FPS)
 	var color := record.sides[side].color
 	if unit.is_general_guard:
 		_draw_officer(&"general", record.sides[side], foot, facing, state, rotation)

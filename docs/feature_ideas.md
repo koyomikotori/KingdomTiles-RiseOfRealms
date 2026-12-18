@@ -170,6 +170,22 @@ Chung: chỉ cho tướng / mưu sĩ từ 3 sao trở lên, mỗi người 1 l�
 | M20b | Vùng 3×3 (+25%), hồ (2×2) và núi (3×3) có sẵn trên bản đồ, thảo nguyên + Trại ngựa, Bến cá, 4 mùa | Vừa–khó | GDD §45b (đã chốt) |
 | M20c | Chỉ hàng đầu đánh, xếp hàng trước trận, hoán đổi hàng giữa trận, lệnh Đánh vòng | Khó | GDD §45c — đã làm (nhánh m20c/rows-and-flanking) |
 | M20d | Kỹ năng tướng theo vũ khí | Vừa | GDD §45d, đã làm (nhánh m20d/general-skills) |
-| M20e | Tướng sĩ v2 — tướng: nội tại, cây kỹ năng, sao chỉ mở trần | Lớn | GDD §46 — xong, chờ chơi thử |
-| M20f | Tướng sĩ v2 — mưu sĩ: nội tại, cây, mưu kế tự tung cả trận | Lớn | GDD §46 (đã duyệt) |
-| M20g | Phủ tướng sĩ + quân sư theo đạo quân Thiên hạ | Lớn | GDD §46 (đã duyệt) |
+| M20e | Tướng sĩ v2 — tướng: nội tại, cây kỹ năng, sao chỉ mở trần | Lớn | GDD §46 — đã merge (PR #75) |
+| M20f | Tướng sĩ v2 — mưu sĩ: nội tại, cây, mưu kế tự tung cả trận | Lớn | GDD §46 — đã merge (PR #76) |
+| M20g | Phủ tướng sĩ + quân sư theo đạo quân Thiên hạ | Lớn | GDD §46 — đã merge (PR #77) |
+
+## Đợt 5 (18/12/2026): Chiều sâu — trận đánh, nội chính, tướng sĩ
+
+Thứ tự đã chốt (dễ trước, khó sau; cái trước mở đường cho cái sau). Chi tiết ở GDD §47.
+
+| Milestone | Nội dung | Độ khó | Ghi chú |
+|---|---|---|---|
+| M21a | Trận đánh rõ ràng: hoạt ảnh riêng từng loại lính, hiệu ứng xung kích, số liệu và khắc chế hiện rõ để biết nên xây quân theo hướng nào | Vừa | GDD §47a |
+| M21b | Địa hình trận (đồng bằng, rừng, đồi, sông) + thời tiết theo mùa (mưa, tuyết, sương mù) | Vừa–khó | GDD §47b |
+| M21c | Chiếu chỉ theo lượt + Danh vọng và tước vị của Chúa công | Vừa | GDD §47c |
+| M21d | Quốc sách (số ô theo tước vị) | Vừa | GDD §47d |
+| M21e | Nghiên cứu kỹ thuật + Kỳ quan | Khó | GDD §47e |
+| M21f | Trung thành (thấp chỉ giảm sức, không ai bỏ đi) + Duyên phận cặp đôi + Tâm nguyện tướng sĩ | Lớn | GDD §47f |
+| M21g | Dân số và lòng dân (mức nhẹ: tăng sản lượng / chỗ quân, ảnh hưởng nổi loạn; không cần nhân công) | Khó | GDD §47g |
+
+Không làm trong đợt này: máy công thành, phong tước tướng sĩ, tuổi và hậu duệ.

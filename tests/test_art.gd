@@ -127,12 +127,21 @@ func test_officer_tiers_and_frames() -> void:
 				var frame := GameArt.unit_frame(sheet, &"cheer", 3, GameArt.OFFICER_FRAMES)
 				check_eq(sheet.get_size(), frame.size * Vector2(GameArt.OFFICER_FRAMES, GameArt.UNIT_STATES.size()),
 						"%s: 4 frames × 5 states" % id)
-	check_eq(GameArt.frames_of(&"general_guard"), GameArt.UNIT_FRAMES, "The bodyguard is a 2-frame unit sheet")
+	check_eq(GameArt.frames_of(&"general_guard"), GameArt.UNIT_FRAMES, "The bodyguard is a unit sheet")
 	check_eq(GameArt.frames_of(&"general_duelist"), GameArt.UNIT_FRAMES, "So is the duelist")
 	var officer := GameArt.officer_sprite(BattleView.GENERAL_KIND, look)
 	check_eq([0.0, 0.5, 1.0, 1.5, 2.0].map(func(beat: float) -> int: return GameArt.anim_frame(officer, beat)),
 			[0, 1, 2, 3, 0], "Officers play 4 frames in a soldier's 2-frame loop")
-	check_eq(GameArt.anim_frame(&"swordsman", 1.5), 1, "Soldiers keep 2 frames")
+	check_eq([0.0, 0.5, 1.0, 1.5].map(func(beat: float) -> int: return GameArt.anim_frame(&"swordsman", beat)),
+			[0, 1, 2, 3], "Soldier sheets have 4 frames (M21a) over the same loop time")
+	var sheet := GameArt.unit_sheet(&"swordsman")
+	check_eq(sheet.get_size(), Vector2(16 * GameArt.UNIT_FRAMES, 16 * GameArt.UNIT_STATES.size()),
+			"4 frames × 6 states (charge row)")
+	check_eq(GameArt.unit_frame(sheet, &"charge", 0).position.y, 16.0 * 5, "The charge is the last row")
+	var officer_sheet := GameArt.unit_sheet(officer)
+	check_eq(GameArt.unit_frame(officer_sheet, &"charge", 0, 4, GameArt.rows_of(officer)).position.y,
+			GameArt.unit_frame(officer_sheet, &"walk", 0, 4, GameArt.rows_of(officer)).position.y,
+			"Officers have no charge row: they walk")
 
 
 func test_duel_events_come_more_often() -> void:

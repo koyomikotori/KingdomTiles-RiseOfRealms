@@ -80,8 +80,14 @@ var skills_off := BattleRecord.NO_SIDE
 var _sides: Array[BattleSide] = []
 var _rng := RandomNumberGenerator.new()
 var _ticks := 0
-## _hits[side][unit_index] = Array of [source Unit, casualties] collected during one tick.
+## _hits[side][unit_index] = Array of [source Unit, casualties, kind] collected during one tick
+## (kind: one of KILL_KINDS).
 var _hits: Array = []
+## How a unit's casualties were dealt (M21a): Unit.kills_by keys.
+const KILL_KINDS: Array[StringName] = [&"melee", &"ranged", &"charge"]
+## Charges struck this tick: [charge event, unit, the unit's charge kills before]; the event gets
+## "killed" (enemy soldiers the charge took down) once the tick's hits are applied.
+var _charges: Array = []
 ## Battle time each side may next swap rows.
 var _swap_ready: Array[float] = [0.0, 0.0]
 ## Timed skill bonuses to take back: [end time, unit, &"attack" / &"defense", amount].
@@ -120,6 +126,7 @@ func step() -> void:
 	if finished:
 		return
 	_hits = [[], []]
+	_charges = []
 	for s in 2:
 		for unit in _sides[s].units:
 			_hits[s].append([])
@@ -151,6 +158,8 @@ func step() -> void:
 	for s in 2:
 		for i in _sides[s].units.size():
 			_apply_hits(_sides[s].units[i], _hits[s][i])
+	for charge in _charges:
+		charge[0]["killed"] = roundi(charge[1].kills_by[&"charge"] - charge[2])
 	for s in 2:
 		for i in _sides[s].units.size():
 			_rest(s, _sides[s].units[i])
@@ -525,7 +534,10 @@ func _use_stratagem(s: int, stratagem: StratagemData, chained: bool = false) -> 
 	var on_enemy := stratagem.targets_enemy()
 	for unit in targets:
 		var loss := (stratagem.soldier_loss_base + stratagem.soldier_loss_per_point * points) * power
+		var before := unit.soldiers
 		unit.soldiers = maxf(0.0, unit.soldiers * (1.0 - minf(0.9, loss)))
+		if on_enemy:
+			side.stratagem_kills += before - unit.soldiers
 		if not (on_enemy and unit.data.steadfast):  # Tĩnh tâm (M16f)
 			unit.morale += (stratagem.morale_base + stratagem.morale_per_point * points) * power
 		unit.attack_mult += (stratagem.attack_base + stratagem.attack_per_point * points) * power
@@ -603,7 +615,8 @@ func _ranged_attack(s: int, source: BattleSide.Unit, factor: float, spread_over_
 		var target := _sides[1 - s].units[target_index]
 		var armor := target.data.armor * target.defense_mult * (1.0 - minf(0.9, source.data.armor_pierce + source.pierce_bonus))
 		var ratio := _ratio(source.range_attack(), armor)
-		_hit(1 - s, target_index, source, source.alive() * source.data.damage_per_soldier * ratio * factor * targets[target_index])
+		_hit(1 - s, target_index, source, source.alive() * source.data.damage_per_soldier * ratio * factor * targets[target_index],
+				&"ranged")
 
 
 ## Only the front row fights the enemy's front row (M20c; ranged units there too). Riders that went
@@ -671,7 +684,11 @@ func _strike(s: int, i: int, unit: BattleSide.Unit, targets: Dictionary) -> void
 	else:
 		unit.has_charged = true
 	if charging:
-		record.events.append({"time": time, "type": &"charge", "side": s, "unit": i})
+		# "blocked": it hit a unit that resists charges (spearmen, M21a: "Bị chặn!" over the field).
+		var event := {"time": time, "type": &"charge", "side": s, "unit": i, "killed": 0,
+				"blocked": targets.resists.any(func(resist: float) -> bool: return resist > 0.0)}
+		record.events.append(event)
+		_charges.append([event, unit, unit.kills_by[&"charge"]])
 	unit.last_melee = time
 	var alive := unit.alive() * (SWAP_PENALTY if unit.is_moving() else 1.0)
 	var base_attack := unit.melee_attack()
@@ -690,10 +707,11 @@ func _strike(s: int, i: int, unit: BattleSide.Unit, targets: Dictionary) -> void
 		if targets.cavalry[t]:
 			attack *= 1.0 + unit.data.charge_resist
 		var casualties := alive * _ratio(attack, defense) * MELEE_RATE * TICK
-		if charging:
-			casualties += alive * _ratio(charge_attack, defense) * CHARGE_FACTOR * (1.0 - targets.resists[t])
 		_sides[1 - s].units[ids[t]].last_melee = time
 		_hit(1 - s, ids[t], unit, casualties * per_soldier * targets.shares[t])
+		if charging:
+			var shock: float = alive * _ratio(charge_attack, defense) * CHARGE_FACTOR * (1.0 - targets.resists[t])
+			_hit(1 - s, ids[t], unit, shock * per_soldier * targets.shares[t], &"charge")
 
 
 ## The enemy's rear row, for riders that went round: {unit_index: share} by soldiers.
@@ -748,9 +766,9 @@ func _ratio(attack: float, defense: float) -> float:
 	return attack / total if total > 0.0 else 0.0
 
 
-func _hit(side: int, unit_index: int, source: BattleSide.Unit, casualties: float) -> void:
+func _hit(side: int, unit_index: int, source: BattleSide.Unit, casualties: float, kind: StringName = &"melee") -> void:
 	if casualties > 0.0:
-		_hits[side][unit_index].append([source, casualties * _rng.randf_range(1.0 - VARIANCE, 1.0 + VARIANCE)])
+		_hits[side][unit_index].append([source, casualties * _rng.randf_range(1.0 - VARIANCE, 1.0 + VARIANCE), kind])
 
 
 ## Casualties beyond the target's remaining soldiers are not credited as kills. A target with
@@ -764,7 +782,9 @@ func _apply_hits(target: BattleSide.Unit, unit_hits: Array) -> void:
 	var killed := total / target.data.hit_points
 	var effective := minf(1.0, target.soldiers / killed)
 	for hit in unit_hits:
-		hit[0].kills += hit[1] / target.data.hit_points * effective
+		var kills: float = hit[1] / target.data.hit_points * effective
+		hit[0].kills += kills
+		hit[0].kills_by[hit[2]] += kills
 	target.soldiers = maxf(0.0, target.soldiers - killed)
 
 
