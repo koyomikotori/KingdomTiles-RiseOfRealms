@@ -133,36 +133,65 @@ func _side_table(side: BattleSide) -> Control:
 		box.add_child(_label("(không có quân)"))
 		return box
 	var grid := GridContainer.new()
-	grid.columns = 7
+	grid.columns = COLUMNS.size()
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("h_separation", 14)
 	box.add_child(grid)
-	for text in ["Loại quân", "Số đội", "Đầu trận", "Tử trận", "Còn lại", "Hạ được", "Đội bị vỡ"]:
+	for text in COLUMNS:
 		var cell := _cell(text)
 		cell.add_theme_color_override("font_color", UiPalette.MUTED)
 		grid.add_child(cell)
-	for row in unit_type_rows(side):
-		for text in [row.name, str(row.squads), str(row.start), str(row.lost), str(row.alive),
-				str(roundi(row.kills)), str(row.broken)]:
-			grid.add_child(_cell(text))
+	var rows := unit_type_rows(side)
+	var best := best_row(rows)
+	for index in rows.size():
+		var row: Dictionary = rows[index]
+		var cells: Array[String] = ["★ " + row.name if index == best else row.name, str(row.squads),
+				"%d/%d" % [row.alive, row.start], str(row.lost)]
+		for kind in BattleSimulator.KILL_KINDS:
+			cells.append(str(roundi(row.kills_by[kind])))
+		cells.append(str(row.broken))
+		for text in cells:
+			var cell := _cell(text)
+			if index == best:
+				cell.add_theme_color_override("font_color", UiPalette.ACCENT)
+			grid.add_child(cell)
+	if side.stratagem_kills >= 0.5:
+		box.add_child(_label("Mưu kế hạ %d lính địch." % roundi(side.stratagem_kills)))
 	return box
 
 
+## The report's table columns (M21a: kills split by how they were dealt, KILL_KINDS order).
+const COLUMNS: Array[String] = ["Loại quân", "Số đội", "Còn / đầu", "Tử trận", "Hạ: cận chiến", "Bắn", "Xung kích",
+		"Đội vỡ"]
+
+
+## The row that took down the most enemy soldiers (★ in the table), or -1 when nobody did.
+static func best_row(rows: Array[Dictionary]) -> int:
+	var best := -1
+	for index in rows.size():
+		if rows[index].kills >= 0.5 and (best == -1 or rows[index].kills > rows[best].kills):
+			best = index
+	return best
+
+
 ## The side's units added up per unit type (allies' lent units apart, per lending clan), in the
-## order they first appear: {name, squads, start, lost, alive, kills, broken}.
+## order they first appear: {name, squads, start, lost, alive, kills, kills_by (KILL_KINDS), broken}.
 static func unit_type_rows(side: BattleSide) -> Array[Dictionary]:
 	var rows: Dictionary = {}
 	for unit in side.units:
 		var key := "%s/%s" % [unit.data.unit_id, unit.ally.clan_id if unit.ally != null else &""]
 		if not rows.has(key):
 			rows[key] = {"name": unit.data.display_name + (" · " + unit.ally.display_name if unit.ally != null else ""),
-					"squads": 0, "start": 0, "lost": 0, "alive": 0, "kills": 0.0, "broken": 0}
+					"squads": 0, "start": 0, "lost": 0, "alive": 0, "kills": 0.0, "broken": 0,
+					"kills_by": {&"melee": 0.0, &"ranged": 0.0, &"charge": 0.0}}
 		var row: Dictionary = rows[key]
 		row.squads += 1
 		row.start += unit.start_soldiers
 		row.lost += unit.lost()
 		row.alive += unit.alive()
 		row.kills += unit.kills
+		for kind in unit.kills_by:
+			row.kills_by[kind] += unit.kills_by[kind]
 		if unit.broken:
 			row.broken += 1
 	var result: Array[Dictionary] = []

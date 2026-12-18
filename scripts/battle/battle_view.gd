@@ -33,6 +33,24 @@ const FRONT_ROW_LEAD := 130.0
 ## How far each further rank stands behind the one in front.
 const RANK_GAP := 110.0
 const GRAVITY := 900.0
+## Charges (M21a, GDD §47a): dust kicked up while running in (DUST_EVERY battle-seconds per unit,
+## cavalry also leave wind streaks), a shock ring and a burst of dust where the charge lands, a
+## floating "Xung kích! −N" (or "Bị chặn!" against charge-resistant units), and the figures that
+## fall to it thrown KNOCKBACK times further for KNOCKBACK_TIME.
+const DUST_EVERY := 0.12
+const DUST_LIFE := 0.7
+const DUST_COLOR := Color(0.78, 0.68, 0.5)
+const STREAK_COLOR := Color(1.0, 1.0, 1.0, 0.55)
+const RING_LIFE := 0.45
+const RING_RADIUS := 46.0
+const BURST_PUFFS := 7
+const FLOAT_LIFE := 1.3
+const FLOAT_RISE := 40.0
+const FLOAT_SIZE := 18
+const CHARGE_TEXT_COLOR := Color(1.0, 0.86, 0.3)
+const BLOCKED_TEXT_COLOR := Color(0.78, 0.86, 1.0)
+const KNOCKBACK := 1.9
+const KNOCKBACK_TIME := 0.8
 ## Pixels per battle-second when a figure steps forward to fill a gap in its unit.
 const STEP_UP_SPEED := 60.0
 ## Pixels per battle-second when a unit shifts lanes to close a gap left by a fallen unit.
@@ -65,7 +83,7 @@ const GROUND_SCALE := 2.0
 const CLOUD_SPEED := 6.0
 ## Animation speed per sprite state, in frames per second.
 const STATE_FPS: Dictionary[StringName, float] = {&"stand": 2.0, &"walk": 7.0, &"attack": 4.0, &"fall": 1.0,
-		&"cheer": 3.0}
+		&"cheer": 3.0, &"charge": 9.0}
 ## Archers keep drawing their bows this long after a volley.
 const SHOT_POSE_TIME := 0.8
 const EFFECT_TIME := 1.6
@@ -120,6 +138,10 @@ class UnitView:
 	var last_volley := -100.0
 	## The commander's bodyguard only: the enemy unit it rides at (null before the charge).
 	var guard_target: UnitView
+	## Charges (M21a): battle time of the next dust puff while running in, and until when figures
+	## falling from this unit are thrown further (hit by a charge).
+	var next_dust := 0.0
+	var knocked_until := -1.0
 
 
 ## A short-lived stratagem effect (fire, smoke, sparkle) over a unit.
@@ -129,6 +151,26 @@ class Effect:
 	var pos: Vector2
 	var age := 0.0
 	var delay := 0.0
+
+
+## A puff of dust or a wind streak (M21a): drawn as a fading circle or line.
+class Dust:
+	extends RefCounted
+	var pos: Vector2
+	var velocity: Vector2
+	var radius := 4.0
+	var age := 0.0
+	var streak := false
+
+
+## A charge's shock ring, or a floating text over the field (M21a).
+class Burst:
+	extends RefCounted
+	var pos: Vector2
+	var radius := RING_RADIUS
+	var age := 0.0
+	var text := ""
+	var color := Color.WHITE
 
 
 class Projectile:
@@ -147,6 +189,9 @@ var _left_side := BattleRecord.DEFENDER
 var _views: Array = [[], []]  # per battle side: Array[UnitView]
 var _projectiles: Array[Projectile] = []
 var _effects: Array[Effect] = []
+var _dust: Array[Dust] = []
+var _rings: Array[Burst] = []
+var _texts: Array[Burst] = []
 var _clock := 0.0
 var _rng := RandomNumberGenerator.new()
 ## Lanes depend on this control's size, which is only known once it is laid out.
@@ -202,12 +247,16 @@ func update_view(battle_delta: float, new_events: Array[Dictionary]) -> void:
 	for effect in _effects:
 		effect.age += battle_delta
 	_effects = _effects.filter(func(e: Effect) -> bool: return e.age < e.delay + EFFECT_TIME)
+	_update_charges(battle_delta)
 	queue_redraw()
 
 
 ## After a skip: jump every unit to its final place and drop pending effects.
 func snap_to_end() -> void:
 	_projectiles.clear()
+	_dust.clear()
+	_rings.clear()
+	_texts.clear()
 	for s in 2:
 		for view: UnitView in _views[s]:
 			view.pos.x = _target_x(view)
@@ -416,6 +465,8 @@ func _update_figures(view: UnitView, delta: float) -> void:
 		figure.state = Figure.State.FLY
 		figure.pos = view.pos + figure.offset
 		figure.velocity = Vector2(back * _rng.randf_range(120, 220), -_rng.randf_range(220, 360))
+		if _simulator.time < view.knocked_until:  # thrown by a charge (M21a)
+			figure.velocity *= Vector2(KNOCKBACK, sqrt(KNOCKBACK))
 		figure.spin = back * _rng.randf_range(6, 12)
 	# ...and the ones behind step forward into their places.
 	for i in range(fallen, standing.size()):
@@ -446,6 +497,9 @@ func _update_figures(view: UnitView, delta: float) -> void:
 func _spawn_effects(event: Dictionary) -> void:
 	if event.type == &"stratagem":
 		_spawn_stratagem(event)
+		return
+	if event.type == &"charge":
+		_spawn_charge(event)
 		return
 	if event.type != &"gun_volley" and event.type != &"arrow_volley":
 		return
@@ -523,6 +577,123 @@ func _spawn_stratagem(event: Dictionary) -> void:
 				_effects.append(effect)
 
 
+# --- Charges (M21a) ----------------------------------------------------------------------------
+
+## Where a charge lands: the ring, the dust burst, the floating text; the enemy units it hit throw
+## their fallen figures further for a moment.
+func _spawn_charge(event: Dictionary) -> void:
+	var charger: UnitView = _views[event.side][event.unit]
+	var facing := _facing(charger.screen_side)
+	var spot := charger.pos + Vector2(facing * CLASH_GAP, -18.0)
+	# Riders (and riders going round) make the big entrance; foot soldiers only kick up dust and a
+	# small ring, so the moment the lines meet is not a wall of text.
+	var big := charger.unit.data.is_cavalry or charger.unit.is_flanking()
+	var ring := Burst.new()
+	ring.pos = spot
+	ring.radius = RING_RADIUS if big else RING_RADIUS * 0.5
+	_rings.append(ring)
+	for i in (BURST_PUFFS if big else 2):
+		var puff := Dust.new()
+		puff.pos = spot + Vector2(_rng.randf_range(-10, 10), _rng.randf_range(0, 16))
+		puff.velocity = Vector2(_rng.randf_range(-70, 70), -_rng.randf_range(20, 70))
+		puff.radius = _rng.randf_range(5, 9)
+		_dust.append(puff)
+	var killed := int(event.get("killed", 0))
+	if big or event.get("blocked", false):
+		_charge_text(spot + Vector2(0, -40), killed, event.get("blocked", false))
+	# The units it struck: the enemy's rear row for riders that went round, else its front row.
+	var enemy_side := 1 - int(event.side)
+	var enemy := _simulator.record.sides[enemy_side]
+	var row := enemy.rear_row() if charger.unit.is_flanking() else enemy.front_row()
+	for view: UnitView in _views[enemy_side]:
+		if view.unit.is_active() and view.unit.row == row:
+			view.knocked_until = _simulator.time + KNOCKBACK_TIME
+
+
+func _charge_text(at: Vector2, killed: int, blocked: bool) -> void:
+	var text := Burst.new()
+	text.pos = at
+	if blocked:
+		text.text = "Bị chặn!" + (" −%d" % killed if killed > 0 else "")
+		text.color = BLOCKED_TEXT_COLOR
+	else:
+		text.text = "Xung kích!" + (" −%d" % killed if killed > 0 else "")
+		text.color = CHARGE_TEXT_COLOR
+	_texts.append(text)
+
+
+## Dust while units run in (and wind streaks behind riders), then everything ages and fades.
+func _update_charges(delta: float) -> void:
+	if delta > 0.0 and _simulator.time >= BattleSimulator.CONTACT_TIME - CHARGE_LEAD:
+		for s in 2:
+			for view: UnitView in _views[s]:
+				if _is_charging(view) and _simulator.time >= view.next_dust:
+					view.next_dust = _simulator.time + DUST_EVERY
+					_kick_dust(view)
+	for list in [_dust, _rings, _texts]:
+		for item in list:
+			item.age += delta
+	for puff in _dust:
+		puff.pos += puff.velocity * delta
+	_dust = _dust.filter(func(d: Dust) -> bool: return d.age < DUST_LIFE)
+	_rings = _rings.filter(func(r: Burst) -> bool: return r.age < RING_LIFE)
+	_texts = _texts.filter(func(t: Burst) -> bool: return t.age < FLOAT_LIFE)
+
+
+## Running forward at the other side once the lines close (the charge pose, _draw_unit).
+func _is_charging(view: UnitView) -> bool:
+	if not view.unit.is_active() or _is_duelist(view.unit):
+		return false
+	var target := _target_x(view)
+	return absf(view.pos.x - target) >= 1.0 and (target - view.pos.x) * _facing(view.screen_side) > 0.0
+
+
+func _kick_dust(view: UnitView) -> void:
+	var back := -_facing(view.screen_side)
+	var standing := view.figures.filter(func(f: Figure) -> bool: return f.state == Figure.State.STAND)
+	if standing.is_empty():
+		return
+	var figure: Figure = standing[_rng.randi() % standing.size()]
+	var puff := Dust.new()
+	puff.pos = view.pos + figure.offset + Vector2(back * 10.0, -2.0)
+	puff.velocity = Vector2(back * _rng.randf_range(20, 50), -_rng.randf_range(10, 30))
+	puff.radius = _rng.randf_range(3, 6)
+	_dust.append(puff)
+	if view.unit.data.is_cavalry:
+		var streak := Dust.new()
+		streak.streak = true
+		streak.pos = view.pos + figure.offset + Vector2(back * 24.0, -36.0 + _rng.randf_range(-8, 8))
+		streak.velocity = Vector2(back * 60.0, 0.0)
+		_dust.append(streak)
+
+
+func _draw_charges() -> void:
+	for puff in _dust:
+		var fade := 1.0 - puff.age / DUST_LIFE
+		if puff.streak:
+			var color := STREAK_COLOR
+			color.a *= fade
+			var length := 26.0 * fade
+			draw_line(puff.pos, puff.pos + Vector2(signf(puff.velocity.x) * length, 0), color, 2.0)
+		else:
+			var color := DUST_COLOR
+			color.a = 0.55 * fade
+			draw_circle(puff.pos, puff.radius * (1.0 + puff.age * 1.5), color)
+	for ring in _rings:
+		var t := ring.age / RING_LIFE
+		draw_arc(ring.pos, ring.radius * (0.3 + t), 0.0, TAU, 32, Color(1.0, 0.95, 0.8, 0.8 * (1.0 - t)), 3.0)
+	var font := get_theme_default_font()
+	for text in _texts:
+		var t := text.age / FLOAT_LIFE
+		var color := text.color
+		color.a = clampf((1.0 - t) * 2.0, 0.0, 1.0)
+		var width := font.get_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, FLOAT_SIZE).x
+		var at := text.pos + Vector2(-width * 0.5, -FLOAT_RISE * t)
+		draw_string_outline(font, at, text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, FLOAT_SIZE, 4,
+				Color(0.15, 0.1, 0.05, color.a))
+		draw_string(font, at, text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, FLOAT_SIZE, color)
+
+
 func _add_projectile(kind: StringName, from: Vector2, to: Vector2, delay: float, duration: float) -> void:
 	var projectile := Projectile.new()
 	projectile.kind = kind
@@ -551,6 +722,7 @@ func _draw() -> void:
 		_draw_projectile(projectile)
 	for effect in _effects:
 		_draw_effect(effect)
+	_draw_charges()
 
 
 ## Sky, drifting clouds, far mountains and the field; the kingdom's walls behind the player when
@@ -602,6 +774,8 @@ func _draw_unit(view: UnitView) -> void:
 	var fighting := _simulator.is_melee_started() and absf(view.pos.x - _target_x(view)) < 1.0 \
 			and not _is_in_side_zone(view.unit) and absf(view.lane_y - view.lane_target) < 2.0
 	var running := absf(view.pos.x - _target_x(view)) >= 1.0
+	# M21a: running forward once the lines close (or riding round) is a charge, drawn leaning in.
+	var charging := running and _simulator.time >= BattleSimulator.CONTACT_TIME - CHARGE_LEAD and _is_charging(view)
 	if _is_duelist(view.unit) and _duelling():
 		# Riding all the time; striking whenever the two are close.
 		fighting = _duel_gap() < CLASH_GAP * DUEL_STRIKE_GAP
@@ -628,6 +802,8 @@ func _draw_unit(view: UnitView) -> void:
 				var state := &"stand"
 				if cheering:
 					state = &"cheer"
+				elif charging:
+					state = &"charge"
 				elif running:
 					state = &"walk"
 				elif fighting or shooting:
@@ -637,7 +813,8 @@ func _draw_unit(view: UnitView) -> void:
 				if figure == leader:
 					GameArt.draw_aura(self, sprite_id, foot, SPRITE_SCALE, side.general_stars, _clock)
 				elif shooting and not fighting and not running and not cheering:
-					frame = 0 if _simulator.time - view.last_volley < SHOT_POSE_TIME * 0.5 else 1
+					# Full draw, the loose, then back at rest (attack frames 1–3, M21a).
+					frame = 1 + mini(2, int((_simulator.time - view.last_volley) / SHOT_POSE_TIME * 3.0))
 				_draw_sprite(sprite_id, foot, 0.0, facing, state, frame, 0.0, figure_tints)
 				if figure == leader:
 					GameArt.draw_aura_sparks(self, sprite_id, foot, SPRITE_SCALE, side.general_stars, _clock)

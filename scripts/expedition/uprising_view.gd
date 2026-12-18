@@ -46,7 +46,7 @@ func _draw() -> void:
 			var a := at + Vector2(maxi(side.x, 0), maxi(side.y, 0)) * tile
 			var b := a + (Vector2(0, tile.y) if side.x != 0 else Vector2(tile.x, 0))
 			draw_line(a, b, EDGE, EDGE_WIDTH)
-	var frame := int(seconds * ANIM_FPS) % GameArt.UNIT_FRAMES
+	var frame := GameArt.anim_frame(BANDIT_SPRITE, seconds * ANIM_FPS)
 	var bandit_tints := GameArt.unit_tints(RaidSystem.BANDIT_COLOR)
 	for index in [cells.size() / 2, 0, cells.size() - 1]:
 		var foot := BoardView.cell_to_local(cells[index]) + Vector2(tile.x * 0.5, tile.y * 0.85)

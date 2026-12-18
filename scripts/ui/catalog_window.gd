@@ -19,6 +19,8 @@ var _selected: StringName = &""
 var _picture_box: CenterContainer
 var _name_label: Label
 var _details: Label
+## Extra controls under the details, filled by _fill_extra (the recruit window's UnitCard, M21a).
+var _extra: VBoxContainer
 ## Requirements, cost and effects as icons (RequirementView, M16c), filled by _fill_requirements.
 var _requirements: RequirementView
 var _reason: Label
@@ -78,6 +80,8 @@ func build_catalog(title: String, categories: Array[String], action_text: String
 	detail.add_child(_name_label)
 	_details = _label("", 14)
 	detail.add_child(_details)
+	_extra = VBoxContainer.new()
+	detail.add_child(_extra)
 	_requirements = RequirementView.new()
 	detail.add_child(_requirements)
 	_reason = _label("", 14)
@@ -135,6 +139,9 @@ func refresh() -> void:
 	for child in _picture_box.get_children():
 		_picture_box.remove_child(child)
 		child.queue_free()
+	for child in _extra.get_children():
+		_extra.remove_child(child)
+		child.queue_free()
 	if _selected == &"":
 		_name_label.text = ""
 		_details.text = ""
@@ -146,6 +153,7 @@ func refresh() -> void:
 	_name_label.text = _entry_name(_selected)
 	_name_label.add_theme_color_override("font_color", _title_color(_selected))
 	_details.text = _entry_details(_selected)
+	_fill_extra(_selected, _extra)
 	_requirements.clear()
 	_fill_requirements(_selected, _requirements)
 	var reason := _block_reason(_selected)
@@ -199,6 +207,11 @@ func _entry_details(_id: StringName) -> String:
 
 
 ## Requirements (✓ / ✗), cost chips and effects of the entry; empty by default.
+## Optional controls under the details text.
+func _fill_extra(_id: StringName, _box: VBoxContainer) -> void:
+	pass
+
+
 func _fill_requirements(_id: StringName, _view: RequirementView) -> void:
 	pass
 

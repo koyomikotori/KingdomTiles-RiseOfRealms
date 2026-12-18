@@ -75,22 +75,26 @@ func _picture(id: StringName) -> Control:
 
 func _entry_details(id: StringName) -> String:
 	var unit := _state.units[id]
+	# Stats, rules and counters are on the UnitCard below (M21a).
 	var lines: Array[String] = [
-		"%s · %s · %d lính/đơn vị · Sĩ khí %d" % [UnitData.ROW_NAMES[unit.row], UnitData.ATTACK_KIND_NAMES[unit.attack_kind],
-				unit.squad_size, unit.morale],
-		"Cận chiến %d · Phòng thủ %d · Giáp %d · Xung kích %d" % [unit.melee_attack, unit.melee_defense, unit.armor,
-				unit.charge_attack],
+		"%s · %s · %d lính/đơn vị" % [UnitData.ROW_NAMES[unit.row], UnitData.ATTACK_KIND_NAMES[unit.attack_kind],
+				unit.squad_size],
 	]
 	if unit.attack_kind == UnitData.AttackKind.BOW:
-		lines.append("Bắn xa %d · Nạp tên %s giây" % [unit.range_attack, str(unit.reload_time)])
-	elif unit.attack_kind == UnitData.AttackKind.GUN:
-		lines.append("Bắn xa %d · Chỉ nã 1 loạt đầu trận%s" % [unit.range_attack,
-				", trúng mọi hàng" if unit.volley_all_rows else ""])
-	var special := _special_rules(unit)
-	if special != "":
-		lines.append(special)
+		lines.append("Nạp tên %s giây" % str(unit.reload_time))
 	lines.append("Đang có %d đơn vị · %d lính." % [_state.army.count_squads(id), _state.army.count_soldiers(id)])
 	return "\n".join(lines)
+
+
+func _fill_extra(id: StringName, box: VBoxContainer) -> void:
+	var card := UnitCard.new()
+	card.setup(_state.units[id], _player_units())
+	box.add_child(card)
+
+
+## Every unit the kingdom can recruit (the card's yardstick).
+func _player_units() -> Array:
+	return _state.units.values()
 
 
 func _fill_requirements(id: StringName, view: RequirementView) -> void:
@@ -110,24 +114,6 @@ func _fill_requirements(id: StringName, view: RequirementView) -> void:
 	view.header("Chi phí")
 	view.costs(_state.recruit_cost(unit.unit_id), _state.stockpile)
 	view.amounts("Nuôi mỗi lượt:", unit.upkeep)
-
-
-## The unit's own battle rules (GDD §8, M13), or "".
-func _special_rules(unit: UnitData) -> String:
-	var parts: Array[String] = []
-	if unit.is_cavalry:
-		parts.append("Kỵ binh: xung kích mạnh, sợ thương binh")
-	if unit.charge_resist > 0.0:
-		parts.append("Chống xung kích %d%%, đánh mạnh hơn vào kỵ binh" % roundi(unit.charge_resist * 100))
-	if unit.armor_pierce > 0.0:
-		parts.append("Xuyên giáp %d%%" % roundi(unit.armor_pierce * 100))
-	if unit.melee_after_volley:
-		parts.append("Bắn xong tiến lên hàng trước cận chiến")
-	if unit.charge_after_volleys > 0:
-		parts.append("Bắn %d loạt rồi xông vào cận chiến" % unit.charge_after_volleys)
-	if unit.steadfast:
-		parts.append("Tĩnh tâm: không mất nhuệ khí khi tướng ngã, miễn nhiễm mưu kế hạ nhuệ khí")
-	return " · ".join(parts)
 
 
 func _block_reason(id: StringName) -> String:

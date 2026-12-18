@@ -21,12 +21,17 @@ const PORTRAIT_POOL_DIR := "res://assets/portraits/pool/"
 ## Sprite sheet layers (tools/art/battle_art.py LAYER_SUFFIXES): base in full color, then grays
 ## tinted with the side's color, the officer's hair color and accent color.
 const LAYERS: Array[String] = ["", "_team", "_hair", "_accent"]
-## Rows of every unit sprite sheet, top to bottom (tools/art/battle_art.py STATES); 2 frames each.
-const UNIT_STATES: Array[StringName] = [&"stand", &"walk", &"attack", &"fall", &"cheer"]
-const UNIT_FRAMES := 2
-## Officer sheets (general_… / advisor_…_t<tier>, M16g) have this many frames per state, played
-## over the same loop time as the soldiers' UNIT_FRAMES (anim_frame).
+## Rows of every soldier sprite sheet, top to bottom (tools/art/battle_art.py UNIT_STATES, M21a):
+## the charge row comes last; officer sheets stop before it (OFFICER_ROWS) and show a charge as a
+## walk. Soldier sheets have UNIT_FRAMES columns: 4 drawn attack frames, the other states 2
+## drawings shown twice.
+const UNIT_STATES: Array[StringName] = [&"stand", &"walk", &"attack", &"fall", &"cheer", &"charge"]
+const UNIT_FRAMES := 4
+const OFFICER_ROWS := 5
+## Officer sheets (general_… / advisor_…_t<tier>, M16g) have this many frames per state.
 const OFFICER_FRAMES := 4
+## A beat (anim_frame) = one of the 2 drawings a state had before M21a: callers count beats.
+const BEAT_FRAMES := 2
 ## Officers' looks by stars: 1–2★, 3–4★, 5–6★ (tools/art/battle_art.py OFFICER_TIERS).
 const OFFICER_TIER_SUFFIXES: Array[String] = ["_t1", "_t2", "_t3"]
 ## The aura under officers from this many stars (M16g): a soft glow at 5★, gold with rising
@@ -191,15 +196,24 @@ static func foot_sprite(look: OfficerLook, weapon_type: StringName = &"", stars:
 
 ## Frames per state in this sprite's sheet.
 static func frames_of(sprite_id: StringName) -> int:
+	return OFFICER_FRAMES if is_officer_sheet(sprite_id) else UNIT_FRAMES
+
+
+## Rows in this sprite's sheet: officers have no charge row.
+static func rows_of(sprite_id: StringName) -> int:
+	return OFFICER_ROWS if is_officer_sheet(sprite_id) else UNIT_STATES.size()
+
+
+static func is_officer_sheet(sprite_id: StringName) -> bool:
 	var id := String(sprite_id)
-	return OFFICER_FRAMES if id.right(3) in OFFICER_TIER_SUFFIXES or id.begins_with("npc_") else UNIT_FRAMES
+	return id.right(3) in OFFICER_TIER_SUFFIXES or id.begins_with("npc_")
 
 
 ## The frame to show `beat` beats into a loop, a beat being one soldier frame (callers count
 ## seconds × their frames per second): officers step through their extra frames in the same time.
 static func anim_frame(sprite_id: StringName, beat: float) -> int:
 	var frames := frames_of(sprite_id)
-	return int(beat * frames / UNIT_FRAMES) % frames
+	return int(beat * frames / BEAT_FRAMES) % frames
 
 
 ## The 5–6★ aura (M16g) under an officer whose sprite stands on `foot`, `art_scale` × the art and
@@ -259,7 +273,7 @@ static func draw_unit(canvas: CanvasItem, sprite_id: StringName, foot: Vector2, 
 	var base := unit_sheet(sprite_id)
 	if base == null:
 		return
-	var region := unit_frame(base, state, frame, frames_of(sprite_id))
+	var region := unit_frame(base, state, frame, frames_of(sprite_id), rows_of(sprite_id))
 	var rect := Rect2(Vector2(-region.size.x * 0.5, -region.size.y), region.size)
 	canvas.draw_set_transform(foot, rotation, scale)
 	canvas.draw_texture_rect_region(base, rect, region, Color.WHITE.darkened(darken))
@@ -272,10 +286,15 @@ static func draw_unit(canvas: CanvasItem, sprite_id: StringName, foot: Vector2, 
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-## The region of `sheet` (with `frames` frames per state) holding `frame` of `state`.
-static func unit_frame(sheet: Texture2D, state: StringName, frame: int, frames: int = UNIT_FRAMES) -> Rect2:
-	var size := sheet.get_size() / Vector2(frames, UNIT_STATES.size())
-	return Rect2(Vector2(frame % frames, maxi(0, UNIT_STATES.find(state))) * size, size)
+## The region of `sheet` (with `frames` frames per state and `rows` states) holding `frame` of
+## `state`; a state past the sheet's rows (an officer's charge) shows the walk.
+static func unit_frame(sheet: Texture2D, state: StringName, frame: int, frames: int = UNIT_FRAMES,
+		rows: int = UNIT_STATES.size()) -> Rect2:
+	var size := sheet.get_size() / Vector2(frames, rows)
+	var row := UNIT_STATES.find(state)
+	if row < 0 or row >= rows:
+		row = 1 if row >= rows else 0
+	return Rect2(Vector2(frame % frames, row) * size, size)
 
 
 ## Battlefield pieces: &"mountains", &"cloud", &"ground", &"town", &"camp" (+ &"camp_team").

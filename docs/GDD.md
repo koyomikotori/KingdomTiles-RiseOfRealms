@@ -1665,7 +1665,7 @@ Mục tiêu: làm sâu vòng chơi chính (đặt đất và trận đánh), kh�
 ### 45e. M20e trở đi: xem §46
 Bản nháp nội tại / cây kỹ năng tướng đã gộp vào thiết kế tổng **§46 Tướng sĩ v2** (cả tướng lẫn mưu sĩ).
 
-## 46. Tướng sĩ v2: bản sắc và xây dựng (đã duyệt; M20e–g xong, chờ chơi thử)
+## 46. Tướng sĩ v2: bản sắc và xây dựng (đã duyệt; M20e–g đã merge)
 
 ### 46.1 Mục tiêu và nguyên tắc
 - Tướng và mưu sĩ có giá trị nhờ **bản sắc** (nội tại riêng, không đổi) và **xây dựng** (chọn nâng gì), không phải nhờ số sao. (Đã bàn: không làm hệ "duyên / hợp kích".)
@@ -1781,3 +1781,25 @@ Bản nháp nội tại / cây kỹ năng tướng đã gộp vào thiết kế 
 - Số liệu từng nút (chốt khi làm từng đợt, cân bằng sau khi chơi thử).
 - Icon: vẽ bằng script pixel art (như icon thành tựu) hay dùng SpriteCook.
 - Ứng viên chiêu hiền có cho xem trước nội tại không (đề xuất: có, để chọn người theo build).
+
+## 47. Đợt 5: Chiều sâu (M21a–g, 18/12/2026)
+
+Người chơi chọn cả bốn mảng: nội chính, mục tiêu ngắn hạn, tướng sĩ có tình cảm, chiến trường. Thứ tự và phạm vi ở `docs/feature_ideas.md` (Đợt 5). Đã chốt chung:
+- Dân số và lòng dân ở mức nhẹ: dân số tăng sản lượng và chỗ cho quân, lòng dân ảnh hưởng nổi loạn và sản lượng; công trình không cần nhân công.
+- Trung thành thấp chỉ giảm sức (chỉ số / kinh nghiệm), không ai bỏ đi.
+- Không làm máy công thành, phong tước tướng sĩ, tuổi / hậu duệ.
+
+### 47a Trận đánh rõ ràng (M21a) — đã làm, chờ chơi thử
+- **Nguyên tắc (góp ý người chơi):** không thêm gợi ý của quân sư hay lời khuyên; chỉ hiện số liệu thật của game, gọn. Về sau có thể bỏ bớt gợi ý và thông tin trùng để người chơi khỏi bội thực.
+- **Hoạt ảnh:** trạng thái *đánh* lên 4 khung, riêng theo loại: kiếm chém vòng cung, thương / trường thương đâm dài, đao thuẫn đập khiên rồi chém, cung kéo dây – thả, nỏ ngắm – bắn – quay nạp, hỏa thương ngắm – khói, võ tăng xoay gậy, gậy đạo tặc giáng; kỵ binh phi nước đại, ngựa chồm khi đâm; pháo giật lùi. Thêm trạng thái **xung phong** (chạy nghiêng người, giơ vũ khí) dùng khi đơn vị lao vào giao chiến. Mọi bảng hình lính 4 khung × 6 trạng thái (đứng, đi, đánh, ngã, reo, xung phong); các trạng thái khác giữ 2 hình, mỗi hình hai khung. Hình tướng sĩ giữ nguyên.
+- **Xung kích:** khi xung phong có vệt bụi phía sau (kỵ binh thêm vệt gió); lúc va chạm có vòng sóng chấn + bụi tung, lính địch trúng xung kích bị hất xa hơn thường. Chữ nổi "Xung kích! −N" (N = lính địch ngã vì cú xung kích); đâm vào đơn vị chống xung kích (thương binh) thì "Bị chặn!".
+- **Thẻ lính khi tuyển:** thanh chỉ số so với loại mạnh nhất trong game (cận chiến, phòng thủ, giáp, xung kích, tầm bắn / sức bắn, sĩ khí), nhãn vai trò (Chống kỵ, Phá giáp, Xung kích, Bắn xa, Bắn mọi hàng, Kỵ binh, Tĩnh tâm…) và dòng "Mạnh với / Yếu với" tính từ luật thật (chống xung kích, xuyên giáp, kỵ binh đánh vòng…), không viết tay.
+- **Báo cáo sau trận:** mỗi loại lính hai bên thêm lính địch hạ được chia theo cận chiến / bắn / xung kích / mưu kế; đánh dấu đơn vị hạ nhiều địch nhất. Không có dòng gợi ý.
+- Không làm: xem trước trận, bảng khắc chế riêng, rung màn hình.
+- **Đã làm:** chữ "Xung kích!" chỉ hiện cho kỵ binh (và kỵ binh đánh vòng); bộ binh xông vào chỉ tung bụi và vòng sóng nhỏ, để lúc hai hàng chạm nhau không ngập chữ. "Bị chặn!" hiện cho mọi cú xung kích vào đơn vị chống xung kích. Lính trúng xung kích bị hất xa ×1,9 trong 0,8 giây. Cung thủ bắn: khung 1 kéo căng, 2 vừa thả, 3 nghỉ. Tướng (bảng hình riêng) khi xung phong vẫn dùng dáng đi.
+### 47b Địa hình và thời tiết trận (M21b) — chưa bàn
+### 47c Chiếu chỉ, Danh vọng, tước vị (M21c) — chưa bàn
+### 47d Quốc sách (M21d) — chưa bàn
+### 47e Nghiên cứu kỹ thuật và Kỳ quan (M21e) — chưa bàn
+### 47f Trung thành, Duyên phận, Tâm nguyện (M21f) — chưa bàn
+### 47g Dân số và lòng dân (M21g) — chưa bàn

@@ -43,8 +43,10 @@ class Unit:
 	var next_volley_at := 0.0
 	## Arrow volleys shot so far (UnitData.charge_after_volleys, M16f).
 	var volleys := 0
-	## Enemy soldiers this unit has taken down.
+	## Enemy soldiers this unit has taken down, and the same split by how (M21a): &"melee",
+	## &"ranged", &"charge" (BattleSimulator.KILL_KINDS).
 	var kills := 0.0
+	var kills_by: Dictionary[StringName, float] = {&"melee": 0.0, &"ranged": 0.0, &"charge": 0.0}
 	## How many 25% casualty steps have already cost morale.
 	var morale_steps := 0
 	## M20c (GDD §45c): morale at the start of the battle (what resting brings it back to), the
@@ -179,6 +181,8 @@ var fire_power := 0.0
 var linked_chance := 0.0
 ## Stratagem id -> times used this battle (BattleSimulator).
 var stratagem_used: Dictionary[StringName, int] = {}
+## Enemy soldiers this side's stratagems took down (M21a, the battle report).
+var stratagem_kills := 0.0
 
 
 func _init(p_display_name: String) -> void:
