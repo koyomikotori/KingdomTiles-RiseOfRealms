@@ -167,20 +167,28 @@ func origin() -> StringName:
 ## officers change (new ones gain XP faster too).
 func _apply_origin() -> void:
 	var emperor := origin() == RulerOrigin.EMPEROR
-	diplomacy.origin_chance = RulerOrigin.DIPLOMACY_CHANCE if emperor else 0.0
-	diplomacy.origin_price = RulerOrigin.TRADE_PRICE if emperor else 0.0
 	army.xp_rate = 1.0 + (RulerOrigin.SQUAD_XP if origin() == RulerOrigin.WARLORD else 0.0)
-	var officer_rate := 1.0 + (RulerOrigin.OFFICER_XP if emperor else 0.0)
+	# Bác học (M20f): every officer learns faster.
+	var officer_rate := 1.0 + (RulerOrigin.OFFICER_XP if emperor else 0.0) + advisors.passive_amount(AdvisorPassive.SCHOLAR)
 	for general in generals.generals:
 		general.xp_rate = officer_rate
 	for advisor in advisors.advisors:
 		advisor.xp_rate = officer_rate
+	_sync_advisors()
 
 
-## The diplomacy advisor's skill lives in Diplomacy (its rules use it); keep it current.
+## The diplomacy advisor's skill lives in Diplomacy (its rules use it); keep it current. The
+## advisors' tree and passives (M20f) add to the chances, prices, wariness and relations there,
+## and to the black market's prices.
 func _sync_advisors() -> void:
+	var emperor := origin() == RulerOrigin.EMPEROR
 	diplomacy.envoy = advisors.post_stat(&"diplomacy")
 	diplomacy.gift_bonus = advisors.post_effect(&"diplomacy", &"relation_gain")
+	diplomacy.origin_chance = (RulerOrigin.DIPLOMACY_CHANCE if emperor else 0.0) + advisors.diplomacy_chance()
+	diplomacy.origin_price = (RulerOrigin.TRADE_PRICE if emperor else 0.0) + advisors.trade_price()
+	diplomacy.wariness_cut = advisors.wariness_cut()
+	diplomacy.set_persuasion(advisors.persuasion())
+	black_market.discount = advisors.passive_amount(AdvisorPassive.MERCHANT)
 
 
 ## A new game's stockpile (KingdomState.STARTING_RESOURCES). The kingdom scene calls it for new
@@ -448,6 +456,10 @@ func build(building_id: StringName, origin: Vector2i) -> BuildRules.Result:
 			has_free_builder())
 	if result == BuildRules.Result.OK:
 		game_stats.add("buildings_built")
+		# Đốc công (M20f): fewer turns.
+		var cell := board.get_cell(origin)
+		if advisors.build_turn_cut() > 0 and cell.building_turns > 1:
+			board.set_construction(origin, maxi(1, cell.building_turns - advisors.build_turn_cut()), false)
 	if result == BuildRules.Result.OK and instant_construction:
 		finish_construction(origin)
 	return result
@@ -638,7 +650,7 @@ func check_building_upgrade(origin: Vector2i) -> UpgradeResult:
 
 ## Turns the next upgrade of the building at `origin` takes.
 func building_upgrade_turns(origin: Vector2i) -> int:
-	return BuildingData.upgrade_turns(board.get_building_level(origin) + 1)
+	return maxi(1, BuildingData.upgrade_turns(board.get_building_level(origin) + 1) - advisors.build_turn_cut())
 
 
 ## Pays and starts the upgrade; the building stops working and reaches the next level after
@@ -779,7 +791,7 @@ func check_castle_upgrade() -> CastleResult:
 
 ## Turns the castle's next upgrade takes: the new level + 1.
 func castle_upgrade_turns() -> int:
-	return castle_level + 2
+	return maxi(1, castle_level + 2 - advisors.build_turn_cut())
 
 
 ## Pays and starts the castle's upgrade; it keeps the current level's limits until it is finished
@@ -930,8 +942,12 @@ func origin_upkeep_discount() -> Dictionary[StringName, int]:
 func advisor_yield_bonus() -> Dictionary[StringName, int]:
 	var bonus: Dictionary[StringName, int] = {}
 	if buildings_supplied:
-		bonus = Advisors.share_of(Economy.buildings_yield(board, buildings),
-				advisors.post_stat(&"admin") * Advisors.ADMIN_YIELD + advisors.post_effect(&"admin", &"admin_yield"))
+		var made := Economy.buildings_yield(board, buildings)
+		bonus = Advisors.share_of(made, advisors.post_stat(&"admin") * Advisors.ADMIN_YIELD
+				+ advisors.post_effect(&"admin", &"admin_yield") + advisors.reclaim_share())
+		# Trị thủy (M20f): more food.
+		var food: Dictionary[StringName, int] = {&"food": made.get(&"food", 0)}
+		Economy.add_into(bonus, Advisors.share_of(food, advisors.passive_amount(AdvisorPassive.WATER_MASTER)))
 	return bonus
 
 
@@ -954,7 +970,7 @@ func upkeep_discount() -> Dictionary[StringName, int]:
 	var base := army.get_upkeep(units)
 	Economy.add_into(base, generals.get_upkeep())
 	return Advisors.share_of(base, advisors.post_stat(&"admin") * Advisors.ADMIN_UPKEEP
-			+ advisors.post_effect(&"admin", &"upkeep_cut"))
+			+ advisors.post_effect(&"admin", &"upkeep_cut") + advisors.upkeep_cut())
 
 
 ## Every building's upkeep at its level (BuildingData.upkeep_at).
@@ -1363,8 +1379,10 @@ const RESET_SCROLLS := 1
 enum ResetResult { OK, EMPTY, NO_SCROLLS }
 
 
-func check_tree_reset(general: General) -> ResetResult:
-	if GeneralTree.spent(general) <= 0:
+## Generals (GeneralTree) and advisors (AdvisorTree, M20f).
+func check_tree_reset(officer: Officer) -> ResetResult:
+	var spent := GeneralTree.spent(officer) if officer is General else AdvisorTree.spent(officer as Advisor)
+	if spent <= 0:
 		return ResetResult.EMPTY
 	if scrolls < RESET_SCROLLS:
 		return ResetResult.NO_SCROLLS
@@ -1372,18 +1390,25 @@ func check_tree_reset(general: General) -> ResetResult:
 
 
 ## Spends the scroll and refunds the tree; nothing changes unless OK.
-func reset_tree(general: General) -> ResetResult:
-	var result := check_tree_reset(general)
+func reset_tree(officer: Officer) -> ResetResult:
+	var result := check_tree_reset(officer)
 	if result == ResetResult.OK:
 		scrolls -= RESET_SCROLLS
-		GeneralTree.reset(general)
-		generals.changed.emit()
+		if officer is General:
+			GeneralTree.reset(officer)
+			generals.changed.emit()
+		else:
+			AdvisorTree.reset(officer as Advisor)
+			advisors.changed.emit()
 	return result
 
 
-## Raises a node of `general`'s tree with one level point (GeneralTree.raise).
-func raise_tree(general: General, node: StringName) -> GeneralTree.Result:
-	var result := GeneralTree.raise(general, node)
+## Raises a node of an officer's tree with one level point (GeneralTree.raise / Advisors.raise_tree).
+## Returns the tree's Result as an int (OK = 0 for both).
+func raise_tree(officer: Officer, node: StringName) -> int:
+	if officer is Advisor:
+		return advisors.raise_tree(officer as Advisor, node)
+	var result := GeneralTree.raise(officer as General, node)
 	if result == GeneralTree.Result.OK:
 		generals.changed.emit()
 	return result
@@ -1446,7 +1471,7 @@ func _thank_for_expedition() -> void:
 func create_kingdom_side(enemy_clan: StringName, defending: bool = true) -> BattleSide:
 	var side := RaidSystem.create_kingdom_side(self)
 	generals.lead(side, board, defending)
-	advisors.assist(side)
+	advisors.assist(side, defending)
 	alliances.add_allies(side, enemy_clan, units)
 	return side
 

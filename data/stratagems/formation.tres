@@ -8,5 +8,6 @@ stratagem_id = &"formation"
 display_name = "Bày trận"
 description = "Hàng đầu dàn thế trận vững chắc."
 target = 4
+trigger = 0
 defense_base = 0.05
 defense_per_point = 0.01

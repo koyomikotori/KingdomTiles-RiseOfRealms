@@ -504,6 +504,12 @@ func _spawn_stratagem(event: Dictionary) -> void:
 		targets = [targets[0]]
 	elif stratagem.target == StratagemData.Target.ENEMY_RANGED:
 		targets = targets.filter(func(v: UnitView) -> bool: return v.unit.data.is_ranged())
+	elif stratagem.target == StratagemData.Target.ENEMY_REAR:
+		var rear := _simulator.record.sides[target_side].rear_row()
+		targets = targets.filter(func(v: UnitView) -> bool: return v.unit.row == rear)
+	elif stratagem.target == StratagemData.Target.OWN_FRONT:
+		var front := _simulator.record.sides[target_side].front_row()
+		targets = targets.filter(func(v: UnitView) -> bool: return v.unit.row == front)
 	for view in targets:
 		for i in 4:
 			var spot := view.pos + Vector2(-_facing(view.screen_side) * _rng.randf_range(0, 80), _rng.randf_range(-30, 10))

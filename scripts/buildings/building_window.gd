@@ -600,6 +600,8 @@ func _advisor_row(advisor: Advisor, extra: String, buttons: Array, cost: Diction
 		names.append(stratagem.display_name if stratagem != null else String(id))
 	var text := "Mưu sĩ %s %s · Nội chính %d · Ngoại giao %d · Mưu lược %d\nMưu kế: %s" % [advisor.name,
 			advisor.star_text(), advisor.admin, advisor.diplomacy, advisor.strategy, ", ".join(names)]
+	text += "\nNội tại %s: %s" % [AdvisorPassive.passive_name(advisor.passive),
+			AdvisorPassive.describe(advisor.passive, advisor.passive_rank())]
 	return _candidate_row(advisor, text, extra, buttons, cost, upkeep)
 
 

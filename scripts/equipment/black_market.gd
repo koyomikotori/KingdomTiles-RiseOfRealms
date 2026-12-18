@@ -32,6 +32,8 @@ const SCROLL_PRICE: Dictionary[StringName, int] = {&"food": 150, &"ore": 30, &"h
 ## Selling pays this many times Equipment.dismantle_value (rounded up, always more than dismantling).
 const SELL_FACTOR := 1.5
 
+## Share off every price when the offers are laid out (an advisor's Phú thương, set by KingdomState).
+var discount := 0.0
 ## Offers while the merchant is here: {"item": Item or null (a scroll), "cost": amounts, "sold": bool}.
 var offers: Array[Dictionary] = []
 var refreshes_left := 0
@@ -204,11 +206,19 @@ func _stock(equipment: Equipment) -> void:
 	offers.clear()
 	for i in SLOTS:
 		if rng.randf() < SCROLL_CHANCE:
-			offers.append({"item": null, "cost": SCROLL_PRICE.duplicate(), "sold": false})
+			offers.append({"item": null, "cost": _discounted(SCROLL_PRICE), "sold": false})
 			continue
 		var item := _create(equipment)
-		offers.append({"item": item, "cost": _price(item.rarity), "sold": false})
+		offers.append({"item": item, "cost": _discounted(_price(item.rarity)), "sold": false})
 	changed.emit()
+
+
+## A price less `discount` (Phú thương, M20f), each amount at least 1.
+func _discounted(cost: Dictionary) -> Dictionary[StringName, int]:
+	var result: Dictionary[StringName, int] = {}
+	for resource_id: StringName in cost:
+		result[resource_id] = maxi(1, roundi(cost[resource_id] * (1.0 - discount)))
+	return result
 
 
 ## A random item for an offer. A legendary not found yet and not already on offer is shown but stays

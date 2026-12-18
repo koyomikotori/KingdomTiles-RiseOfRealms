@@ -20,22 +20,19 @@ const STAT_MIN := 1
 const STAT_MAX := 10
 ## Advisors have three stats: their total is this many times a general's of the same stars.
 const STAT_TOTAL_FACTOR := 1.5
-## The stat total range by stars before STAT_TOTAL_FACTOR (the generals' ranges before M20e
-## narrowed theirs; advisors keep these until their own tree, M20f).
-const TOTALS: Dictionary[int, Vector2i] = {1: Vector2i(3, 5), 2: Vector2i(6, 8), 3: Vector2i(9, 11),
-		4: Vector2i(12, 14), 5: Vector2i(15, 17), 6: Vector2i(18, 20)}
 
 ## Nội chính, per point: production building yield, building and castle cost (less), army and
-## generals upkeep (less).
-const ADMIN_YIELD := 0.015
-const ADMIN_COST := 0.015
-const ADMIN_UPKEEP := 0.015
+## generals upkeep (less). Halved in M20f: the power moved to the tree.
+const ADMIN_YIELD := 0.0075
+const ADMIN_COST := 0.0075
+const ADMIN_UPKEEP := 0.0075
 ## Quân sự, per point of Mưu lược: morale and range attack for the kingdom's own units.
-const MILITARY_MORALE := 0.25
-const MILITARY_RANGE := 0.02
-## Each stratagem works with this chance at the start of a battle (+ per point of Mưu lược).
-const STRATAGEM_BASE_CHANCE := 0.25
-const STRATAGEM_CHANCE_PER_POINT := 0.025
+const MILITARY_MORALE := 0.125
+const MILITARY_RANGE := 0.01
+## Periodic stratagems (StratagemData.Trigger.PERIODIC) are tried every
+## BattleSimulator.PERIODIC_INTERVAL with this chance (+ per point of Mưu lược, Tinh thông, Thần toán).
+const PERIODIC_CHANCE := 0.25
+const PERIODIC_CHANCE_PER_POINT := 0.01
 ## The military advisor may be wounded only when the battle is lost; never killed.
 const WOUND_CHANCE := 0.5
 const WOUND_TURNS := 3
@@ -47,6 +44,8 @@ const WIN_XP := 30
 const ADVISOR_NAMES: Array[String] = ["Trí", "Mưu", "Luận", "Thông", "Hiền", "Tuệ", "Đoán", "Liêm", "Tri", "Kế",
 		"Lược", "Văn", "Học", "Sách", "Minh", "Đức"]
 
+const FIRE_ATTACK: StringName = &"fire_attack"
+
 var advisors: Array[Advisor] = []
 var ranks: Dictionary[int, GeneralRankData] = GeneralRankData.load_all()
 var stratagems: Dictionary[StringName, StratagemData] = StratagemData.load_all()
@@ -54,8 +53,8 @@ var stratagems: Dictionary[StringName, StratagemData] = StratagemData.load_all()
 var rng := RandomNumberGenerator.new()
 
 
-## A new random advisor: three stats summing to STAT_TOTAL_FACTOR × the rank's general total,
-## and `stars` different stratagems.
+## A new random advisor: three stats summing to STAT_TOTAL_FACTOR × the rank's general total, a
+## random passive and one innate stratagem (Hỏa công sư always knows Hỏa công).
 func generate(stars: int) -> Advisor:
 	var rank := ranks[clampi(stars, 1, ranks.size())]
 	var advisor := Advisor.new()
@@ -63,8 +62,7 @@ func generate(stars: int) -> Advisor:
 	advisor.look = OfficerLook.random(rng)
 	advisor.name = Officer.random_name(rng, advisor.look.is_female(), ADVISOR_NAMES)
 	GameArt.assign_portrait(advisor)
-	var range_of: Vector2i = TOTALS[rank.stars]
-	var total := clampi(roundi(rng.randi_range(range_of.x, range_of.y) * STAT_TOTAL_FACTOR),
+	var total := clampi(roundi(rng.randi_range(rank.total_min, rank.total_max) * STAT_TOTAL_FACTOR),
 			STAT_MIN * 3, STAT_MAX * 3)
 	var stats := [STAT_MIN, STAT_MIN, STAT_MIN]
 	for i in total - STAT_MIN * 3:
@@ -76,12 +74,11 @@ func generate(stars: int) -> Advisor:
 	advisor.admin = stats[0]
 	advisor.diplomacy = stats[1]
 	advisor.strategy = stats[2]
-	var pool: Array[StringName] = []
-	pool.assign(stratagems.keys())
-	pool.sort()
-	for i in mini(advisor.stars, pool.size()):
-		advisor.stratagems.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
-	advisor.stratagems.sort()
+	advisor.passive = AdvisorPassive.random(rng)
+	var pool := AdvisorTree.stratagem_ids()
+	advisor.innate = FIRE_ATTACK if advisor.passive == AdvisorPassive.FIRE_MASTER \
+			else pool[rng.randi_range(0, pool.size() - 1)]
+	advisor.stratagems.assign([advisor.innate])
 	return advisor
 
 
@@ -149,21 +146,21 @@ func post_effect(post_id: StringName, effect_id: StringName) -> float:
 	return advisor.item_effect(effect_id)
 
 
-## Adds one of the advisor's level points to a stat (STAT_IDS). False (nothing changes) without
-## points or when that stat is already at its cap (STAT_MAX, raised by limit breaks: Officer.stat_cap).
+## Adds one of the advisor's level points to a stat (STAT_IDS = the tree's roots). False (nothing
+## changes) without points or when that stat is already at its cap (STAT_MAX, raised by limit
+## breaks: Officer.stat_cap).
 func spend_point(advisor: Advisor, stat: StringName) -> bool:
 	if not can_spend_point(advisor, stat):
 		return false
-	advisor.points -= 1
-	match stat:
-		&"admin":
-			advisor.admin += 1
-		&"diplomacy":
-			advisor.diplomacy += 1
-		&"strategy":
-			advisor.strategy += 1
-	changed.emit()
-	return true
+	return raise_tree(advisor, stat) == AdvisorTree.Result.OK
+
+
+## Spends a level point on a tree node or root (AdvisorTree.raise with this rng).
+func raise_tree(advisor: Advisor, node: StringName) -> AdvisorTree.Result:
+	var result := AdvisorTree.raise(advisor, node, rng)
+	if result == AdvisorTree.Result.OK:
+		changed.emit()
+	return result
 
 
 func can_spend_point(advisor: Advisor, stat: StringName) -> bool:
@@ -183,16 +180,82 @@ static func describe_post(post_id: StringName, points: int) -> String:
 					roundi(points * Diplomacy.ENVOY_PRICE * 100), roundi(points * Diplomacy.ENVOY_CHANCE * 100),
 					roundi(points * Diplomacy.ENVOY_WARINESS * 100), roundi(points * Diplomacy.ENVOY_GIFT * 100)]
 		&"military":
-			return "Đang cộng: +%.1f sĩ khí, +%d%% tấn công tầm xa; mỗi mưu kế %d%% thành công đầu trận." % [
-					points * MILITARY_MORALE, roundi(points * MILITARY_RANGE * 100), roundi(stratagem_chance(points) * 100)]
+			return "Đang cộng: +%s sĩ khí, +%s%% tấn công tầm xa; mưu kế định kỳ %d%% mỗi lần thử." % [
+					GeneralPassive._number(points * MILITARY_MORALE), GeneralPassive._number(points * MILITARY_RANGE * 100),
+					roundi(periodic_chance(points) * 100)]
 	return ""
 
 
 func get_upkeep() -> Dictionary[StringName, int]:
 	var total: Dictionary[StringName, int] = {}
 	for advisor in advisors:
-		Economy.add_into(total, ranks[advisor.stars].upkeep)
+		var upkeep := ranks[advisor.stars].upkeep
+		if advisor.passive == AdvisorPassive.HONEST:  # Liêm chính
+			upkeep = upkeep.duplicate()
+			var off := share_of(upkeep, AdvisorPassive.HONEST_OWN_UPKEEP)
+			for resource_id in off:
+				upkeep[resource_id] -= off[resource_id]
+		Economy.add_into(total, upkeep)
 	return total
+
+
+# --- Passives and tree (M20f) ---------------------------------------------------------------
+
+## The amount of a passive from the advisors at home who can work: battle passives are read in
+## assist_officer instead. Biện tài needs the Ngoại giao post, Trị thủy the Nội chính post.
+func passive_amount(passive_id: StringName) -> float:
+	var total := 0.0
+	for advisor in advisors:
+		if advisor.passive != passive_id or not advisor.is_ready():
+			continue
+		if passive_id == AdvisorPassive.ELOQUENT and advisor.post != &"diplomacy":
+			continue
+		if passive_id == AdvisorPassive.WATER_MASTER and advisor.post != &"admin":
+			continue
+		total += AdvisorPassive.value(passive_id, advisor.passive_rank())
+	return total
+
+
+## The rank of a tree node of the working holder of `post_id` (0 without one).
+func post_rank(post_id: StringName, node: StringName) -> int:
+	var advisor := active(post_id)
+	return AdvisorTree.rank(advisor, node) if advisor != null else 0
+
+
+## Every proposal's extra chance (Biện sĩ, Biện tài).
+func diplomacy_chance() -> float:
+	return post_rank(&"diplomacy", AdvisorTree.ORATOR) * AdvisorTree.ORATOR_CHANCE \
+			+ passive_amount(AdvisorPassive.ELOQUENT)
+
+
+## Better trade prices (Thương thuyết).
+func trade_price() -> float:
+	return post_rank(&"diplomacy", AdvisorTree.NEGOTIATOR) * AdvisorTree.NEGOTIATOR_PRICE
+
+
+## Share of wariness taken away (Uy danh).
+func wariness_cut() -> float:
+	return AdvisorTree.PRESTIGE_WARINESS if post_rank(&"diplomacy", AdvisorTree.PRESTIGE) > 0 else 0.0
+
+
+## Lasting relation with every clan (Thuyết khách).
+func persuasion() -> int:
+	return AdvisorTree.PERSUADER_RELATION if post_rank(&"diplomacy", AdvisorTree.PERSUADER) > 0 else 0
+
+
+## Turns off constructions and upgrades (Đốc công).
+func build_turn_cut() -> int:
+	return AdvisorTree.FOREMAN_TURNS if post_rank(&"admin", AdvisorTree.FOREMAN) > 0 else 0
+
+
+## Extra share of production (Khai khẩn).
+func reclaim_share() -> float:
+	return post_rank(&"admin", AdvisorTree.RECLAIM) * AdvisorTree.RECLAIM_YIELD
+
+
+## Extra share off squads' and generals' upkeep (Tiết kiệm, Liêm chính).
+func upkeep_cut() -> float:
+	return post_rank(&"admin", AdvisorTree.THRIFT) * AdvisorTree.THRIFT_UPKEEP + passive_amount(AdvisorPassive.HONEST)
 
 
 ## End of a turn: wounds heal; the admin and diplomacy holders gain POST_TURN_XP. Returns the
@@ -237,16 +300,23 @@ func discounted(cost: Dictionary[StringName, int]) -> Dictionary[StringName, int
 # --- Battle (Quân sự) ----------------------------------------------------------------------
 
 ## Puts the working military advisor behind `side`: their bonuses on the kingdom's own units and
-## their stratagems, rolled by the simulator at the start of the battle.
-func assist(side: BattleSide) -> void:
+## their stratagems, used by the simulator during the battle (StratagemData.Trigger).
+## `defending`: a raid or invasion (Thiên văn).
+func assist(side: BattleSide, defending: bool = false) -> void:
 	var advisor := active(&"military")
 	if advisor == null:
 		return
-	assist_officer(side, advisor, advisor.stat_for(&"military"), post_effect(&"military", &"stratagem"))
+	assist_officer(side, advisor, advisor.stat_for(&"military"), post_effect(&"military", &"stratagem"), defending)
 
 
-## `advisor` follows `side` with `strategy` points (the kingdom's military advisor, or a clan's, M14h).
-func assist_officer(side: BattleSide, advisor: Advisor, strategy: int, stratagem_bonus: float) -> void:
+## `advisor` follows `side` with `strategy` points (the kingdom's military advisor, or a clan's,
+## M14h). Advisors nobody plays build their tree first (AdvisorTree.auto_build).
+func assist_officer(side: BattleSide, advisor: Advisor, strategy: int, stratagem_bonus: float,
+		defending: bool = false) -> void:
+	if not advisors.has(advisor):
+		var before := advisor.strategy
+		AdvisorTree.auto_build(advisor, AdvisorTree.enemy_points(advisor.stars), rng)
+		strategy += advisor.strategy - before
 	side.advisor_name = advisor.name
 	side.advisor_look = advisor.look
 	side.advisor_stars = advisor.stars
@@ -255,15 +325,32 @@ func assist_officer(side: BattleSide, advisor: Advisor, strategy: int, stratagem
 	for id in advisor.stratagems:
 		if stratagems.has(id):
 			side.stratagems.append(stratagems[id])
+	var passive_rank := advisor.passive_rank()
+	var passive := advisor.passive
+	side.periodic_chance = periodic_chance(strategy) + stratagem_bonus \
+			+ AdvisorTree.rank(advisor, AdvisorTree.MASTERY) * AdvisorTree.MASTERY_CHANCE \
+			+ (AdvisorPassive.value(passive, passive_rank) if passive == AdvisorPassive.CALCULATOR else 0.0)
+	side.periodic_uses = 1 + (AdvisorTree.DEEP_USES if AdvisorTree.has(advisor, AdvisorTree.DEEP) else 0)
+	side.situation_uses = 1 + (AdvisorPassive.DIVINE_EXTRA_USES if passive == AdvisorPassive.DIVINE_PLAN else 0)
+	side.situation_power = AdvisorPassive.value(passive, passive_rank) if passive == AdvisorPassive.DIVINE_PLAN else 0.0
+	side.fire_power = AdvisorPassive.value(passive, passive_rank) if passive == AdvisorPassive.FIRE_MASTER else 0.0
+	side.linked_chance = AdvisorTree.LINKED_CHANCE if AdvisorTree.has(advisor, AdvisorTree.LINKED) else 0.0
+	var morale := strategy * MILITARY_MORALE
+	if passive == AdvisorPassive.BENEVOLENT:  # Nhân đức
+		morale += AdvisorPassive.value(passive, passive_rank)
+	var defense := AdvisorPassive.value(passive, passive_rank) \
+			if passive == AdvisorPassive.ASTRONOMER and defending else 0.0  # Thiên văn
 	for unit in side.units:
 		if unit.ally != null:
 			continue
-		unit.morale += strategy * MILITARY_MORALE
+		unit.morale += morale
 		unit.range_mult += strategy * MILITARY_RANGE
+		unit.defense_mult += defense
 
 
-static func stratagem_chance(strategy: int) -> float:
-	return clampf(STRATAGEM_BASE_CHANCE + strategy * STRATAGEM_CHANCE_PER_POINT, 0.0, 1.0)
+## The chance of each periodic stratagem with `strategy` points of Mưu lược (before the tree).
+static func periodic_chance(strategy: int) -> float:
+	return clampf(PERIODIC_CHANCE + strategy * PERIODIC_CHANCE_PER_POINT, 0.0, 1.0)
 
 
 ## After a battle the military advisor followed on `side`: battle XP (more on a win); a lost

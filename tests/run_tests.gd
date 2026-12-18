@@ -61,6 +61,7 @@ const TEST_FILES := [
 	"res://tests/test_m20c_rows.gd",
 	"res://tests/test_m20d_skills.gd",
 	"res://tests/test_m20e_tree.gd",
+	"res://tests/test_m20f_advisors.gd",
 ]
 
 

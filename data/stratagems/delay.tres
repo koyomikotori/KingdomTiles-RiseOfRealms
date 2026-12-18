@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="StratagemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/advisors/stratagem_data.gd" id="1_strat"]
+
+[resource]
+script = ExtResource("1_strat")
+stratagem_id = &"delay"
+display_name = "Kế hoãn binh"
+description = "Lui nửa bước, chỉnh đốn hàng ngũ cho quân lấy lại hơi."
+target = 3
+trigger = 2
+situation = &"front_half"
+morale_base = 1.5
+morale_per_point = 0.2

@@ -168,6 +168,17 @@ var strategy := 0
 ## Extra stratagem chance from the advisor's items (M12e).
 var stratagem_bonus := 0.0
 var stratagems: Array[StratagemData] = []
+## Set by Advisors.assist_officer (M20f): the chance of each periodic stratagem per try, how many
+## times a periodic / situational stratagem may be used, situational and Hỏa công power (share
+## added), and Liên hoàn kế's chance.
+var periodic_chance := 0.0
+var periodic_uses := 1
+var situation_uses := 1
+var situation_power := 0.0
+var fire_power := 0.0
+var linked_chance := 0.0
+## Stratagem id -> times used this battle (BattleSimulator).
+var stratagem_used: Dictionary[StringName, int] = {}
 
 
 func _init(p_display_name: String) -> void:

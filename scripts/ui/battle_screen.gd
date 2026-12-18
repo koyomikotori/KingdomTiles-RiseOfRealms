@@ -249,7 +249,10 @@ func _show_stratagems(events: Array[Dictionary], battle_delta: float) -> void:
 		for stratagem in side.stratagems:
 			if stratagem.stratagem_id == event.stratagem:
 				stratagem_name = stratagem.display_name
-		_add_battle_line("Mưu sĩ %s dùng %s!" % [side.advisor_name, stratagem_name])
+		if event.get("chained", false):
+			_add_battle_line("Liên hoàn kế: tiếp ngay %s!" % stratagem_name)
+		else:
+			_add_battle_line("Mưu sĩ %s dùng %s!" % [side.advisor_name, stratagem_name])
 	if _stratagem_timer > 0.0:
 		_stratagem_timer -= battle_delta
 		_stratagem_label.modulate.a = clampf(_stratagem_timer, 0.0, 1.0)

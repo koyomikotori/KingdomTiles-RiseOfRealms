@@ -9,5 +9,7 @@ effect = &"smoke"
 display_name = "Ly gián"
 description = "Gieo nghi ngờ vào đơn vị địch đông nhất."
 target = 0
+trigger = 2
+situation = &"enemy_largest_half"
 morale_base = -2.0
 morale_per_point = -0.4

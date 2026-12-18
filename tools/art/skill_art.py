@@ -4,6 +4,9 @@ tree_might / tree_command too), saved ×2. The badge color tells the group (skil
 blue, tree green, ultimates gold, the two stat roots brown); the sign
 in the middle is drawn with a few strokes.
 
+Advisors (M20f, GDD §46.4) use the same badges: apassive_<id>.png and atree_<id>.png (their three
+stat roots atree_admin / atree_diplomacy / atree_strategy, nodes and ultimates).
+
 Run alone with `python tools/art/skill_art.py`; generate.py calls draw_all() too."""
 
 from pixel import P, UI_SCALE, Canvas, hex_color
@@ -428,6 +431,221 @@ def _command(c):  # Thống suất: a commander's banner and baton
     c.px(19, 13, RED)
 
 
+# --- Advisors (M20f) --------------------------------------------------------------------------
+
+WATER, WATER_DARK = hex_color("6fb3e0"), hex_color("3a78a8")
+COIN = GOLD_LIGHT
+
+
+def coin(c, cx, cy):
+    c.rect(cx - 2, cy - 1, 5, 3, GOLD)
+    c.rect(cx - 1, cy - 2, 3, 5, GOLD)
+    c.px(cx, cy, GOLD_DARK)
+
+
+def mouth(c):  # speech bubble
+    c.rect(5, 5, 14, 9, WHITE)
+    c.rect(4, 6, 16, 7, WHITE)
+    c.px(8, 14, WHITE)
+    c.px(7, 15, WHITE)
+    for x in (8, 12, 16):
+        c.px(x, 9, INK)
+
+
+def fan(c):  # feather fan
+    for i, x in enumerate(range(6, 19, 2)):
+        line(c, 12, 18, x, 5 + abs(i - 3), WHITE)
+    c.vline(12, 17, 21, WOOD)
+
+
+def _a_admin(c):  # Nội chính: a stamped seal over a scroll
+    scroll(c)
+    c.rect(14, 13, 5, 5, RED)
+    c.px(16, 15, WHITE)
+
+
+def _a_diplomacy(c):  # Ngoại giao: two hands meeting
+    c.rect(4, 10, 7, 4, P["skin"] if "skin" in P else GOLD_LIGHT)
+    c.rect(13, 10, 7, 4, P["skin"] if "skin" in P else GOLD_LIGHT)
+    c.rect(10, 9, 4, 6, WHITE)
+    c.hline(4, 9, 15, WHITE)
+    c.hline(14, 19, 15, WHITE)
+
+
+def _a_strategy(c):  # Mưu lược: the feather fan
+    fan(c)
+
+
+def _reclaim(c):  # Khai khẩn: rice on tilled rows
+    rice(c)
+    c.hline(5, 18, 20, WOOD)
+
+
+def _thrift(c):  # Tiết kiệm: a coin pile
+    coin(c, 9, 15)
+    coin(c, 15, 15)
+    coin(c, 12, 11)
+    coin(c, 12, 7)
+
+
+def _foreman(c):  # Đốc công: a hammer
+    c.rect(6, 6, 10, 4, STEEL)
+    c.hline(6, 15, 9, STEEL_DARK)
+    line(c, 12, 10, 16, 19, WOOD)
+    line(c, 13, 10, 17, 19, WOOD)
+
+
+def _orator(c):
+    mouth(c)
+
+
+def _negotiator(c):  # Thương thuyết: scales
+    c.vline(12, 5, 19, WOOD)
+    c.hline(6, 18, 7, GOLD)
+    c.rect(4, 11, 6, 2, GOLD_LIGHT)
+    c.rect(14, 11, 6, 2, GOLD_LIGHT)
+    c.vline(7, 8, 10, GOLD)
+    c.vline(17, 8, 10, GOLD)
+    c.hline(9, 15, 19, WOOD)
+
+
+def _prestige(c):  # Uy danh: a crown
+    crown(c)
+
+
+def _learn(c):  # Học mưu kế: an open book
+    c.rect(4, 7, 8, 11, WHITE)
+    c.rect(12, 7, 8, 11, WHITE)
+    c.vline(12, 7, 18, INK)
+    for y in (10, 13, 16):
+        c.hline(6, 10, y, STEEL_DARK)
+        c.hline(14, 18, y, STEEL_DARK)
+
+
+def _mastery(c):  # Tinh thông: a star over the fan
+    fan(c)
+    star(c, 12, 8)
+
+
+def _deep(c):  # Thâm mưu: an eye
+    eye(c)
+
+
+def _chancellor(c):  # Tể tướng: an official's winged cap
+    c.rect(8, 7, 8, 8, INK)
+    c.rect(3, 10, 5, 2, INK)
+    c.rect(16, 10, 5, 2, INK)
+    c.hline(8, 15, 15, GOLD)
+    c.px(12, 10, GOLD_LIGHT)
+
+
+def _persuader(c):  # Thuyết khách: speech bubble over people
+    people(c, 3)
+    c.rect(8, 3, 8, 4, WHITE)
+    c.px(11, 7, WHITE)
+
+
+def _linked(c):  # Liên hoàn kế: chain links
+    for x in (5, 11):
+        c.rect(x, 9, 7, 6, STEEL)
+        c.rect(x + 2, 11, 3, 2, BADGES["ultimate"][0])
+    c.rect(11, 11, 2, 2, STEEL_DARK)
+
+
+def _honest(c):  # Liêm chính: a clean white lotus
+    for x0, x1 in ((7, 12), (17, 12), (12, 12)):
+        line(c, x0, 15, x1, 6, WHITE)
+    c.rect(9, 12, 7, 5, WHITE)
+    c.hline(6, 18, 18, GREEN)
+
+
+def _calculator(c):  # Thần toán: an abacus
+    c.rect(4, 6, 16, 13, WOOD)
+    c.rect(5, 7, 14, 11, hex_color("27497a"))
+    c.hline(5, 18, 10, WOOD)
+    for x in (7, 10, 13, 16):
+        c.px(x, 8, GOLD_LIGHT)
+        c.px(x, 12, GOLD_LIGHT)
+        c.px(x, 14, GOLD_LIGHT)
+
+
+def _fire_master(c):  # Hỏa công sư: a flame
+    def disc(cx, cy, r, color):
+        for y in range(cy - r, cy + r + 1):
+            for x in range(cx - r, cx + r + 1):
+                if (x - cx) ** 2 + (y - cy) ** 2 <= r * r + 1:
+                    c.px(x, y, color)
+    disc(12, 14, 6, RED)
+    for y in range(4, 10):
+        half = (y - 4) // 2 + 1
+        c.hline(12 - half, 12 + half - 1, y, RED)
+    c.px(7, 8, RED)
+    c.px(17, 9, RED)
+    disc(12, 15, 3, GOLD)
+    c.rect(11, 10, 2, 3, GOLD)
+    disc(12, 16, 1, GOLD_LIGHT)
+
+
+def _eloquent(c):  # Biện tài: speech bubble with a star
+    mouth(c)
+    c.px(12, 7, GOLD)
+
+
+def _scholar(c):  # Bác học: scroll and brush
+    scroll(c)
+    line(c, 15, 4, 19, 14, WOOD)
+    c.px(19, 15, INK)
+
+
+def _benevolent(c):
+    heart(c)
+
+
+def _astronomer(c):  # Thiên văn: a crescent moon and stars
+    face = BADGES["passive"][0]
+    for y in range(4, 20):
+        for x in range(3, 20):
+            if (x - 10) ** 2 + (y - 12) ** 2 <= 36:
+                c.px(x, y, GOLD_LIGHT)
+            if (x - 13) ** 2 + (y - 10) ** 2 <= 25:
+                c.px(x, y, face)
+    for x, y in ((17, 6), (18, 14), (15, 18)):
+        c.px(x, y, WHITE)
+        c.px(x - 1, y, WHITE)
+        c.px(x, y - 1, WHITE)
+
+
+def _merchant(c):  # Phú thương: a money pouch
+    c.rect(7, 9, 10, 10, WOOD)
+    c.rect(9, 6, 6, 3, WOOD)
+    c.hline(9, 14, 9, INK)
+    coin(c, 12, 14)
+
+
+def _water_master(c):  # Trị thủy: waves
+    for y in (8, 12, 16):
+        for x in range(4, 20):
+            c.px(x, y + (1 if (x // 2) % 2 else 0), WATER if y != 12 else WATER_DARK)
+
+
+def _divine_plan(c):  # Thần cơ: a lightning bolt over the fan
+    fan(c)
+    line(c, 14, 3, 10, 10, GOLD_LIGHT)
+    line(c, 10, 10, 15, 10, GOLD_LIGHT)
+    line(c, 15, 10, 11, 17, GOLD_LIGHT)
+
+
+ADVISOR_ICONS = {
+    "root": {"admin": _a_admin, "diplomacy": _a_diplomacy, "strategy": _a_strategy},
+    "tree": {"reclaim": _reclaim, "thrift": _thrift, "foreman": _foreman, "orator": _orator,
+             "negotiator": _negotiator, "prestige": _prestige, "learn": _learn, "mastery": _mastery, "deep": _deep},
+    "ultimate": {"chancellor": _chancellor, "persuader": _persuader, "linked": _linked},
+    "passive": {"honest": _honest, "calculator": _calculator, "fire_master": _fire_master, "eloquent": _eloquent,
+                "scholar": _scholar, "benevolent": _benevolent, "astronomer": _astronomer, "merchant": _merchant,
+                "water_master": _water_master, "divine_plan": _divine_plan},
+}
+
+
 ICONS = {
     "root": {"might": _might, "command": _command},
     "skill": {"blood": _blood, "charge": _charge, "hold": _hold, "sweep": _sweep, "terror": _terror, "rally": _rally},
@@ -445,6 +663,12 @@ ICONS = {
 def draw_all() -> None:
     for group, icons in ICONS.items():
         prefix = "tree" if group in ("ultimate", "root") else group
+        for name, draw in icons.items():
+            c = badge(group)
+            draw(c)
+            c.save(f"icons/{prefix}_{name}.png", UI_SCALE)
+    for group, icons in ADVISOR_ICONS.items():
+        prefix = "apassive" if group == "passive" else "atree"
         for name, draw in icons.items():
             c = badge(group)
             draw(c)

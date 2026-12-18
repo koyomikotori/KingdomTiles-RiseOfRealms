@@ -39,9 +39,8 @@ static func officer_with_points(state: KingdomState) -> Officer:
 		if GeneralTree.can_spend(general):
 			return general
 	for advisor in state.advisors.advisors:
-		for stat in Advisors.STAT_IDS:
-			if state.advisors.can_spend_point(advisor, stat):
-				return advisor
+		if AdvisorTree.can_spend(advisor):
+			return advisor
 	return null
 
 

@@ -101,7 +101,8 @@ func open(state: KingdomState, officer: Officer) -> void:
 	flex(tabs, TABS_HEIGHT)
 	row.add_child(tabs)
 	_stats = _tab(tabs, "Chỉ số")
-	if officer is General:
+	_tree_node = GeneralTree.MIGHT if officer is General else AdvisorTree.ADMIN
+	if officer is General or officer is Advisor:
 		_skills_box = _tab(tabs, "Kỹ năng")
 	_equip_box = _tab(tabs, "Trang bị")
 	if officer is General:
@@ -190,7 +191,7 @@ func _refresh() -> void:
 				else "Thắng +%d KN, thua +%d KN" % [Spar.xp_reward(_officer as General, true), Spar.xp_reward(_officer as General, false)]
 	_add_limit_break()
 	if _officer.points > 0:
-		var hint := "nâng chỉ số hoặc kỹ năng ở tab Kỹ năng" if _officer is General else "bấm +1 cạnh một chỉ số"
+		var hint := "nâng chỉ số hoặc kỹ năng ở tab Kỹ năng" if _skills_box != null else "bấm +1 cạnh một chỉ số"
 		var points := _label("Còn %d điểm cộng: %s." % [_officer.points, hint], 13)
 		points.add_theme_color_override("font_color", UiPalette.ACCENT)
 		_stats.add_child(points)
@@ -198,7 +199,7 @@ func _refresh() -> void:
 	upkeep.amounts("Phí nuôi mỗi lượt:", _state.generals.ranks[_officer.stars].upkeep)
 	_stats.add_child(upkeep)
 	if _skills_box != null:
-		_fill_skills(_officer as General)
+		_fill_skills(_officer)
 	_fill_equipment()
 
 
@@ -250,9 +251,11 @@ func _fill_advisor(advisor: Advisor) -> void:
 	var post := Advisors.POST_NAMES[advisor.post] if advisor.post != Advisor.NO_POST else "Chưa giữ chức"
 	_role.text = post + _status_text(advisor)
 	_dismiss_button.disabled = advisor.away
+	# M20f: points go to the stats in the Kỹ năng tab (the tree's roots); here they are only shown.
 	for stat in Advisors.STAT_IDS:
 		_stat_row(Advisors.STAT_NAMES[stat], advisor.get_stat(stat), advisor.stat_cap(Advisors.STAT_MAX),
-				advisors.can_spend_point(advisor, stat), advisors.spend_point.bind(advisor, stat), advisor.item_bonus(stat))
+				false, Callable(), advisor.item_bonus(stat))
+	_stats.add_child(_label(advisor_passive_text(advisor), 13))
 	if advisor.post != Advisor.NO_POST:
 		_stats.add_child(_label(Advisors.describe_post(advisor.post, advisor.stat_for(advisor.post)), 13))
 	var posts := _row([_label("Giao chức:", 13, false)])
@@ -261,11 +264,29 @@ func _fill_advisor(advisor: Advisor) -> void:
 		button.disabled = advisor.post == post_id
 		posts.add_child(button)
 	_stats.add_child(posts)
-	_stats.add_child(_label("Mưu kế (dùng khi giữ chức Quân sự):", 13))
+	_stats.add_child(_label("Mưu kế (tự dùng khi theo quân, giữ chức Quân sự):", 13))
+	for line in stratagem_lines(advisor, advisors.stratagems):
+		_stats.add_child(_muted(line))
+	var learned := AdvisorTree.summary(advisor)
+	_stats.add_child(_label("Cây kỹ năng: %s" % (learned if learned != "" else "chưa nâng nút nào"), 13))
+
+
+## The advisor's passive (M20f): name, rank and what it does now.
+static func advisor_passive_text(advisor: Advisor) -> String:
+	var rank := advisor.passive_rank()
+	return "Nội tại %s (bậc %d): %s" % [AdvisorPassive.passive_name(advisor.passive), rank,
+			AdvisorPassive.describe(advisor.passive, rank)]
+
+
+## One line per known stratagem: name, when it is used, what it does (the innate one marked).
+static func stratagem_lines(advisor: Advisor, data: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
 	for id in advisor.stratagems:
-		var stratagem: StratagemData = advisors.stratagems.get(id)
+		var stratagem: StratagemData = data.get(id)
 		if stratagem != null:
-			_stats.add_child(_muted("%s — %s" % [stratagem.display_name, stratagem.describe(advisor.stat_for(&"military"))]))
+			lines.append("%s%s (%s) — %s" % [stratagem.display_name, " ★" if id == advisor.innate else "",
+					stratagem.trigger_text(), stratagem.describe(advisor.stat_for(&"military"))])
+	return lines
 
 
 ## "Name  [bar]  7/10 (+2)  [+1]" — the bracket is what the worn items add.
@@ -293,16 +314,19 @@ func _stat_row(stat_name: String, value: int, most: int, can_add: bool, add: Cal
 # --- Kỹ năng (M20e) -------------------------------------------------------------------------
 
 ## The passive, the points left and Tẩy tủy, the tree, then the chosen node's ranks and button.
-func _fill_skills(general: General) -> void:
+## Generals (GeneralTree) and advisors (AdvisorTree, M20f).
+func _fill_skills(general: Officer) -> void:
 	for child in _skills_box.get_children():
 		_skills_box.remove_child(child)
 		child.queue_free()
 	var passive_icon := TextureRect.new()
-	passive_icon.texture = GameArt.icon(StringName("passive_" + String(general.passive)))
+	passive_icon.texture = GameArt.icon(SkillTreeView.icon_id(general, GeneralTree.PASSIVE if general is General
+			else AdvisorTree.PASSIVE, &""))
 	passive_icon.custom_minimum_size = Vector2(48, 48)
 	passive_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	passive_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var passive := _label(passive_text(general), 14)
+	var passive := _label(passive_text(general as General) if general is General
+			else advisor_passive_text(general as Advisor), 14)
 	passive.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	passive.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	passive.custom_minimum_size.y = PASSIVE_HEIGHT
@@ -324,7 +348,8 @@ func _fill_skills(general: General) -> void:
 
 ## Beside the tree: the points left, the chosen node (name, tier, rank, what each rank does — the
 ## current one in green —, why it cannot be raised, "Nâng (1 điểm)"), then Tẩy tủy.
-func _tree_details(general: General, node: StringName, height: float) -> Control:
+func _tree_details(general: Officer, node: StringName, height: float) -> Control:
+	var tree := SkillTreeView.tree_of(general)
 	var column := VBoxContainer.new()
 	column.custom_minimum_size.y = height
 	column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -337,43 +362,44 @@ func _tree_details(general: General, node: StringName, height: float) -> Control
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(box)
-	var points := _label("Điểm còn: %d · đã nâng: %d" % [general.points, GeneralTree.spent(general)], 14)
+	var points := _label("Điểm còn: %d · đã nâng: %d" % [general.points, tree.spent(general)], 14)
 	points.add_theme_color_override("font_color", UiPalette.ACCENT if general.points > 0 else UiPalette.MUTED)
 	box.add_child(points)
 	box.add_child(HSeparator.new())
-	var rank := GeneralTree.rank(general, node)
-	var most := GeneralTree.max_rank(general, node)
-	var root := GeneralTree.is_root(node)
-	var title := _label("%s · %s%d/%d" % [GeneralTree.node_name(node), "" if root else "bậc ", rank, most], 15)
+	var rank: int = tree.rank(general, node)
+	var most: int = tree.max_rank(general, node)
+	var root: bool = tree.is_root(node)
+	var title := _label("%s · %s%d/%d" % [tree.node_name(node), "" if root else "bậc ", rank, most], 15)
 	title.add_theme_color_override("font_color", UiPalette.HEADER)
 	box.add_child(title)
 	if root:
 		var bonus := general.item_bonus(node)
-		box.add_child(_label(GeneralTree.describe(general, node, rank), 13))
+		box.add_child(_label(tree.describe(general, node, rank), 13))
 		if bonus > 0:
 			box.add_child(_muted("Trang bị +%d (tính khi mở nút)." % bonus))
 	else:
 		for r in range(1, most + 1):
-			var line := _label("Bậc %d: %s" % [r, GeneralTree.describe(general, node, r)], 13)
+			var line := _label("Bậc %d: %s" % [r, tree.describe(general, node, r)], 13)
 			line.add_theme_color_override("font_color", UiPalette.GOOD if r == rank else UiPalette.MUTED)
 			box.add_child(line)
-	var needs := GeneralTree.requirement_lines(general, node)
+	var needs: Array = tree.requirement_lines(general, node)
 	if not needs.is_empty() and rank < most:
 		var view := RequirementView.new()
 		for need: Array in needs:
 			view.requirement(need[0], need[1])
 		box.add_child(view)
-	var result := GeneralTree.check_raise(general, node)
-	if result in [GeneralTree.Result.NO_POINTS, GeneralTree.Result.MAXED]:
-		box.add_child(_muted(GeneralTree.describe_result(result)))
+	var result: int = tree.check_raise(general, node)
+	if result in [tree.Result.NO_POINTS, tree.Result.MAXED]:
+		box.add_child(_muted(tree.describe_result(result)))
 	var raise := _button("Nâng (1 điểm)", func() -> void:
-		if _state.raise_tree(general, node) == GeneralTree.Result.OK:
+		if _state.raise_tree(general, node) == 0:
 			Sfx.play(&"upgrade"))
 	raise.custom_minimum_size = Vector2(0, 40)
 	raise.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	raise.disabled = result != GeneralTree.Result.OK
+	raise.disabled = result != 0
 	var reset := _button("Tẩy tủy (%d Bí kíp)" % KingdomState.RESET_SCROLLS, _ask_tree_reset)
-	reset.tooltip_text = "Trả lại mọi điểm đã nâng ở các nút (chỉ số giữ nguyên; đang có %d Bí kíp)." % _state.scrolls
+	reset.tooltip_text = "Trả lại mọi điểm đã nâng ở các nút (chỉ số giữ nguyên%s; đang có %d Bí kíp)." % [
+			"" if general is General else ", quên các mưu kế đã học", _state.scrolls]
 	reset.disabled = _state.check_tree_reset(general) != KingdomState.ResetResult.OK or general.away
 	reset.custom_minimum_size = Vector2(0, 40)
 	reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -382,11 +408,13 @@ func _tree_details(general: General, node: StringName, height: float) -> Control
 
 
 func _ask_tree_reset() -> void:
-	var general := _officer as General
+	var general := _officer
+	var spent: int = SkillTreeView.tree_of(general).spent(general)
 	ConfirmWindow.ask(self, "Tẩy tủy", "Tẩy tủy cho %s?" % general.name, func(view: RequirementView) -> void:
 		view.line(&"scroll", "%d Bí kíp (đang có %d)" % [KingdomState.RESET_SCROLLS, _state.scrolls])
-		view.gain("Trả lại %d điểm đã nâng ở các nút" % GeneralTree.spent(general))
-		view.note("Chỉ số đã cộng giữ nguyên."),
+		view.gain("Trả lại %d điểm đã nâng ở các nút" % spent)
+		view.note("Chỉ số đã cộng giữ nguyên." if general is General
+				else "Chỉ số đã cộng giữ nguyên; chỉ còn mưu kế bẩm sinh."),
 		"Tẩy tủy", func() -> void:
 			if _state.reset_tree(general) == KingdomState.ResetResult.OK:
 				set_status("%s đã tẩy tủy, có lại %d điểm." % [general.name, general.points]))

@@ -51,7 +51,7 @@ const PAGES := [
 		"Đơn vị thiếu quân tự bổ sung dần mỗi lượt nhờ Doanh trại.",
 		"# Tướng sĩ",
 		"Tướng chỉ huy cả đạo quân (tổng tướng), cộng sức đánh và sĩ khí. Tướng có thể bị thương hoặc tử trận.",
-		"Mưu sĩ dùng mưu kế đầu trận (hỏa công, mưa tên…) và giữ chức vụ trong triều để tăng kinh tế, ngoại giao.",
+		"Mưu sĩ giữ chức vụ trong triều để tăng kinh tế, ngoại giao, và tự dùng mưu kế trong trận: mưu kế mở màn dùng ngay lúc vào trận, mưu kế định kỳ thử mỗi 5 giây, mưu kế theo tình huống dùng khi điều kiện xảy ra (đơn vị ta vỡ, địch đổi hàng, tướng ta ngã…). Mưu sĩ cũng có nội tại riêng và cây kỹ năng ở tab Kỹ năng: 3 gốc Nội chính / Ngoại giao / Mưu lược, học thêm mưu kế ở nhánh Mưu kế.",
 		"# Trận đánh",
 		"Trận đánh diễn ra tự động. Bạn có thể tăng tốc, bỏ qua hoặc rút lui (giữ lại một phần quân).",
 		"Hết 120 giây mà bên tấn công chưa thắng thì bên tấn công thua.",

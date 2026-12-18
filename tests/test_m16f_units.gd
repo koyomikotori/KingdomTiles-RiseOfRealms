@@ -179,10 +179,11 @@ func test_markets_level_up() -> void:
 
 
 func test_advisors_are_weaker() -> void:
-	check_eq([Advisors.ADMIN_YIELD, Advisors.ADMIN_COST, Advisors.ADMIN_UPKEEP], [0.015, 0.015, 0.015], "Nội chính −25%")
+	# Halved again in M20f (the power moved to the advisor tree).
+	check_eq([Advisors.ADMIN_YIELD, Advisors.ADMIN_COST, Advisors.ADMIN_UPKEEP], [0.0075, 0.0075, 0.0075], "Nội chính")
 	check_eq([Diplomacy.ENVOY_PRICE, Diplomacy.ENVOY_CHANCE, Diplomacy.ENVOY_WARINESS, Diplomacy.ENVOY_GIFT],
-			[0.015, 0.0225, 0.03, 0.0225], "Ngoại giao −25%")
-	check_eq([Advisors.STRATAGEM_CHANCE_PER_POINT, Advisors.MILITARY_MORALE], [0.025, 0.25], "Quân sư weaker")
+			[0.0075, 0.01125, 0.015, 0.01125], "Ngoại giao")
+	check_eq([Advisors.PERIODIC_CHANCE_PER_POINT, Advisors.MILITARY_MORALE], [0.01, 0.125], "Quân sư weaker")
 
 
 func test_agreements_renew_in_their_last_turns() -> void:

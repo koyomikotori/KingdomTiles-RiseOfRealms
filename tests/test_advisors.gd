@@ -36,25 +36,23 @@ func _unit(unit_id: StringName) -> UnitData:
 
 func test_data_loads() -> void:
 	var advisors := Advisors.new()
-	check_eq(advisors.stratagems.size(), 8, "Eight stratagems")
+	check_eq(advisors.stratagems.size(), 12, "Twelve stratagems (M20f)")
 	check_eq(advisors.stratagems[&"fire_attack"].target, StratagemData.Target.ENEMY_LARGEST, "Fire attack hits the largest unit")
 
 
 func test_generated_advisors_follow_the_stars() -> void:
 	var advisors := Advisors.new()
 	advisors.rng.seed = 3
+	var ranks := Generals.new().ranks
 	for stars in range(1, 7):
 		for i in 20:
 			var advisor := advisors.generate(stars)
 			var total := advisor.admin + advisor.diplomacy + advisor.strategy
-			check(total >= roundi(Advisors.TOTALS[stars].x * 1.5) and total <= roundi(Advisors.TOTALS[stars].y * 1.5), "%d★ total %d" % [stars, total])
+			check(total >= roundi(ranks[stars].total_min * 1.5) - 1 and total <= roundi(ranks[stars].total_max * 1.5),
+					"%d★ total %d" % [stars, total])
 			for stat in [advisor.admin, advisor.diplomacy, advisor.strategy]:
 				check(stat >= 1 and stat <= 10, "Stats 1-10")
-			check_eq(advisor.stratagems.size(), stars, "%d★: %d stratagems" % [stars, stars])
-			var unique := {}
-			for id in advisor.stratagems:
-				unique[id] = true
-			check_eq(unique.size(), stars, "All different")
+			check_eq(advisor.stratagems.size(), 1, "%d★: one innate stratagem (M20f)" % stars)
 
 
 func test_posts_fill_and_swap() -> void:
@@ -97,7 +95,7 @@ func test_candidates_mix_generals_and_advisors() -> void:
 func test_admin_post_helps_the_economy() -> void:
 	var state := _state()
 	_rich(state)
-	# A row of 10 farms: 40 food a turn (5 - 1 each), so +15% is visible.
+	# A row of 10 farms: 40 food a turn (5 - 1 each), so +7.5% is visible.
 	for x in 10:
 		state.board.set_land(Vector2i(1 + x, 1), &"farmland", false)
 		state.board.place_building(&"farm", Vector2i(1 + x, 1), Vector2i.ONE)
@@ -106,18 +104,19 @@ func test_admin_post_helps_the_economy() -> void:
 	var before_yield := state.get_turn_yield()
 	var before_upkeep := state.get_army_upkeep()
 	var admin := _advisor(state, 10, 1, 1)
+	admin.passive = AdvisorPassive.SCHOLAR  # no economy passive in the way
 	state.advisors.add(admin)
 	var advisor_upkeep := state.advisors.get_upkeep()
 	var cost := state.building_cost(barracks)
 	for resource_id in barracks.cost:
-		check_eq(cost[resource_id], barracks.cost[resource_id] - roundi(barracks.cost[resource_id] * 0.15), "−15%% %s" % resource_id)
+		check_eq(cost[resource_id], barracks.cost[resource_id] - roundi(barracks.cost[resource_id] * 0.075), "−7.5%% %s" % resource_id)
 	var after_yield := state.get_turn_yield()
 	check_eq(before_yield.get(&"food", 0), 40, "10 farms")
-	check(after_yield.get(&"food", 0) > before_yield.get(&"food", 0), "+15% production")
-	check_eq(after_yield.get(&"food", 0) - before_yield.get(&"food", 0), roundi(before_yield.get(&"food", 0) * 0.15), "Exactly 15%")
+	check(after_yield.get(&"food", 0) > before_yield.get(&"food", 0), "+7.5% production (M20f: halved)")
+	check_eq(after_yield.get(&"food", 0) - before_yield.get(&"food", 0), roundi(before_yield.get(&"food", 0) * 0.075), "Exactly 7.5%")
 	# Upkeep: squads (and generals) get cheaper, the advisor adds their own.
 	var after_upkeep := state.get_army_upkeep()
-	check_eq(after_upkeep.get(&"food", 0), before_upkeep.get(&"food", 0) - roundi(before_upkeep.get(&"food", 0) * 0.15)
+	check_eq(after_upkeep.get(&"food", 0), before_upkeep.get(&"food", 0) - roundi(before_upkeep.get(&"food", 0) * 0.075)
 			+ advisor_upkeep.get(&"food", 0), "Upkeep: discount, then the advisor's pay")
 	check_eq(state.get_net_income(), _net_from_parts(state), "Income breakdown still adds up")
 	var food := state.stockpile.get_amount(&"food")
@@ -156,7 +155,7 @@ func test_diplomacy_post_helps_diplomacy() -> void:
 	state.advisors.add(envoy)
 	state.advisors.assign(envoy, &"diplomacy")
 	check_eq(state.diplomacy.envoy, 10, "Diplomacy knows the envoy's skill")
-	check(is_equal_approx(state.diplomacy.price_factor(clan, &"food", &"wood"), price * 1.15), "+15% trade price")
+	check(is_equal_approx(state.diplomacy.price_factor(clan, &"food", &"wood"), price * 1.075), "+7.5% trade price")
 	check(state.alliances.alliance_chance(clan) >= alliance, "Alliance at least as likely")
 	check(state.diplomacy.wariness_target(clan) < wariness, "Less wariness")
 	state.advisors.dismiss(envoy)
@@ -177,30 +176,30 @@ func test_admin_and_diplomacy_learn_each_turn() -> void:
 	check_eq(strategist.xp, 0, "The military post learns only in battle")
 
 
+## Opening stratagems work on the first tick (M20f; Hỏa công is periodic, made opening here).
+func _opening(stratagem: StratagemData) -> StratagemData:
+	var copy: StratagemData = stratagem.duplicate()
+	copy.trigger = StratagemData.Trigger.OPENING
+	return copy
+
+
 func test_stratagems_fire_at_the_start() -> void:
 	var stratagems := StratagemData.load_all()
-	var worked := 0
-	for seed_value in 40:
-		var mine := BattleSide.new("Mine")
-		mine.add_unit(_unit(&"swordsman"), 20)
-		mine.advisor_name = "Test"
-		mine.strategy = 10
-		mine.stratagems.append(stratagems[&"fire_attack"])
-		var enemy := BattleSide.new("Enemy")
-		enemy.add_unit(_unit(&"spearman"), 20)
-		enemy.add_unit(_unit(&"swordsman"), 10)
-		var simulator := BattleSimulator.new(mine, enemy, seed_value)
-		simulator.step()
-		var used := simulator.record.events.filter(func(e: Dictionary) -> bool: return e.type == &"stratagem")
-		if used.is_empty():
-			check_eq(enemy.units[0].soldiers, 20.0, "Failed: nothing happened")
-			continue
-		worked += 1
-		check_eq(used[0].stratagem, &"fire_attack", "Event names the stratagem")
-		check(is_equal_approx(enemy.units[0].soldiers, 20.0 * (1.0 - 0.085)), "Largest unit lost 4% + 0.45% × 10")
-		check_eq(enemy.units[1].soldiers, 10.0, "Other units untouched")
-	# 25% + 30% = 55%.
-	check(worked > 12 and worked < 32, "Works about half the time (%d/40)" % worked)
+	var mine := BattleSide.new("Mine")
+	mine.add_unit(_unit(&"swordsman"), 20)
+	mine.advisor_name = "Test"
+	mine.strategy = 10
+	mine.stratagems.append(_opening(stratagems[&"fire_attack"]))
+	var enemy := BattleSide.new("Enemy")
+	enemy.add_unit(_unit(&"spearman"), 20)
+	enemy.add_unit(_unit(&"swordsman"), 10)
+	var simulator := BattleSimulator.new(mine, enemy, 1)
+	simulator.step()
+	var used := simulator.record.events.filter(func(e: Dictionary) -> bool: return e.type == &"stratagem")
+	check_eq(used.size(), 1, "Always used")
+	check_eq(used[0].stratagem, &"fire_attack", "Event names the stratagem")
+	check(is_equal_approx(enemy.units[0].soldiers, 20.0 * (1.0 - 0.085)), "Largest unit lost 4% + 0.45% × 10")
+	check_eq(enemy.units[1].soldiers, 10.0, "Other units untouched")
 
 
 func test_stratagem_effects_by_target() -> void:
@@ -214,7 +213,7 @@ func test_stratagem_effects_by_target() -> void:
 	enemy.add_unit(_unit(&"spearman"), 20)
 	enemy.add_unit(_unit(&"archer"), 15)
 	for id in [&"war_drums", &"ambush", &"formation", &"provoke", &"feint"]:
-		mine.stratagems.append(stratagems[id])
+		mine.stratagems.append(_opening(stratagems[id]))
 	var morale_mine := mine.units[0].morale
 	var morale_enemy := enemy.units[0].morale
 	# Retry seeds until every stratagem worked.
@@ -226,7 +225,7 @@ func test_stratagem_effects_by_target() -> void:
 			continue
 		var own: BattleSide = sides[0]
 		var foe: BattleSide = sides[1]
-		check(is_equal_approx(own.units[0].morale, morale_mine + 3.0), "Drums: +1 + 0.2 × 10 morale")
+		check(is_equal_approx(own.units[0].morale, morale_mine + 4.0), "Drums: +1 + 0.2 × 10, Provoke +1 morale")
 		check(is_equal_approx(foe.units[0].morale, morale_enemy - 3.0), "Ambush: −1 − 0.2 × 10 morale")
 		check(is_equal_approx(own.units[0].defense_mult, 1.15), "Formation: front row +15% defense")
 		check(is_equal_approx(own.units[1].defense_mult, 1.0), "…not the archers behind")
@@ -268,8 +267,9 @@ func test_military_advisor_joins_battles() -> void:
 	var side := state.create_kingdom_side(&"")
 	check_eq(side.advisor_name, strategist.name, "The advisor follows the army")
 	check_eq(side.stratagems.size(), strategist.stratagems.size(), "With their stratagems")
-	check(is_equal_approx(side.units[0].range_mult, 1.2), "+2% range attack per Mưu lược")
-	check(is_equal_approx(side.units[0].morale, _unit(&"archer").morale + 2.5), "+0.25 morale per Mưu lược")
+	check(is_equal_approx(side.units[0].range_mult, 1.1), "+1% range attack per Mưu lược")
+	var nice := 0.0 if strategist.passive != AdvisorPassive.BENEVOLENT else AdvisorPassive.value(AdvisorPassive.BENEVOLENT, 1)
+	check(is_equal_approx(side.units[0].morale, _unit(&"archer").morale + 1.25 + nice), "+0.125 morale per Mưu lược")
 	strategist.wounded_turns = 1
 	check_eq(state.create_kingdom_side(&"").advisor_name, "", "A wounded advisor stays home")
 
