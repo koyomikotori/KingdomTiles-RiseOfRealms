@@ -6,7 +6,8 @@ extends RefCounted
 ## the two may have the tier's top stars. The tier comes from the clan's current strength
 ## (Wars.tier): officers whose stars no longer fit it are replaced by new ones.
 ## They lead the clan's army like the kingdom's own (Generals.lead_officer, Advisors.assist_officer)
-## but have no items or traits. A fallen general may die (Generals.DEATH_CHANCE) and is replaced
+## but have no items; their passive and tree come like any general's (the tree built on their first
+## battle, GeneralTree.auto_build). A fallen general may die (Generals.DEATH_CHANCE) and is replaced
 ## after VACANCY_TURNS turns; otherwise they are wounded for a few turns and stay at home.
 ## Officers are made when a clan first needs them, with their own random numbers.
 
@@ -68,7 +69,6 @@ func ensure(clan_id: StringName, wars: Wars, level: int) -> void:
 	var s := staff(clan_id)
 	if s.vacancy <= 0 and not fits(s.general, tier, level):
 		s.general = _generals.generate(_roll_stars(tier, level, s.advisor if fits(s.advisor, tier, level) else null))
-		s.general.trait_id = &""
 	if s.advisor_vacancy <= 0 and not fits(s.advisor, tier, level):
 		s.advisor = _advisors.generate(_roll_stars(tier, level, s.general if fits(s.general, tier, level) else null))
 
@@ -88,7 +88,6 @@ func ensure_bandits(turn: int) -> void:
 	var s := staff(BANDITS)
 	if stars.x > 0 and s.vacancy <= 0 and (s.general == null or s.general.stars < stars.x):
 		s.general = _generals.generate(rng.randi_range(stars.x, stars.y))
-		s.general.trait_id = &""
 
 
 ## The bandits' leader able to fight on `turn`, or null (none yet, killed lately, or wounded).

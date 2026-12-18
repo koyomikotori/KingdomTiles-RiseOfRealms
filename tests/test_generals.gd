@@ -17,11 +17,13 @@ func _rich(state: KingdomState) -> void:
 	state.stockpile.add({&"food": 999, &"wood": 999, &"stone": 999, &"ore": 999, &"hardwood": 999, &"horses": 999})
 
 
-func _general(state: KingdomState, might: int, command: int, stars: int = 3, trait_id: StringName = &"") -> General:
+## `passive`: Danh tướng by default, which does nothing in battle.
+func _general(state: KingdomState, might: int, command: int, stars: int = 3,
+		passive: StringName = GeneralPassive.RENOWNED) -> General:
 	var general := state.generals.generate(stars)
 	general.might = might
 	general.command = command
-	general.trait_id = trait_id
+	general.passive = passive
 	return general
 
 
@@ -34,7 +36,6 @@ func _run(simulator: BattleSimulator) -> BattleRecord:
 func test_data_loads() -> void:
 	var generals := Generals.new()
 	check_eq(generals.ranks.size(), 6, "Six star ranks")
-	check_eq(generals.traits.size(), 6, "Six traits")
 	check(generals.guard_unit != null and generals.guard_unit.unit_id == &"general_guard", "Bodyguard unit")
 	check(not UnitData.load_all().any(func(u: UnitData) -> bool: return u.unit_id == &"general_guard"), "Not recruitable as a squad")
 
@@ -49,7 +50,7 @@ func test_generated_stats_follow_the_star_rank() -> void:
 			var total := general.might + general.command
 			check(total >= rank.total_min and total <= rank.total_max, "%d★ total %d in range" % [stars, total])
 			check(general.might >= 1 and general.might <= 10 and general.command >= 1 and general.command <= 10, "Stats 1-10")
-			check_eq(general.trait_id != &"", stars >= 2, "%d★ trait" % stars)
+			check(general.passive in GeneralPassive.IDS, "%d★ has a passive" % stars)
 
 
 func test_candidates_respect_the_castle_level_and_refresh() -> void:
@@ -94,11 +95,11 @@ func test_the_commander_leads_the_kingdoms_own_army() -> void:
 	state.alliances.propose_alliance(_low_rng(), &"south_farmers")
 	var side := state.create_kingdom_side(&"")
 	var own := side.units[0]
-	check(is_equal_approx(own.attack_mult, 1.18), "+3% per Võ lực point")
-	check(is_equal_approx(own.defense_mult, 1.08), "+2% per Thống suất point")
-	check(is_equal_approx(own.morale, 8 + 1.6), "+0.4 morale per point")
+	check(is_equal_approx(own.attack_mult, 1.09), "+1.5% per Võ lực point")
+	check(is_equal_approx(own.defense_mult, 1.04), "+1% per Thống suất point")
+	check(is_equal_approx(own.morale, 8 + 1.0), "+0.25 morale per point")
 	var guard: BattleSide.Unit = side.units.filter(func(u: BattleSide.Unit) -> bool: return u.is_general_guard)[0]
-	check_eq(guard.start_soldiers, 7, "3★ bodyguard")
+	check_eq(guard.start_soldiers, 8, "3★ bodyguard")
 	check_eq(side.general_name, state.generals.commander.name, "Named")
 	for unit in side.units:
 		if unit.ally != null:
@@ -107,20 +108,14 @@ func test_the_commander_leads_the_kingdoms_own_army() -> void:
 	check(state.create_kingdom_side(&"").general_name.is_empty(), "A wounded commander stays home")
 
 
-func test_traits_work_only_with_their_condition() -> void:
+func test_passives_need_no_land_but_giu_thanh_needs_a_defense() -> void:
 	var state := _state()
 	state.army.add_squad(&"archer", 15)
-	state.generals.add(_general(state, 1, 1, 3, &"forest_hunter"))
-	check_eq(state.create_kingdom_side(&"").units[0].range_mult, 1.0, "Not enough forest")
-	var placed := 0
-	for cell in state.board.get_all_cells():
-		if placed < 12 and not cell.has_building():
-			state.board.set_land(cell.coord, &"forest", false)
-			placed += 1
-	check(is_equal_approx(state.create_kingdom_side(&"").units[0].range_mult, 1.25), "12 forest cells: +25% for archers")
-	state.generals.commander.trait_id = &"castle_keeper"
+	state.generals.add(_general(state, 1, 1, 3, GeneralPassive.FOREST_HUNTER))
+	check(is_equal_approx(state.create_kingdom_side(&"").units[0].range_mult, 1.15), "Thợ săn rừng: +15% for archers")
+	state.generals.commander.passive = GeneralPassive.CASTLE_KEEPER
 	check(state.create_kingdom_side(&"", true).units[0].defense_mult > state.create_kingdom_side(&"", false).units[0].defense_mult,
-			"Castle keeper only when defending")
+			"Giữ thành only when defending")
 
 
 func test_a_strong_commander_wins_more() -> void:

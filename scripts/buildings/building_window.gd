@@ -603,15 +603,12 @@ func _advisor_row(advisor: Advisor, extra: String, buttons: Array, cost: Diction
 	return _candidate_row(advisor, text, extra, buttons, cost, upkeep)
 
 
-## Name, stars, stats and trait (with whether its condition holds), plus a line and buttons.
+## Name, stars, stats and passive (M20e), plus a line and buttons.
 func _general_row(general: General, extra: String, buttons: Array, cost: Dictionary[StringName, int] = {},
 		upkeep: Dictionary[StringName, int] = {}) -> Control:
 	var text := "%s %s · Võ lực %d · Thống suất %d" % [general.name, general.star_text(), general.might, general.command]
-	var trait_data: GeneralTraitData = _state.generals.traits.get(general.trait_id)
-	if trait_data != null:
-		var active := trait_data.is_active(_state.board, trait_data.defending_only)
-		text += "\nĐặc tính %s: %s (%s%s)" % [trait_data.display_name, trait_data.description,
-				trait_data.describe_condition(_state.terrains, _state.buildings), " — đang có tác dụng" if active else " — chưa đạt"]
+	text += "\nNội tại %s: %s" % [GeneralPassive.passive_name(general.passive),
+			GeneralPassive.describe(general.passive, GeneralTree.rank(general, GeneralTree.PASSIVE))]
 	return _candidate_row(general, text, extra, buttons, cost, upkeep)
 
 

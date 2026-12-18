@@ -62,6 +62,10 @@ class Unit:
 	var hold_until := -1.0
 	var sweep_until := -1.0
 	var skill_charge := 0.0
+	## M20e passives: Bất khuất keeps the bodyguard from breaking (it falls only when nobody is left);
+	## Bách bộ xuyên dương adds this share of armor pierce to its shots.
+	var unbreakable := false
+	var pierce_bonus := 0.0
 
 	func _init(p_data: UnitData, count: int, p_squad: Army.Squad) -> void:
 		data = p_data
@@ -135,11 +139,26 @@ var general_stars := 1
 var general_fallen := false
 ## The commander's weapon type (Item.WEAPON_TYPES; &"" = a plain sword), for their sprite.
 var general_weapon: StringName = &""
-## The commander's battle skill (GeneralSkill, &"" = none), its strength, and whether it was used
-## (M20d).
+## The commander's battle skill (GeneralSkill, &"" = none), its strength, and whether it is used
+## up (M20d): skill_uses times a battle (Vô song: 2), skill_count so far.
 var skill: StringName = &""
 var skill_power := 0.0
 var skill_used := false
+var skill_uses := 1
+var skill_count := 0
+## The commander's tree and passive (GDD §46.3, M20e), applied by the simulator: morale for the
+## whole army each time the skill is used (Khích tướng); morale the enemy loses on the first tick
+## (Uy chấn); extra flank charge (Phá trận); resting faster (Hồi khí); seconds off the row-swap
+## cooldown and the time a swap takes (Điều binh, Thần hành); share of the general-fallen morale
+## loss taken (Trấn quân); seconds off the flank ride (Thần tốc).
+var skill_morale := 0.0
+var enemy_morale_drop := 0.0
+var flank_charge_bonus := 0.0
+var rest_mult := 1.0
+var swap_cooldown_cut := 0.0
+var swap_time := 2.0
+var fall_loss_mult := 1.0
+var flank_time_cut := 0.0
 ## The military advisor behind this side, or "" (Advisors.assist): their Mưu lược and the
 ## stratagems the simulator rolls at the start of the battle.
 var advisor_name := ""

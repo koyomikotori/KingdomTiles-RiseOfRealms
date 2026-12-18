@@ -1357,6 +1357,38 @@ func limit_break(officer: Officer) -> LimitBreak.Result:
 	return result
 
 
+## Tẩy tủy (GDD §46.2, M20e): RESET_SCROLLS Bí kíp give back every point in a general's tree.
+const RESET_SCROLLS := 1
+
+enum ResetResult { OK, EMPTY, NO_SCROLLS }
+
+
+func check_tree_reset(general: General) -> ResetResult:
+	if GeneralTree.spent(general) <= 0:
+		return ResetResult.EMPTY
+	if scrolls < RESET_SCROLLS:
+		return ResetResult.NO_SCROLLS
+	return ResetResult.OK
+
+
+## Spends the scroll and refunds the tree; nothing changes unless OK.
+func reset_tree(general: General) -> ResetResult:
+	var result := check_tree_reset(general)
+	if result == ResetResult.OK:
+		scrolls -= RESET_SCROLLS
+		GeneralTree.reset(general)
+		generals.changed.emit()
+	return result
+
+
+## Raises a node of `general`'s tree with one level point (GeneralTree.raise).
+func raise_tree(general: General, node: StringName) -> GeneralTree.Result:
+	var result := GeneralTree.raise(general, node)
+	if result == GeneralTree.Result.OK:
+		generals.changed.emit()
+	return result
+
+
 ## Whether `general` may spar this turn (Spar, M16j); also false for a
 ## general no longer in the kingdom.
 func check_spar(general: General) -> Spar.Result:

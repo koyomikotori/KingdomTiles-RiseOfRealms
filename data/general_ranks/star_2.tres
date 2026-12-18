@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_rank")
 stars = 2
-total_min = 6
+total_min = 7
 total_max = 8
-guards = 6
+guards = 7
 recruit_cost = Dictionary[StringName, int]({&"food": 40, &"wood": 20, &"horses": 5})
 upkeep = Dictionary[StringName, int]({&"food": 3})

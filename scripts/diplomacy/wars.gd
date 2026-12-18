@@ -462,7 +462,7 @@ static func early_invasion_size(soldiers: int, defenders: float, early: bool, po
 		return soldiers
 	var cap := defenders * EARLY_POWER_CAP
 	# A few steps: the officers' bodyguard does not shrink with the soldiers.
-	for i in 4:
+	for i in 8:
 		var power: float = power_of.call(soldiers)
 		if power <= cap or soldiers <= 1:
 			break

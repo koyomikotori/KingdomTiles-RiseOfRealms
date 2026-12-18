@@ -116,7 +116,6 @@ func run_stage(state: KingdomState, rng: RandomNumberGenerator) -> Dictionary:
 	var fallen: General = null
 	if general != null and rng.randf() < DUEL_CHANCE:
 		var rebel := state.rebels.generate(mini(MAX_BOSS_STARS, 1 + stage + cleared_before / 3))
-		rebel.trait_id = &""
 		duel = {"rebel": rebel.name, "accepted": accept_duels, "won": false, "index": -1}
 		if accept_duels:
 			var ours := Generals.duel_side(general, "Đạo thảo phạt", state.player_color, _luck(rng))
@@ -174,7 +173,7 @@ func run_stage(state: KingdomState, rng: RandomNumberGenerator) -> Dictionary:
 			if rng.randf() < Generals.death_chance(general, state.building_effect(&"commander_survival")):
 				result.general_fate = &"dead"
 			else:
-				general.wounded_turns = Generals.WOUND_TURNS
+				general.wounded_turns = Generals.wound_turns(general)
 				result.general_fate = &"wounded"
 		if advisor != null and rng.randf() < Advisors.WOUND_CHANCE:
 			advisor.wounded_turns = Advisors.WOUND_TURNS
@@ -249,7 +248,6 @@ func _enemy_side(state: KingdomState, rng: RandomNumberGenerator, is_boss: bool)
 		unit.morale += bonus
 	if is_boss:
 		var rebel := state.rebels.generate(mini(MAX_BOSS_STARS, 1 + stage + cleared_before / 3))
-		rebel.trait_id = &""
 		state.rebels.lead_officer(side, rebel)
 	return side
 

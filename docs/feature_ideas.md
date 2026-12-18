@@ -170,3 +170,6 @@ Chung: chỉ cho tướng / mưu sĩ từ 3 sao trở lên, mỗi người 1 l�
 | M20b | Vùng 3×3 (+25%), hồ (2×2) và núi (3×3) có sẵn trên bản đồ, thảo nguyên + Trại ngựa, Bến cá, 4 mùa | Vừa–khó | GDD §45b (đã chốt) |
 | M20c | Chỉ hàng đầu đánh, xếp hàng trước trận, hoán đổi hàng giữa trận, lệnh Đánh vòng | Khó | GDD §45c — đã làm (nhánh m20c/rows-and-flanking) |
 | M20d | Kỹ năng tướng theo vũ khí | Vừa | GDD §45d, đã làm (nhánh m20d/general-skills) |
+| M20e | Tướng sĩ v2 — tướng: nội tại, cây kỹ năng, sao chỉ mở trần | Lớn | GDD §46 — xong, chờ chơi thử |
+| M20f | Tướng sĩ v2 — mưu sĩ: nội tại, cây, mưu kế tự tung cả trận | Lớn | GDD §46 (đã duyệt) |
+| M20g | Phủ tướng sĩ + quân sư theo đạo quân Thiên hạ | Lớn | GDD §46 (đã duyệt) |

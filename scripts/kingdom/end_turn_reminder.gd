@@ -36,7 +36,7 @@ static func items(state: KingdomState) -> Array[Dictionary]:
 ## The first general or advisor with a level point they can still spend.
 static func officer_with_points(state: KingdomState) -> Officer:
 	for general in state.generals.generals:
-		if state.generals.can_spend_point(general, &"might") or state.generals.can_spend_point(general, &"command"):
+		if GeneralTree.can_spend(general):
 			return general
 	for advisor in state.advisors.advisors:
 		for stat in Advisors.STAT_IDS:

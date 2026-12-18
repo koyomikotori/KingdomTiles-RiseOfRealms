@@ -677,9 +677,9 @@ func _apply_battle_effects(state: KingdomState, rng: RandomNumberGenerator, outc
 		state.generals.dismiss(commander)
 		changes.append("Tổng tướng %s đã tử trận, mất luôn trang bị đang đeo" % commander.name)
 	elif outcome.commander_wounded and commander != null:
-		commander.wounded_turns = Generals.WOUND_TURNS
+		commander.wounded_turns = Generals.wound_turns(commander)
 		state.generals.changed.emit()
-		changes.append("Tổng tướng %s bị thương, nghỉ %d lượt" % [commander.name, Generals.WOUND_TURNS])
+		changes.append("Tổng tướng %s bị thương, nghỉ %d lượt" % [commander.name, commander.wounded_turns])
 	if outcome.detachment_loss > 0.0:
 		var lost := 0
 		var squads := EventBattles.detachment(state, rng)

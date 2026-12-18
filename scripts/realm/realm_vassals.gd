@@ -126,7 +126,7 @@ static func _attack(realm: Realm, state: KingdomState, nation: Realm.Nation) -> 
 		realm.add_nation_units(defenders, owner, soldiers, state)
 		var guard := RealmWar.leader_of(holders)
 		if guard != null:
-			state.generals.lead_officer(defenders, guard.general)
+			state.generals.lead_officer(defenders, guard.general, true)
 		Realm.man_walls(defenders, town)
 		var record := _simulate(realm, RealmWar.army_side(realm, state, group, "Chư hầu %s" % nation.name), defenders)
 		for army: NationArmy in group:
