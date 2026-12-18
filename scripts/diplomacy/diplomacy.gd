@@ -41,7 +41,7 @@ const MEMORY_COMMON_ENEMY: StringName = &"common_enemy"
 const MEMORY_OTHER: StringName = &"other"
 ## Lasting factors in relation_factors(), in display order.
 const LASTING_FACTORS: Array[StringName] = [&"base", &"wariness", &"agreement_bonus", &"alliance_bonus", &"pact_bonus",
-		&"ambition"]
+		&"ambition", &"persuasion"]
 ## Display names of the lasting factors, the memory sources and the clamp ("limit").
 const FACTOR_NAMES: Dictionary[StringName, String] = {
 	&"base": "Thiện cảm gốc",
@@ -50,6 +50,7 @@ const FACTOR_NAMES: Dictionary[StringName, String] = {
 	&"alliance_bonus": "Đang liên minh",
 	&"pact_bonus": "Đang có hiệp định bất tương xâm",
 	&"ambition": "Tham vọng (đã thôn tính gia tộc khác)",
+	&"persuasion": "Thuyết khách của vương quốc",
 	&"limit": "Giới hạn −100 → 100",
 	&"first_impression": "Ấn tượng ban đầu",
 	&"gift": "Quà tặng",
@@ -126,10 +127,10 @@ const AGREEMENT_MAX_CHANCE := 0.95
 const AGREEMENT_PERSONALITY: Array[float] = [0.05, -0.1, 0.15, -0.2]
 ## The Ngoại giao advisor (GDD §8, M11f), per point of `envoy`: better trade prices, likelier
 ## acceptance (agreements, alliances, peace), less wariness, bigger gift gains.
-const ENVOY_PRICE := 0.015
-const ENVOY_CHANCE := 0.0225
-const ENVOY_WARINESS := 0.03
-const ENVOY_GIFT := 0.0225
+const ENVOY_PRICE := 0.0075
+const ENVOY_CHANCE := 0.01125
+const ENVOY_WARINESS := 0.015
+const ENVOY_GIFT := 0.01125
 
 # --- M18c: hidden goods, supply and demand, tired of gifts (GDD §9.8) ---
 ## Trade value of each resource a clan keeps for trading (units = value / trade value), before the
@@ -225,6 +226,9 @@ class ClanState:
 	func has_pact() -> bool:
 		return pact_turns > 0
 
+	## Lasting relation from the kingdom's Thuyết khách (Diplomacy.set_persuasion, M20f; not saved).
+	var persuasion := 0
+
 	func _init(p_data: ClanData) -> void:
 		data = p_data
 		if p_data.start_relation != p_data.base_relation:
@@ -236,7 +240,8 @@ class ClanState:
 				&"agreement_bonus": AGREEMENT_BASE_BONUS if agreement != null else 0,
 				&"alliance_bonus": ALLIANCE_BASE_BONUS if is_allied() else 0,
 				&"pact_bonus": PACT_BASE_BONUS if has_pact() else 0,
-				&"ambition": -mini(MAX_AMBITION, AMBITION_PER_SQUARE * extra_squares.size())}
+				&"ambition": -mini(MAX_AMBITION, AMBITION_PER_SQUARE * extra_squares.size()),
+				&"persuasion": persuasion}
 
 	func unclamped_relation() -> int:
 		var total := 0
@@ -280,6 +285,10 @@ var admin_effect: Callable
 ## chance (agreements, renewals, alliances, pacts, peace, tribute) and to trade prices.
 var origin_chance := 0.0
 var origin_price := 0.0
+## Share of wariness the diplomacy advisor's Uy danh takes away (M20f; set by KingdomState).
+var wariness_cut := 0.0
+## Lasting relation every clan feels from the diplomacy advisor's Thuyết khách (set_persuasion).
+var persuasion := 0
 ## Extra share of relation from gifts (the diplomacy advisor's items, M12e; set by KingdomState).
 var gift_bonus := 0.0
 ## How threatening the kingdom looks (KingdomState.get_threat()); every clan's wariness grows toward
@@ -479,7 +488,14 @@ func wariness_target(clan_id: StringName) -> int:
 	if clans[clan_id].is_allied():
 		return 0
 	var felt := minf(MAX_WARINESS, threat * WARINESS[clans[clan_id].data.personality])
-	return roundi(felt * maxf(0.0, 1.0 - envoy * ENVOY_WARINESS))
+	return roundi(felt * maxf(0.0, 1.0 - envoy * ENVOY_WARINESS - wariness_cut))
+
+
+## Thuyết khách (M20f): `amount` lasting relation with every clan.
+func set_persuasion(amount: int) -> void:
+	persuasion = amount
+	for clan_id in clans:
+		clans[clan_id].persuasion = amount
 
 
 ## Where the relation comes from: [{"id": factor id or MEMORY_*, "amount": signed int,

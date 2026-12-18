@@ -9,5 +9,6 @@ effect = &"smoke"
 display_name = "Nghi binh"
 description = "Nghi binh làm xạ thủ địch bắn sai."
 target = 2
+trigger = 1
 range_base = -0.1
 range_per_point = -0.02

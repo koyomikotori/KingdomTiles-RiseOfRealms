@@ -9,5 +9,7 @@ effect = &"smoke"
 display_name = "Phục binh"
 description = "Quân mai phục khiến toàn quân địch hoang mang."
 target = 1
+trigger = 2
+situation = &"enemy_moves"
 morale_base = -1.0
 morale_per_point = -0.2

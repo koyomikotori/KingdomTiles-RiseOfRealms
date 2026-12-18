@@ -1665,7 +1665,7 @@ Mục tiêu: làm sâu vòng chơi chính (đặt đất và trận đánh), kh�
 ### 45e. M20e trở đi: xem §46
 Bản nháp nội tại / cây kỹ năng tướng đã gộp vào thiết kế tổng **§46 Tướng sĩ v2** (cả tướng lẫn mưu sĩ).
 
-## 46. Tướng sĩ v2: bản sắc và xây dựng (đã duyệt; M20e xong, chờ chơi thử; M20f–g chưa làm)
+## 46. Tướng sĩ v2: bản sắc và xây dựng (đã duyệt; M20e–f xong, chờ chơi thử; M20g chưa làm)
 
 ### 46.1 Mục tiêu và nguyên tắc
 - Tướng và mưu sĩ có giá trị nhờ **bản sắc** (nội tại riêng, không đổi) và **xây dựng** (chọn nâng gì), không phải nhờ số sao. (Đã bàn: không làm hệ "duyên / hợp kích".)
@@ -1726,21 +1726,23 @@ Bản nháp nội tại / cây kỹ năng tướng đã gộp vào thiết kế 
   - Mưu sĩ giữ tổng chỉ số cũ tới M20f.
   - Giao diện: tab "Kỹ năng" giữa "Chỉ số" và "Trang bị": nội tại trên cùng, cây bên trái (2 gốc chỉ số ở trên, nhánh xuống dưới, nút chưa mở mờ đi), bên phải điểm còn lại, nút đang chọn (mô tả từng bậc, "Nâng (1 điểm)") và "Tẩy tủy". Icon pixel art vẽ bằng `tools/art/skill_art.py`.
 
-### 46.4 Mưu sĩ
-- **Hai vai:** *Quan* (ở nhà, giữ chức Nội chính / Ngoại giao / Quân sự như hiện nay) hoặc *Quân sư* (đi theo một đạo quân ở Thiên hạ, xem 46.5). Cây cho phép build theo vai.
-- **Chỉ số giữ nguyên 3:** Nội chính, Ngoại giao, Mưu lược; tổng lúc xuất hiện thu hẹp như tướng; hiệu ứng chức vụ theo chỉ số giảm khoảng một nửa (sức mạnh dời sang cây).
-- **Mưu kế học trên cây:** thay vì mỗi mưu sĩ có sẵn vài mưu kế ngẫu nhiên, mưu sĩ có sẵn **1 mưu kế** (theo nội tại / ngẫu nhiên) và học thêm trên cây.
-- **Mưu kế tự tung trong cả trận (không có nút bấm; chỉ tướng có kỹ năng dùng tay):** mỗi mưu kế có một kiểu kích hoạt riêng:
-  - *Mở màn:* chắc chắn dùng lúc vào trận (ví dụ Bày trận, Trống trận).
-  - *Định kỳ:* mỗi 5 giây có 25% (tăng theo bậc / Mưu lược) dùng, tối đa 1–2 lần mỗi trận (ví dụ Mưa tên, Hỏa công).
-  - *Theo tình huống:* dùng khi điều kiện xảy ra, ví dụ một đơn vị ta vỡ, hàng Tiền còn dưới nửa, địch đổi hàng (ví dụ Khích tướng, Phục binh).
-  - Bậc của mưu kế (nâng trên cây) tăng sức mạnh, tỉ lệ hoặc số lần dùng.
-- **Cây mưu sĩ** (3 nhánh song song, mỗi nhánh 3 tầng; tối thượng chọn 1 trên cả cây):
-  - *Nội chính:* Khai khẩn (+% sản lượng khi giữ chức) · Tiết kiệm (giảm duy trì) · Đốc công (công trình xây nhanh 1 lượt, tầng 3).
-  - *Ngoại giao:* Biện sĩ (+% cơ hội đề nghị) · Thương thuyết (giá mua bán tốt hơn) · Uy danh (giảm cảnh giác các gia tộc, tầng 3).
-  - *Mưu kế:* Học mưu kế (mỗi bậc học 1 mưu kế mới) · Tinh thông (+% tỉ lệ mưu kế định kỳ) · Thâm mưu (mưu kế định kỳ được dùng thêm 1 lần).
-  - *Tối thượng (chọn 1):* Tể tướng (hiệu ứng chức vụ ×1,5) · Thuyết khách (mỗi lượt +1 quan hệ với mọi gia tộc / nước trong tầm) · Liên hoàn kế (mỗi khi một mưu kế được dùng, 30% dùng thêm một mưu kế khác).
-- **Nội tại mưu sĩ** (bậc 1 / 2 / 3, ví dụ): Liêm chính (duy trì của chính mình −50%, giảm duy trì quân 3 / 5 / 7%) · Thần toán (tỉ lệ tự tung mưu kế +5 / 8 / 12%) · Hỏa công sư (Hỏa công mạnh +30 / 50 / 70%) · Biện tài (cơ hội ngoại giao +3 / 5 / 7%) · Bác học (kinh nghiệm tướng sĩ cùng đạo / cả triều +10 / 15 / 20%) · Nhân đức (quân +0,5 / 1 / 1,5 nhuệ khí) · Thiên văn (báo trước xâm lược 1 lượt; bậc 2–3 thêm phòng thủ khi bị xâm lược) · Phú thương (chợ đen giảm giá 10 / 15 / 20%) · Trị thủy (Bến cá, nông trại +5 / 8 / 12% lương thực) · Thần cơ (mưu kế theo tình huống dùng thêm 1 lần, bậc 3).
+### 46.4 Mưu sĩ (M20f — xong, chờ chơi thử)
+- **Hai vai:** *Quan* (ở nhà, giữ chức Nội chính / Ngoại giao / Quân sự) hoặc *Quân sư* (theo một đạo quân ở Thiên hạ, M20g, xem 46.5).
+- **Chỉ số:** Nội chính, Ngoại giao, Mưu lược. Tổng lúc xuất hiện = tổng của tướng cùng sao × 1,5 (sao chỉ mở trần). Hiệu ứng chức vụ theo mỗi điểm giảm một nửa: Nội chính 0,75% (sản lượng / giá xây / duy trì), Ngoại giao (giá 0,75%, cơ hội 1,125%, cảnh giác 1,5%, quà 1,125%), Quân sự +0,125 nhuệ khí và +1% tầm xa mỗi điểm Mưu lược.
+- **Cây mưu sĩ giống tướng:** 3 gốc là chính 3 chỉ số (mỗi điểm cấp nâng một gốc hoặc một nút; tab Chỉ số chỉ xem). Mỗi nhánh 3 tầng; nút cần nút phía trên và chỉ số gốc ≥ 5 / 7 / 9 (tính cả trang bị).
+  - *Nội chính:* Khai khẩn (+4% sản lượng mỗi bậc, 2 bậc) · Tiết kiệm (−3% duy trì quân và tướng mỗi bậc, 2 bậc) → Đốc công (xây / nâng cấp nhanh 1 lượt, còn ít nhất 1) → **Tể tướng** (chỉ số của chức vụ ×1,5).
+  - *Ngoại giao:* Biện sĩ (+3% cơ hội mọi đề nghị mỗi bậc) · Thương thuyết (+3% giá mua bán mỗi bậc) → Uy danh (cảnh giác các gia tộc −25%) → **Thuyết khách** (+8 quan hệ lâu dài với mọi gia tộc).
+  - *Mưu kế:* Học mưu kế (3 bậc, mỗi bậc học 1 mưu kế ngẫu nhiên chưa biết) · Tinh thông (+10% tỉ lệ mưu kế định kỳ mỗi bậc) → Thâm mưu (mưu kế định kỳ được dùng thêm 1 lần) → **Liên hoàn kế** (mỗi mưu kế được dùng có 30% kéo theo một mưu kế khác ngay).
+  - Nội chính / Ngoại giao chỉ có tác dụng khi mưu sĩ giữ đúng chức đó; nhánh Mưu kế dùng cho mưu sĩ đi trận.
+  - **Nội tại** (giữa cây) bậc 2–3 cần 1 nút tầng 2 ở 2 trong 3 nhánh; **tối thượng** chỉ chọn 1 trên cả cây.
+  - Tẩy tủy: 1 Bí kíp, trả lại điểm ở các nút, quên các mưu kế đã học (giữ mưu kế bẩm sinh), chỉ số giữ nguyên.
+- **Mưu kế:** mưu sĩ mới có sẵn **1 mưu kế bẩm sinh** (Hỏa công sư luôn biết Hỏa công), tối đa 4 khi học đủ. 12 mưu kế, tự dùng trong trận (không có nút bấm):
+  - *Mở màn* (chắc chắn dùng lúc vào trận): Bày trận, Trống trận, Thủ thế (hàng đầu +phòng thủ, +nhuệ khí).
+  - *Định kỳ* (thử mỗi 5 giây từ giây thứ 5, mỗi lần 25% + 1% mỗi điểm Mưu lược + Tinh thông + Thần toán + trang bị; mỗi mưu kế 1 lần, Thâm mưu 2): Mưa tên, Hỏa công, Nghi binh, Tập kích (hàng sau của địch mất quân).
+  - *Theo tình huống* (dùng ngay khi xảy ra, 1 lần, Thần cơ 2): Khích tướng (một đơn vị ta vỡ), Phục binh (địch đổi hàng hoặc đánh vòng), Ly gián (đơn vị đông nhất của địch còn dưới nửa), Kế hoãn binh (hàng đầu ta còn dưới nửa quân → toàn quân hồi nhuệ khí), Khổ nhục kế (tướng ta ngã → toàn quân +nhuệ khí và +công).
+- **Nội tại mưu sĩ** (bậc 1 / 2 / 3): Liêm chính (duy trì của chính mình −50%, duy trì quân −3 / 5 / 7%) · Thần toán (tỉ lệ mưu kế định kỳ +5 / 8 / 12%) · Hỏa công sư (Hỏa công mạnh +30 / 50 / 70%) · Biện tài (khi giữ Ngoại giao: cơ hội +3 / 5 / 7%) · Bác học (kinh nghiệm cả triều +10 / 15 / 20%) · Nhân đức (quân +0,5 / 1 / 1,5 nhuệ khí) · Thiên văn (phòng thủ +5 / 10 / 15% khi bị cướp / xâm lược) · Phú thương (chợ đen giảm giá 10 / 15 / 20%) · Trị thủy (khi giữ Nội chính: lương thực +5 / 8 / 12%) · Thần cơ (mưu kế theo tình huống dùng thêm 1 lần, mạnh thêm 20 / 35 / 50%).
+- **Mưu sĩ địch** (gia tộc, đạo tặc, các nước) tự xây cây một lần (sao + 1 điểm), ưu tiên nhánh Mưu kế.
+- **Ván cũ:** mưu sĩ nhận nội tại theo tên, giữ mọi mưu kế đã có (cái đầu tiên tính là bẩm sinh), cây trống.
 
 ### 46.5 Quân sư theo đạo quân (chiến tranh quốc gia)
 - Mỗi đạo quân ở Thiên hạ có ô **Quân sư** bên cạnh tướng; trận của đạo đó dùng mưu kế của quân sư ấy. Trận ở nhà vẫn dùng mưu sĩ giữ chức Quân sự.

@@ -8,5 +8,6 @@ stratagem_id = &"war_drums"
 display_name = "Trống trận"
 description = "Tiếng trống thúc quân, toàn quân thêm sĩ khí."
 target = 3
+trigger = 0
 morale_base = 1.0
 morale_per_point = 0.2

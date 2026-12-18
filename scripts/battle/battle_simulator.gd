@@ -65,6 +65,8 @@ const AI_SKILL_LOW := 0.55
 const MIN_SWAP_COOLDOWN := 3.0
 const MIN_FLANK_TIME := 1.0
 const SKILL_GAP := 10.0
+## Periodic stratagems are tried this often, from the first try on (M20f).
+const PERIODIC_INTERVAL := 5.0
 const MIN_START_MORALE := 1.0
 
 var record: BattleRecord
@@ -86,6 +88,10 @@ var _swap_ready: Array[float] = [0.0, 0.0]
 var _skill_ends: Array = []
 ## Battle time each side may next use its skill (Vô song's second use, M20e).
 var _skill_ready: Array[float] = [0.0, 0.0]
+## Per side: broken units seen so far, and whether the side swapped rows or rode around since the
+## last tick (situational stratagems of the other side, M20f).
+var _broken_seen: Array[int] = [0, 0]
+var _moved: Array[bool] = [false, false]
 
 
 func _init(attacker: BattleSide, defender: BattleSide, seed_value: int) -> void:
@@ -119,7 +125,7 @@ func step() -> void:
 			_hits[s].append([])
 	if _ticks == 0:
 		for s in 2:
-			_use_stratagems(s)
+			_use_opening(s)
 		# Uy chấn (M20e): the enemy enters the field shaken.
 		for s in 2:
 			var drop := _sides[s].enemy_morale_drop
@@ -150,6 +156,9 @@ func step() -> void:
 			_rest(s, _sides[s].units[i])
 			_update_morale(s, i)
 		_check_general(s)
+	for s in 2:
+		_use_later_stratagems(s)
+	_moved = [false, false]
 	time += TICK
 	_ticks += 1
 	if _ticks % roundi(SNAPSHOT_INTERVAL / TICK) == 0:
@@ -209,6 +218,7 @@ func swap_rows(side: int, a: int, b: int) -> bool:
 	if moved:
 		_swap_ready[side] = time + maxf(MIN_SWAP_COOLDOWN, SWAP_COOLDOWN - _sides[side].swap_cooldown_cut)
 		record.events.append({"time": time, "type": &"swap", "side": side, "unit": -1, "rows": [a, b]})
+		_moved[side] = true
 	return moved
 
 
@@ -233,6 +243,8 @@ func flank(side: int) -> int:
 		unit.has_flanked = true
 		unit.flank_at = maxf(time, CONTACT_TIME) + maxf(MIN_FLANK_TIME, FLANK_TIME - _sides[side].flank_time_cut)
 		record.events.append({"time": time, "type": &"flank", "side": side, "unit": i})
+	if not sent.is_empty():
+		_moved[side] = true
 	return sent.size()
 
 
@@ -423,28 +435,113 @@ func _row_condition(s: int, row: int, melee_only: bool) -> float:
 	return total / count if count > 0 else -1.0
 
 
-## Each stratagem of the side's advisor works with Advisors.stratagem_chance (GDD §8, M11f).
-## Only the ones that work are recorded (event "stratagem" with "stratagem" = its id).
-func _use_stratagems(s: int) -> void:
+## Opening stratagems of the side's advisor are always used on the first tick (GDD §46.4, M20f).
+func _use_opening(s: int) -> void:
+	for stratagem in _sides[s].stratagems:
+		if stratagem.trigger == StratagemData.Trigger.OPENING:
+			_use_stratagem(s, stratagem)
+
+
+## After each tick: periodic stratagems are tried every PERIODIC_INTERVAL with the side's
+## periodic_chance, situational ones are used when their situation happens; each only as many
+## times as the side allows (periodic_uses / situation_uses).
+func _use_later_stratagems(s: int) -> void:
 	var side := _sides[s]
+	if side.stratagems.is_empty():
+		return
+	var periodic_turn := _ticks > 0 and _ticks % roundi(PERIODIC_INTERVAL / TICK) == 0
 	for stratagem in side.stratagems:
-		if _rng.randf() >= Advisors.stratagem_chance(side.strategy) + side.stratagem_bonus:
-			continue
-		var targets := _stratagem_targets(s, stratagem)
-		if targets.is_empty():
-			continue
-		var points := side.strategy
-		var on_enemy := not stratagem.target in [StratagemData.Target.OWN_ALL, StratagemData.Target.OWN_FRONT]
-		for unit in targets:
-			var loss := stratagem.soldier_loss_base + stratagem.soldier_loss_per_point * points
-			unit.soldiers = maxf(0.0, unit.soldiers * (1.0 - loss))
-			if not (on_enemy and unit.data.steadfast):  # Tĩnh tâm (M16f)
-				unit.morale += stratagem.morale_base + stratagem.morale_per_point * points
-			unit.attack_mult += stratagem.attack_base + stratagem.attack_per_point * points
-			unit.defense_mult += stratagem.defense_base + stratagem.defense_per_point * points
-			unit.range_mult = maxf(0.1, unit.range_mult + stratagem.range_base + stratagem.range_per_point * points)
-		record.events.append({"time": time, "type": &"stratagem", "side": s, "unit": -1,
-				"stratagem": stratagem.stratagem_id})
+		match stratagem.trigger:
+			StratagemData.Trigger.PERIODIC:
+				if periodic_turn and _uses_left(s, stratagem) and _rng.randf() < side.periodic_chance:
+					_use_stratagem(s, stratagem)
+			StratagemData.Trigger.SITUATION:
+				if _uses_left(s, stratagem) and _situation_happens(s, stratagem.situation):
+					_use_stratagem(s, stratagem)
+	_broken_seen[s] = _count_broken(s)
+
+
+func _uses_left(s: int, stratagem: StratagemData) -> bool:
+	var side := _sides[s]
+	var most := 1
+	match stratagem.trigger:
+		StratagemData.Trigger.PERIODIC:
+			most = side.periodic_uses
+		StratagemData.Trigger.SITUATION:
+			most = side.situation_uses
+	return side.stratagem_used.get(stratagem.stratagem_id, 0) < most
+
+
+func _count_broken(s: int) -> int:
+	var count := 0
+	for unit in _sides[s].units:
+		if unit.broken:
+			count += 1
+	return count
+
+
+## Whether `situation` (StratagemData situation ids) is true for side `s` right now. Situations
+## that happen once (a unit breaking, the enemy moving) are only true on the tick they happen.
+func _situation_happens(s: int, situation: StringName) -> bool:
+	match situation:
+		StratagemData.OWN_BROKEN:
+			return _count_broken(s) > _broken_seen[s]
+		StratagemData.ENEMY_MOVES:
+			return _moved[1 - s]
+		StratagemData.GENERAL_FALLEN:
+			return _sides[s].general_fallen
+		StratagemData.ENEMY_LARGEST_HALF:
+			var largest: BattleSide.Unit = null
+			for unit in _sides[1 - s].active_units():
+				if largest == null or unit.start_soldiers > largest.start_soldiers:
+					largest = unit
+			return largest != null and largest.alive() < largest.start_soldiers * 0.5
+		StratagemData.FRONT_HALF:
+			var front := _sides[s].front_row()
+			var alive := 0.0
+			var start := 0.0
+			for unit in _sides[s].units:
+				if unit.row == front and unit.flank_at < 0.0:
+					alive += unit.alive()
+					start += unit.start_soldiers
+			return start > 0.0 and alive < start * 0.5
+	return false
+
+
+## Uses one stratagem: its effect on its targets (Hỏa công sư and Thần cơ make it stronger), the
+## "stratagem" event, and maybe a second one by Liên hoàn kế (`chained`: this one was).
+func _use_stratagem(s: int, stratagem: StratagemData, chained: bool = false) -> void:
+	var side := _sides[s]
+	var targets := _stratagem_targets(s, stratagem)
+	if targets.is_empty():
+		return
+	side.stratagem_used[stratagem.stratagem_id] = side.stratagem_used.get(stratagem.stratagem_id, 0) + 1
+	var points := side.strategy
+	var power := 1.0
+	if stratagem.stratagem_id == Advisors.FIRE_ATTACK:
+		power += side.fire_power
+	if stratagem.trigger == StratagemData.Trigger.SITUATION:
+		power += side.situation_power
+	var on_enemy := stratagem.targets_enemy()
+	for unit in targets:
+		var loss := (stratagem.soldier_loss_base + stratagem.soldier_loss_per_point * points) * power
+		unit.soldiers = maxf(0.0, unit.soldiers * (1.0 - minf(0.9, loss)))
+		if not (on_enemy and unit.data.steadfast):  # Tĩnh tâm (M16f)
+			unit.morale += (stratagem.morale_base + stratagem.morale_per_point * points) * power
+		unit.attack_mult += (stratagem.attack_base + stratagem.attack_per_point * points) * power
+		unit.defense_mult += (stratagem.defense_base + stratagem.defense_per_point * points) * power
+		unit.range_mult = maxf(0.1, unit.range_mult + (stratagem.range_base + stratagem.range_per_point * points) * power)
+	record.events.append({"time": time, "type": &"stratagem", "side": s, "unit": -1,
+			"stratagem": stratagem.stratagem_id, "chained": chained})
+	if chained or side.linked_chance <= 0.0 or _rng.randf() >= side.linked_chance:
+		return
+	# Liên hoàn kế: another stratagem with uses left follows at once.
+	var others: Array[StratagemData] = []
+	for other in side.stratagems:
+		if other != stratagem and _uses_left(s, other):
+			others.append(other)
+	if not others.is_empty():
+		_use_stratagem(s, others[_rng.randi_range(0, others.size() - 1)], true)
 
 
 func _stratagem_targets(s: int, stratagem: StratagemData) -> Array[BattleSide.Unit]:
@@ -464,6 +561,9 @@ func _stratagem_targets(s: int, stratagem: StratagemData) -> Array[BattleSide.Un
 		StratagemData.Target.OWN_FRONT:
 			var front := _sides[s].front_row()
 			return own.filter(func(u: BattleSide.Unit) -> bool: return u.row == front)
+		StratagemData.Target.ENEMY_REAR:
+			var rear := _sides[1 - s].rear_row()
+			return enemy.filter(func(u: BattleSide.Unit) -> bool: return u.row == rear and u.flank_at < 0.0)
 	return enemy
 
 

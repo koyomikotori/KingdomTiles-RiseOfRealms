@@ -9,5 +9,6 @@ effect = &"arrows"
 display_name = "Mưa tên"
 description = "Một loạt tên trước trận rơi xuống mọi đơn vị địch."
 target = 1
+trigger = 1
 soldier_loss_base = 0.02
 soldier_loss_per_point = 0.003

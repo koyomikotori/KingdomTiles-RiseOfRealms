@@ -9,5 +9,6 @@ effect = &"fire"
 display_name = "Hỏa công"
 description = "Đốt doanh trại đơn vị địch đông nhất."
 target = 0
+trigger = 1
 soldier_loss_base = 0.04
 soldier_loss_per_point = 0.0045
