@@ -98,6 +98,8 @@ var game_stats := GameStats.new()
 ## The ruler's fame and rank, and the running edict (GDD §47c, M21c).
 var renown := Renown.new()
 var edicts := Edicts.new()
+## The national policies in force (GDD §47d, M21d).
+var policies := Policies.new()
 ## False when building upkeep could not be paid last turn; building effects pause.
 var buildings_supplied := true
 ## Castle level, 1..castle_levels.size() (GDD §8, M11c).
@@ -155,6 +157,7 @@ func _init(p_board: BoardData, p_hand: PieceHand, p_terrains: Dictionary[StringN
 	clan_wars.rng.seed = seed_value + 12
 	field_rng.seed = seed_value + 13
 	edicts.rng.seed = seed_value + 14
+	policies.changed.connect(_apply_origin)
 	diplomacy.dealt.connect(_on_dealt)
 	diplomacy.clan_enemy = clan_wars.enemy_of
 	diplomacy.admin_effect = building_effect
@@ -184,9 +187,10 @@ func origin() -> StringName:
 ## officers change (new ones gain XP faster too).
 func _apply_origin() -> void:
 	var emperor := origin() == RulerOrigin.EMPEROR
-	army.xp_rate = 1.0 + (RulerOrigin.SQUAD_XP if origin() == RulerOrigin.WARLORD else 0.0)
+	var training := policies.value(&"training")
+	army.xp_rate = 1.0 + (RulerOrigin.SQUAD_XP if origin() == RulerOrigin.WARLORD else 0.0) + training
 	# Bác học (M20f): every officer learns faster.
-	var officer_rate := 1.0 + (RulerOrigin.OFFICER_XP if emperor else 0.0) + advisors.passive_amount(AdvisorPassive.SCHOLAR)
+	var officer_rate := 1.0 + (RulerOrigin.OFFICER_XP if emperor else 0.0) + advisors.passive_amount(AdvisorPassive.SCHOLAR) + training
 	for general in generals.generals:
 		general.xp_rate = officer_rate
 	for advisor in advisors.advisors:
@@ -201,11 +205,18 @@ func _sync_advisors() -> void:
 	var emperor := origin() == RulerOrigin.EMPEROR
 	diplomacy.envoy = advisors.post_stat(&"diplomacy")
 	diplomacy.gift_bonus = advisors.post_effect(&"diplomacy", &"relation_gain")
-	diplomacy.origin_chance = (RulerOrigin.DIPLOMACY_CHANCE if emperor else 0.0) + advisors.diplomacy_chance()
-	diplomacy.origin_price = (RulerOrigin.TRADE_PRICE if emperor else 0.0) + advisors.trade_price()
-	diplomacy.wariness_cut = advisors.wariness_cut()
+	diplomacy.origin_chance = (RulerOrigin.DIPLOMACY_CHANCE if emperor else 0.0) + advisors.diplomacy_chance() \
+			+ policies.value(&"envoy")
+	diplomacy.origin_price = (RulerOrigin.TRADE_PRICE if emperor else 0.0) + advisors.trade_price() \
+			+ policies.value(&"trade")
+	diplomacy.wariness_cut = advisors.wariness_cut() - policies.value(&"wariness")
 	diplomacy.set_persuasion(advisors.persuasion())
-	black_market.discount = advisors.passive_amount(AdvisorPassive.MERCHANT)
+	diplomacy.set_policy_relation(roundi(policies.value(&"relation")))
+	black_market.discount = advisors.passive_amount(AdvisorPassive.MERCHANT) + policies.value(&"trade")
+	wars.regen_bonus = policies.value(&"enemy_regen")
+	realm.enemy_regen = policies.value(&"enemy_regen")
+	realm.unrest = policies.value(&"unrest")
+	realm.diplomacy.policy_chance = policies.value(&"envoy")
 
 
 ## A new game's stockpile (KingdomState.STARTING_RESOURCES). The kingdom scene calls it for new
@@ -273,11 +284,23 @@ func season() -> int:
 ## Puts `simulator`'s battle on `terrain` (BattleField.Terrain; -1 = rolled) in weather of this
 ## season (M21b). Does nothing while `fields_on` is off. Returns the simulator (null stays null).
 func place_battle(simulator: BattleSimulator, terrain: int = -1) -> BattleSimulator:
-	if simulator == null or not fields_on:
+	if simulator == null:
+		return simulator
+	policies.strengthen(_enemy_side(simulator))
+	if not fields_on:
 		return simulator
 	if terrain < 0:
 		terrain = BattleField.roll_terrain(field_rng)
 	return simulator.set_field(terrain, BattleField.roll_weather(season(), field_rng))
+
+
+## The side fighting the kingdom: the one facing our squads; without any (militia, duels) we defend.
+func _enemy_side(simulator: BattleSimulator) -> BattleSide:
+	var sides := simulator.record.sides
+	for unit in sides[BattleRecord.ATTACKER].units:
+		if unit.squad != null:
+			return sides[BattleRecord.DEFENDER]
+	return sides[BattleRecord.ATTACKER]
 
 
 ## The kingdom's own ground on `direction`'s side (ClanData.Direction; NONE = every edge).
@@ -398,7 +421,7 @@ func to_save() -> Dictionary:
 	return {"turn": turn, "buildings_supplied": buildings_supplied, "castle_level": castle_level,
 			"castle_turns": castle_turns, "board": board.to_save(),
 			"hand": hand.to_save(), "hand_extra": hand.extra_to_save(), "land_features": true, "stockpile": stockpile.to_save(), "army": army.to_save(),
-			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(), "renown": renown.to_save(), "edicts": edicts.to_save(),
+			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(), "renown": renown.to_save(), "edicts": edicts.to_save(), "policies": policies.to_save(),
 			"events": events.to_save(), "generals": generals.to_save(), "advisors": advisors.to_save(),
 			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "clan_wars": clan_wars.to_save(),
 			"difficulty": difficulty, "kingdom_name": kingdom_name, "player_color": player_color.to_html(false), "ruler": ruler.to_save(), "counselor": counselor,
@@ -477,6 +500,7 @@ func load_save(data: Dictionary) -> void:
 	advisors.max_advisors = Realm.MAX_ADVISORS if realm.active else Advisors.MAX_ADVISORS
 	renown.load_save(data.get("renown", {}), self)
 	edicts.load_save(data.get("edicts", {}))
+	policies.load_save(data.get("policies", {}))
 	_apply_origin()
 
 
@@ -635,7 +659,7 @@ func _advance_construction() -> Array[Dictionary]:
 
 ## What a building costs right now: its cost less the Nội chính discount (Advisors.discounted).
 func building_cost(building: BuildingData) -> Dictionary[StringName, int]:
-	return advisors.discounted(building.cost)
+	return policies.priced(advisors.discounted(building.cost), &"build_cost")
 
 
 ## Share of the building cost given back when a building is demolished.
@@ -701,7 +725,7 @@ func building_upgrade_cost(origin: Vector2i) -> Dictionary[StringName, int]:
 	var none: Dictionary[StringName, int] = {}
 	if cell == null or not buildings.has(cell.building_id):
 		return none
-	return advisors.discounted(buildings[cell.building_id].upgrade_cost(cell.building_level + 1))
+	return policies.priced(advisors.discounted(buildings[cell.building_id].upgrade_cost(cell.building_level + 1)), &"build_cost")
 
 
 ## A building's level never goes above the castle's.
@@ -806,7 +830,7 @@ func recruit_many(unit_id: StringName, count: int) -> int:
 
 ## What a squad costs: its recruit_cost, less the Võ tướng's discount (GDD §31).
 func recruit_cost(unit_id: StringName) -> Dictionary[StringName, int]:
-	var cost := units[unit_id].recruit_cost
+	var cost := policies.priced(units[unit_id].recruit_cost, &"recruit_cost")
 	if origin() != RulerOrigin.WARLORD:
 		return cost
 	var saved := Advisors.share_of(cost, RulerOrigin.RECRUIT_DISCOUNT)
@@ -851,7 +875,7 @@ func next_castle_level() -> CastleLevelData:
 func castle_upgrade_cost() -> Dictionary[StringName, int]:
 	var next := next_castle_level()
 	var none: Dictionary[StringName, int] = {}
-	return advisors.discounted(next.cost) if next != null else none
+	return policies.priced(advisors.discounted(next.cost), &"build_cost") if next != null else none
 
 
 func check_castle_upgrade() -> CastleResult:
@@ -927,7 +951,7 @@ func building_effect(effect_id: StringName) -> float:
 ## The Chùa's morale (GDD §22, M16f) for the kingdom's own units of a battle side (lent units and
 ## officers' bodyguards have no squad and get none).
 func bless_army(side: BattleSide) -> void:
-	var morale := building_effect(&"army_morale")
+	var morale := building_effect(&"army_morale") + policies.value(&"morale")
 	if morale == 0.0:
 		return
 	for unit in side.units:
@@ -997,9 +1021,41 @@ func get_turn_yield() -> Dictionary[StringName, int]:
 	Economy.add_into(total, advisor_yield_bonus())
 	Economy.add_into(total, magistrate_bonus())
 	Economy.add_into(total, origin_yield_bonus())
+	Economy.add_into(total, policy_yield())
 	Economy.add_into(total, realm.total_yield())
 	Economy.add_into(total, realm.tribute())
 	return total
+
+
+## The policies' change to what production buildings make (M21d), signed.
+func policy_yield() -> Dictionary[StringName, int]:
+	var result: Dictionary[StringName, int] = {}
+	var farm := policies.value(&"farm")
+	var craft := policies.value(&"craft")
+	if not buildings_supplied or (farm == 0.0 and craft == 0.0):
+		return result
+	var made := Economy.buildings_yield(board, buildings)
+	var food: Dictionary[StringName, int] = {&"food": made.get(&"food", 0)}
+	made.erase(&"food")
+	Economy.add_into(result, Policies.share_of(food, farm))
+	Economy.add_into(result, Policies.share_of(made, craft))
+	return result
+
+
+## The policies' change to the food squads and generals eat (> 0 = more).
+func policy_army_food() -> Dictionary[StringName, int]:
+	var base := army.get_upkeep(units)
+	Economy.add_into(base, generals.get_upkeep())
+	var food: Dictionary[StringName, int] = {&"food": base.get(&"food", 0)}
+	return Policies.share_of(food, policies.value(&"army_food"))
+
+
+## The policies' change to the buildings' upkeep (< 0 = less).
+func policy_building_upkeep() -> Dictionary[StringName, int]:
+	var base: Dictionary[StringName, int] = {}
+	for building_id in buildings:
+		Economy.add_into(base, building_type_upkeep(building_id))
+	return Policies.share_of(base, policies.value(&"building_upkeep"))
 
 
 ## The Mưu sĩ background's share of what production buildings make (GDD §31).
@@ -1042,6 +1098,7 @@ func get_army_upkeep() -> Dictionary[StringName, int]:
 	Economy.add_into(saved, origin_upkeep_discount())
 	for resource_id in saved:
 		total[resource_id] -= saved[resource_id]
+	Economy.add_into(total, policy_army_food())
 	Economy.add_into(total, advisors.get_upkeep())
 	return total
 
@@ -1059,6 +1116,7 @@ func get_building_upkeep() -> Dictionary[StringName, int]:
 	var total: Dictionary[StringName, int] = {}
 	for building_id in buildings:
 		Economy.add_into(total, building_type_upkeep(building_id))
+	Economy.add_into(total, policy_building_upkeep())
 	return total
 
 
@@ -1074,6 +1132,7 @@ func building_type_upkeep(building_id: StringName) -> Dictionary[StringName, int
 func get_upkeep() -> Dictionary[StringName, int]:
 	var total := get_army_upkeep()
 	Economy.add_into(total, get_building_upkeep())
+	Economy.add_into(total, policies.upkeep(self))
 	return total
 
 
@@ -1141,6 +1200,17 @@ func get_income_breakdown() -> Dictionary[StringName, Array]:
 	var origin_upkeep := origin_upkeep_discount()
 	for resource_id in origin_upkeep:
 		add.call(resource_id, {"source": &"origin_upkeep", "id": &"", "amount": origin_upkeep[resource_id], "count": 1})
+	# National policies (M21d).
+	var policy_change := policy_yield()
+	for resource_id in policy_change:
+		add.call(resource_id, {"source": &"policy_yield", "id": &"", "amount": policy_change[resource_id], "count": 1})
+	for upkeep_change: Dictionary[StringName, int] in [policy_army_food(), policy_building_upkeep()]:
+		for resource_id in upkeep_change:
+			add.call(resource_id, {"source": &"policy_upkeep", "id": &"", "amount": -upkeep_change[resource_id], "count": 1})
+	var policy_cost := policies.upkeep(self)
+	for resource_id in policy_cost:
+		add.call(resource_id, {"source": &"policies", "id": &"", "amount": -policy_cost[resource_id],
+				"count": policies.active.size()})
 	# Captured towns (M18f).
 	var town_yield := realm.total_yield()
 	for resource_id in town_yield:
@@ -1221,6 +1291,10 @@ func end_turn() -> Dictionary:
 	buildings_supplied = stockpile.spend(building_upkeep)
 	if buildings_supplied:
 		Economy.add_into(upkeep, building_upkeep)
+	var policy_upkeep := policies.upkeep(self)
+	policies.supplied = stockpile.spend(policy_upkeep)
+	if policies.supplied:
+		Economy.add_into(upkeep, policy_upkeep)
 	var agreements := diplomacy.run_agreements(stockpile)
 	var completed := _advance_construction()
 	var back_to_work := board.tick_disabled()

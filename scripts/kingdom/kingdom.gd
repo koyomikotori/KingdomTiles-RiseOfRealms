@@ -200,7 +200,8 @@ func _ready() -> void:
 		_achievement_toast.show_note(&"renown", "Hoàn thành chiếu chỉ", String(Edicts.find(edict.id).title),
 				"Danh vọng +%d" % int(edict.renown)))
 	state.renown.promoted.connect(func(rank: int) -> void:
-		_achievement_toast.show_note(&"renown", "Thăng tước vị", Renown.RANK_NAMES[rank], "Danh vọng %d" % state.renown.points))
+		_achievement_toast.show_note(&"renown", "Thăng tước vị", Renown.RANK_NAMES[rank],
+				"Ô Quốc sách: %d" % Policies.SLOTS[rank]))
 	_map_life = MapLifeView.new()
 	board_view.add_child(_map_life)
 	_map_life.setup(state)
@@ -562,6 +563,8 @@ func _jump_to_reminder(item: Dictionary) -> void:
 			_open_officer(item.officer)
 		EndTurnReminder.RECRUIT:
 			_open_recruit_window()
+		EndTurnReminder.POLICIES:
+			_open_building(_castle_origin(), BuildingWindow.POLICY_TAB)
 		EndTurnReminder.ARMIES:
 			_open_realm_screen()
 
@@ -1594,6 +1597,12 @@ func _income_source_text(entry: Dictionary) -> String:
 			return "Xuất thân Mưu sĩ (thêm sản lượng)"
 		&"origin_upkeep":
 			return "Xuất thân Mưu sĩ (giảm lương thực nuôi quân)"
+		&"policies":
+			return "Quốc sách ×%d (duy trì)" % entry.count
+		&"policy_yield":
+			return "Quốc sách (sản lượng)"
+		&"policy_upkeep":
+			return "Quốc sách (phí nuôi và duy trì)"
 		&"production":
 			return "%s ×%d (khai thác)" % [_buildings[entry.id].display_name, entry.count]
 		&"building":

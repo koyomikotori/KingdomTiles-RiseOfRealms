@@ -110,6 +110,8 @@ class Front:
 		return 1.0 - float(strength) / max_strength if max_strength > 0 else 1.0
 
 
+## Clans regrow this much faster (a national policy's burden, Policies M21d; set by KingdomState).
+var regen_bonus := 0.0
 var fronts: Dictionary[StringName, Front] = {}
 ## Board sides grown by the last annex() (not saved).
 var last_expansions: Array[Vector2i] = []
@@ -391,7 +393,8 @@ func end_turn(rng: RandomNumberGenerator, turn: int = 1) -> Array[StringName]:
 		if is_gone(clan_id):
 			continue
 		front.max_strength = max_strength_at(clan_id, turn + 1)
-		var regen := STRENGTH_REGEN_SHARE * (CLAN_WAR_REGEN if _diplomacy.in_clan_war(clan_id) else 1.0)
+		var regen := STRENGTH_REGEN_SHARE * (CLAN_WAR_REGEN if _diplomacy.in_clan_war(clan_id) else 1.0) \
+				* (1.0 + regen_bonus)
 		front.strength = mini(front.max_strength, front.strength + ceili(front.max_strength * regen))
 		front.truce_turns = maxi(0, front.truce_turns - 1)
 		front.passage_cooldown = maxi(0, front.passage_cooldown - 1)

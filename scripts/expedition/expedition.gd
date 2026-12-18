@@ -146,6 +146,7 @@ func run_stage(state: KingdomState, rng: RandomNumberGenerator) -> Dictionary:
 		var enemy := _enemy_side(state, rng, is_boss)
 		_change_morale(team, team_morale)
 		_change_morale(enemy, rebel_morale)
+		state.policies.strengthen(enemy)
 		if is_boss:
 			boss_name = enemy.general_name
 		var record := BattleSimulator.simulate(team, enemy, rng.randi(), terrain, weather)

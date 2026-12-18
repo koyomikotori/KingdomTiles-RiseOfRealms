@@ -8,6 +8,7 @@ const BUILDERS := &"builders"
 const POINTS := &"points"
 const RECRUIT := &"recruit"
 const ARMIES := &"armies"
+const POLICIES := &"policies"
 
 
 ## [{key, text, officer (POINTS only)}], in the order shown.
@@ -26,6 +27,10 @@ static func items(state: KingdomState) -> Array[Dictionary]:
 	if can_recruit(state):
 		result.append({"key": RECRUIT, "text": "Còn chỗ cho %d đơn vị và đủ tiền tuyển lính." % (
 				state.get_squad_capacity() - state.army.count_squads())})
+	# The castle's policy tab is closed while the castle is being upgraded.
+	if state.castle_turns == 0 and Policies.LIST.keys().any(func(id: StringName) -> bool:
+			return state.policies.check_enact(state, id) == Policies.Result.OK):
+		result.append({"key": POLICIES, "text": "Còn %d ô Quốc sách trống." % state.policies.free_slots(state)})
 	if state.realm.active:
 		var waiting := state.realm.forces.filter(func(force: Realm.Force) -> bool: return not force.has_order()).size()
 		if waiting > 0:
