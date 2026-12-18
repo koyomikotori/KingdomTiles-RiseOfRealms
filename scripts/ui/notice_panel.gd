@@ -26,6 +26,9 @@ var _footer: Control
 ## Where the footer floats while the column is folded.
 var _footer_home: Node
 var _sections: Array[Dictionary] = []
+## The running edict (M21c), above the notices.
+var _edict_slot: VBoxContainer
+var _has_edict := false
 var _turn := 1
 ## A turn with nothing to say folds the column by itself; » opens it anyway until the next turn.
 var _peek := false
@@ -62,12 +65,14 @@ func setup(top: float, footer: Control, footer_home: Node) -> void:
 	_toggle.focus_mode = Control.FOCUS_NONE
 	_toggle.custom_minimum_size = Vector2(32, 30)
 	_toggle.pressed.connect(func() -> void:
-		if GameSettings.notices_open() and _sections.is_empty():
+		if GameSettings.notices_open() and _sections.is_empty() and not _has_edict:
 			_peek = not _peek
 		else:
 			GameSettings.set_notices_open(not GameSettings.notices_open())
 		_apply_open())
 	header.add_child(_toggle)
+	_edict_slot = VBoxContainer.new()
+	column.add_child(_edict_slot)
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -91,9 +96,77 @@ func show_notices(sections: Array[Dictionary], turn: int) -> void:
 	_apply_open()
 
 
+## The edict's card: title, turns left, the goal with its progress and the reward. `edicts.active`
+## may have ended (done or out of time); it stays until the next one comes.
+func show_edict(edicts: Edicts, turn: int) -> void:
+	_has_edict = not edicts.active.is_empty()
+	for child in _edict_slot.get_children():
+		_edict_slot.remove_child(child)
+		child.queue_free()
+	if _has_edict:
+		_edict_slot.add_child(_edict_card(edicts, turn))
+	_apply_open()
+
+
+func _edict_card(edicts: Edicts, turn: int) -> Control:
+	var edict := edicts.active
+	var status := int(edict.status)
+	var card := PanelContainer.new()
+	card.theme_type_variation = &"InsetPanel"
+	var margin := MarginContainer.new()
+	for side in ["left", "top", "right", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 6)
+	card.add_child(margin)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	margin.add_child(box)
+	var head := HBoxContainer.new()
+	box.add_child(head)
+	var title := _label("Chiếu chỉ: %s" % edicts.title(), SECTION_FONT_SIZE, false)
+	title.add_theme_color_override("font_color", UiPalette.ACCENT)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	var left := edicts.turns_left(turn)
+	var state_label := _label("còn %d lượt" % left, LINE_FONT_SIZE, false)
+	state_label.clip_text = false
+	if status == Edicts.Status.DONE:
+		state_label.text = "Hoàn thành"
+		state_label.add_theme_color_override("font_color", UiPalette.GOOD)
+	elif status == Edicts.Status.EXPIRED:
+		state_label.text = "Hết hạn"
+		state_label.add_theme_color_override("font_color", UiPalette.MUTED)
+	elif left <= 1:
+		state_label.add_theme_color_override("font_color", UiPalette.WARNING)
+	head.add_child(state_label)
+	var goal := _label(edicts.text(), TITLE_FONT_SIZE)
+	goal.size.x = WIDTH - 50.0
+	box.add_child(goal)
+	if int(edict.amount) > 1:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		box.add_child(row)
+		var bar := ProgressBar.new()
+		bar.max_value = int(edict.amount)
+		bar.value = int(edict.progress)
+		bar.show_percentage = false
+		bar.custom_minimum_size.y = 12
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(bar)
+		var count := _label("%d/%d" % [int(edict.progress), int(edict.amount)], LINE_FONT_SIZE, false)
+		count.clip_text = false
+		row.add_child(count)
+	var reward := RequirementView.new()
+	reward.rewards(Edicts.reward_of(edict), int(edict.scrolls), int(edict.renown))
+	box.add_child(reward)
+	if status != Edicts.Status.RUNNING:
+		box.modulate.a = 0.7
+	return card
+
+
 ## Open when the player wants it open and there is something to read (or they asked to look).
 func is_open() -> bool:
-	return GameSettings.notices_open() and (not _sections.is_empty() or _peek or keep_open)
+	return GameSettings.notices_open() and (not _sections.is_empty() or _has_edict or _peek or keep_open)
 
 
 func _apply_open() -> void:
@@ -102,6 +175,7 @@ func _apply_open() -> void:
 	offset_right = offset_left + custom_minimum_size.x
 	_title.visible = open
 	_scroll.visible = open
+	_edict_slot.visible = open and _has_edict
 	_toggle.text = "«" if open else "»"
 	_toggle.tooltip_text = "Thu gọn bảng thông báo" if open else (
 			"Mở bảng thông báo (lượt này không có gì đáng chú ý)" if _sections.is_empty() else "Mở bảng thông báo")
@@ -126,6 +200,8 @@ func _rebuild() -> void:
 		_list.remove_child(child)
 		child.queue_free()
 	if _sections.is_empty():
+		if _has_edict:
+			return
 		var empty := _label(EMPTY_TEXT, LINE_FONT_SIZE)
 		empty.add_theme_color_override("font_color", UiPalette.MUTED)
 		_list.add_child(empty)

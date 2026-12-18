@@ -99,6 +99,7 @@ func propose_alliance(rng: RandomNumberGenerator, clan_id: StringName) -> Allian
 	clan.alliance_turns = ALLIANCE_TURNS
 	clan.pact_turns = 0  # the alliance covers it
 	_diplomacy.changed.emit()
+	_diplomacy.dealt.emit(&"alliance", clan_id)
 	return AllianceResult.OK
 
 

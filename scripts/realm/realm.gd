@@ -859,6 +859,7 @@ func finish_siege(state: KingdomState, group: Array, town_id: int, record: Battl
 		diplomacy.note_capture(PLAYER, old_owner, state.turn)
 		loot = capture(state, town)
 		state.game_stats.add("towns_taken")
+		state.note_deed(&"town_taken")
 		change_loyalty(LOYALTY_WIN)
 		if town.is_capital() and old_owner != PLAYER and old_owner != REBELS \
 				and nations[old_owner].capital() == town_id:
@@ -916,6 +917,7 @@ func capture(state: KingdomState, town: Town) -> Dictionary[StringName, int]:
 ## break up. Returns the ids handed over; the rebel towns are appended to `holdouts`.
 func destroy_nation(state: KingdomState, nation_id: StringName, holdouts: Array[int] = []) -> Array[int]:
 	nations[nation_id].destroyed = true
+	state.note_deed(&"nation_fallen")
 	diplomacy.remove(nation_id)
 	treasury.erase(nation_id)
 	var left := {}
@@ -1191,6 +1193,7 @@ func submit(state: KingdomState, nation: Nation) -> void:
 	nation.vassal = state.generals.generate(king_stars(nation, state.difficulty))
 	nation.vassal_turn = state.turn
 	nation.submitted = true
+	state.note_deed(&"nation_submitted")
 	nation.loyalty = LOYALTY_START
 	diplomacy.remove(nation.id)
 	diplomacy.set_pact(self, state, PLAYER, nation.id, RealmDiplomacy.Pact.NEUTRAL)
@@ -1473,6 +1476,7 @@ func finish_intercept(state: KingdomState, group: Array, army_id: int, record: B
 		if won:
 			remove_army(army)
 			change_loyalty(LOYALTY_WIN)
+			state.note_deed(&"intercept_won")
 		else:
 			RealmWar.spread_losses(self, [army], enemy_lost)
 	var disbanded := 0
@@ -1581,6 +1585,7 @@ func _finish_town_battle(state: KingdomState, town: Town, record: BattleRecord, 
 ## neighboring town of ours (or the capital) and drop their orders. Returns where they went.
 func _lose_town(state: KingdomState, town: Town, holders: int, revolt: bool, to: StringName = &"") -> int:
 	change_loyalty(LOYALTY_CAPITAL_LOST if town.is_capital() else LOYALTY_TOWN_LOST)
+	state.note_deed(&"town_lost")
 	if to != &"":
 		town.owner = to
 		town.max_garrison = garrison_for(town.id, state.wars.enemy_scale)

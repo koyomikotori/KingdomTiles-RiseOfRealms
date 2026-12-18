@@ -195,6 +195,12 @@ func _ready() -> void:
 		board_view.redraw_all()
 		_focus_camera())
 	state.turn_started.connect(_on_turn_started)
+	state.edicts.changed.connect(_queue_economy_refresh)
+	state.edicts.completed.connect(func(edict: Dictionary) -> void:
+		_achievement_toast.show_note(&"renown", "Hoàn thành chiếu chỉ", String(Edicts.find(edict.id).title),
+				"Danh vọng +%d" % int(edict.renown)))
+	state.renown.promoted.connect(func(rank: int) -> void:
+		_achievement_toast.show_note(&"renown", "Thăng tước vị", Renown.RANK_NAMES[rank], "Danh vọng %d" % state.renown.points))
 	_map_life = MapLifeView.new()
 	board_view.add_child(_map_life)
 	_map_life.setup(state)
@@ -825,6 +831,7 @@ func _annex_line(clan_id: StringName, sides: Array) -> String:
 func _refresh_notices() -> void:
 	if _notices != null and state != null:
 		_notices.keep_open = state.tutorial != null and state.tutorial.is_active()
+		_notices.show_edict(state.edicts, state.turn)
 		_notices.show_notices(Notices.build(state, _last_report), state.turn)
 
 

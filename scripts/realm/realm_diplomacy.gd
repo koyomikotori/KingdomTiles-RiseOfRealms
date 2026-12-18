@@ -700,6 +700,7 @@ func ask_peace(realm: Realm, state: KingdomState, nation_id: StringName, advisor
 		realm.towns[returned].garrison = realm.towns[returned].max_garrison / 2
 	for member in members:
 		set_pact(realm, state, Realm.PLAYER, member, Pact.PEACE, PEACE_TURNS)
+	state.note_deed(&"realm_treaty")
 	return {"result": result, "accepted": true, "chance": chance, "nations": members, "returned": returned}
 
 
@@ -722,6 +723,7 @@ func sign_nap(realm: Realm, state: KingdomState, nation_id: StringName) -> Resul
 	if result == Result.OK:
 		var p := pair(Realm.PLAYER, nation_id)
 		set_pact(realm, state, Realm.PLAYER, nation_id, Pact.NAP, (p.turns if p.pact == Pact.NAP else 0) + NAP_TURNS)
+		state.note_deed(&"realm_treaty")
 	return result
 
 
@@ -785,6 +787,7 @@ func ask_alliance(realm: Realm, state: KingdomState, nation_id: StringName, advi
 			set_pact(realm, state, Realm.PLAYER, id, Pact.WAR)
 		for id: StringName in wars.theirs:
 			set_pact(realm, state, nation_id, id, Pact.WAR)
+	state.note_deed(&"realm_treaty")
 	return {"result": result, "accepted": true, "chance": chance, "wars": wars}
 
 

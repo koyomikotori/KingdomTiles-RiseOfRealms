@@ -95,6 +95,9 @@ var stats := {"battles_won": 0, "battles_lost": 0, "items_forged": 0, "expeditio
 		"commanders_lost": 0, "deserted": 0, "duels_won": 0}
 ## The end-of-game statistics (GDD §41, M18h): more counters, the charts' history, the best general.
 var game_stats := GameStats.new()
+## The ruler's fame and rank, and the running edict (GDD §47c, M21c).
+var renown := Renown.new()
+var edicts := Edicts.new()
 ## False when building upkeep could not be paid last turn; building effects pause.
 var buildings_supplied := true
 ## Castle level, 1..castle_levels.size() (GDD §8, M11c).
@@ -117,6 +120,8 @@ static var shuffle_clans := true
 ## Battles get terrain and weather (BattleField, GDD §47b, M21b); tests that are about something
 ## else turn this off (run_tests.gd) and fight on sunny plains.
 static var fields_on := true
+## Edicts are given (GDD §47c); tests that are about something else turn this off (run_tests.gd).
+static var edicts_on := true
 ## Rolls the battles' weather and unknown terrain, apart from `rng` so the other rolls stay as they were.
 var field_rng := RandomNumberGenerator.new()
 ## This game's clan layout (ClanLayout); {} = the fixed map of data/clans/.
@@ -149,6 +154,8 @@ func _init(p_board: BoardData, p_hand: PieceHand, p_terrains: Dictionary[StringN
 	realm.rng.seed = seed_value + 11
 	clan_wars.rng.seed = seed_value + 12
 	field_rng.seed = seed_value + 13
+	edicts.rng.seed = seed_value + 14
+	diplomacy.dealt.connect(_on_dealt)
 	diplomacy.clan_enemy = clan_wars.enemy_of
 	diplomacy.admin_effect = building_effect
 	diplomacy.clan_tier = wars.tier
@@ -159,8 +166,12 @@ func _init(p_board: BoardData, p_hand: PieceHand, p_terrains: Dictionary[StringN
 	advisors.changed.connect(_apply_origin)
 	_apply_origin()
 	stockpile.moved.connect(game_stats.note_resources)
-	generals.joined.connect(func(_general: General) -> void: game_stats.add("generals_joined"))
-	advisors.joined.connect(func(_advisor: Advisor) -> void: game_stats.add("advisors_joined"))
+	generals.joined.connect(func(_general: General) -> void:
+		game_stats.add("generals_joined")
+		note_deed(&"officer_joined"))
+	advisors.joined.connect(func(_advisor: Advisor) -> void:
+		game_stats.add("advisors_joined")
+		note_deed(&"officer_joined"))
 	generals.departed.connect(func(general: General) -> void: game_stats.note_departed(general))
 
 
@@ -303,6 +314,34 @@ func resume() -> void:
 func record_battle(record: BattleRecord, side: int) -> void:
 	stats["battles_won" if record.winner == side else "battles_lost"] += 1
 	game_stats.note_battle(record, side)
+	note_deed(&"kills", GameStats.soldiers_down(record, 1 - side))
+	if record.winner == side:
+		note_deed(&"battle_won")
+
+
+## Something worth fame (Renown.DEEDS) or asked for by the running edict (M21c).
+func note_deed(kind: StringName, amount: int = 1) -> void:
+	renown.add(Renown.DEEDS.get(kind, 0) * amount)
+	edicts.note(self, kind, amount)
+
+
+## The ruler's rank by name; the crowned emperor is above them all.
+func rank_name() -> String:
+	return Renown.EMPEROR_NAME if victory.emperor else Renown.RANK_NAMES[renown.rank()]
+
+
+## The ruler's name with the rank in front: "Thái thú Minh" ("Chúa công · Thái thú" for the default name).
+func ruler_title() -> String:
+	if ruler.name == Ruler.DEFAULT_NAME:
+		return "%s · %s" % [ruler.full_name(), rank_name()]
+	return "%s %s" % [rank_name(), ruler.full_name()]
+
+
+## Diplomacy.dealt: a trade, a gift, an agreement or an alliance with a clan.
+func _on_dealt(kind: StringName, clan_id: StringName) -> void:
+	if kind == &"alliance":
+		renown.honor_clan(clan_id, diplomacy.clans[clan_id].squares().size())
+	note_deed(kind)
 
 
 ## A point of the statistics' charts: the kingdom at the start of this turn (GDD §41).
@@ -316,6 +355,7 @@ func sample_history() -> void:
 ## Adds to one of `stats` (M18b).
 func count_stat(key: String, amount: int = 1) -> void:
 	stats[key] = int(stats.get(key, 0)) + amount
+	note_deed(StringName(key), amount)
 
 
 ## Generals.after_battle, counting a commander who fell (M18b).
@@ -358,7 +398,7 @@ func to_save() -> Dictionary:
 	return {"turn": turn, "buildings_supplied": buildings_supplied, "castle_level": castle_level,
 			"castle_turns": castle_turns, "board": board.to_save(),
 			"hand": hand.to_save(), "hand_extra": hand.extra_to_save(), "land_features": true, "stockpile": stockpile.to_save(), "army": army.to_save(),
-			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(),
+			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(), "renown": renown.to_save(), "edicts": edicts.to_save(),
 			"events": events.to_save(), "generals": generals.to_save(), "advisors": advisors.to_save(),
 			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "clan_wars": clan_wars.to_save(),
 			"difficulty": difficulty, "kingdom_name": kingdom_name, "player_color": player_color.to_html(false), "ruler": ruler.to_save(), "counselor": counselor,
@@ -435,6 +475,8 @@ func load_save(data: Dictionary) -> void:
 	realm.load_save(data.get("realm", {}), self)
 	generals.max_generals = Realm.MAX_GENERALS if realm.active else Generals.MAX_GENERALS
 	advisors.max_advisors = Realm.MAX_ADVISORS if realm.active else Advisors.MAX_ADVISORS
+	renown.load_save(data.get("renown", {}), self)
+	edicts.load_save(data.get("edicts", {}))
 	_apply_origin()
 
 
@@ -465,10 +507,14 @@ func save_summary() -> Dictionary:
 
 ## Places the hand piece at `index`. The piece is used up only when placement succeeds.
 func place_piece(index: int, origin: Vector2i) -> PlacementRules.Result:
-	var result := PlacementRules.apply(board, hand.pieces[index], origin)
+	var piece := hand.pieces[index]
+	var result := PlacementRules.apply(board, piece, origin)
 	if result == PlacementRules.Result.OK:
 		hand.take(index)
 		game_stats.add("pieces_placed")
+		note_deed(&"pieces")
+		for coord in piece.get_board_coords(origin):
+			note_deed(board.get_cell(coord).terrain_id)
 	return result
 
 
@@ -553,9 +599,11 @@ func finish_construction(origin: Vector2i) -> void:
 	var cell := board.get_cell(origin)
 	if cell == null or not cell.is_constructing():
 		return
-	if cell.building_upgrading:
+	var upgraded := cell.building_upgrading
+	if upgraded:
 		board.set_building_level(origin, cell.building_level + 1)
 	board.set_construction(origin, 0)
+	note_deed(&"upgraded" if upgraded else &"built")
 
 
 ## One turn of work on every construction; finished ones start working. Returns what was finished:
@@ -574,10 +622,12 @@ func _advance_construction() -> Array[Dictionary]:
 		var data: BuildingData = buildings.get(cell.building_id)
 		finished.append({"name": data.display_name if data != null else String(cell.building_id),
 				"level": cell.building_level, "upgrade": upgrading, "origin": origin})
+		note_deed(&"upgraded" if upgrading else &"built")
 	if castle_turns > 0:
 		castle_turns -= 1
 		if castle_turns == 0:
 			castle_level += 1
+			note_deed(&"castle")
 			finished.append({"name": "Thành chính", "level": castle_level, "upgrade": true})
 			castle_changed.emit()
 	return finished
@@ -724,6 +774,7 @@ func recruit(unit_id: StringName) -> RecruitmentRules.Result:
 	var result := RecruitmentRules.apply(board, stockpile, army, get_squad_capacity(), units[unit_id], recruit_cost(unit_id))
 	if result == RecruitmentRules.Result.OK:
 		game_stats.add("squads_recruited")
+		note_deed(&"recruited")
 	return result
 
 
@@ -834,6 +885,7 @@ func upgrade_castle() -> CastleResult:
 		if instant_construction:
 			castle_turns = 0
 			castle_level += 1
+			note_deed(&"castle")
 		stockpile.spend(cost)
 		castle_changed.emit()
 	return result
@@ -1263,6 +1315,8 @@ func end_turn() -> Dictionary:
 	if BlackMarket.is_visit_turn(turn) and not victory.lost:
 		black_market.arrive(equipment)
 		report["black_market"] = true
+	if edicts_on:
+		edicts.end_turn(self)
 	sample_history()
 	turn_started.emit(turn)
 	return report
@@ -1707,6 +1761,7 @@ func _new_strip(side: Vector2i, amount: int) -> Rect2i:
 ## The clan joins the kingdom (Wars.annex) and the board grows on every side that annexation earned
 ## (several for a clan holding several squares, M19a). Returns the last side grown or ZERO.
 func annex_clan(clan_id: StringName) -> Vector2i:
+	renown.honor_clan(clan_id, diplomacy.clans[clan_id].squares().size())
 	var last := wars.annex(clan_id)
 	for side in wars.last_expansions:
 		board.expand(side, Wars.ANNEX_EXPANSION)
