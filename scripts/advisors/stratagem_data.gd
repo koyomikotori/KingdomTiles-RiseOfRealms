@@ -66,7 +66,7 @@ func trigger_text() -> String:
 
 
 ## The effect with `points` of Mưu lược, as plain text for the UI.
-func describe(points: int) -> String:
+func describe(points: float) -> String:
 	var parts: Array[String] = []
 	var loss := soldier_loss_base + soldier_loss_per_point * points
 	if loss != 0.0:

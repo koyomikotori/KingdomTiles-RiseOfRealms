@@ -759,7 +759,7 @@ func group_side(state: KingdomState, group: Array) -> BattleSide:
 		state.generals.lead_officer(side, leader.general)
 	# The leading army's strategist (M20g) works like the Quân sự post.
 	if leader != null and leader.advisor != null and leader.advisor.wounded_turns <= 0:
-		state.advisors.assist_officer(side, leader.advisor, leader.advisor.stat_for(&"military"),
+		state.advisors.assist_officer(side, leader.advisor, leader.advisor.power_for(&"military"),
 				state.advisors.officer_effect(leader.advisor, &"military", &"stratagem"))
 	return side
 

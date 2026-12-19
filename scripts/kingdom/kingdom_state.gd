@@ -166,10 +166,12 @@ func _init(p_board: BoardData, p_hand: PieceHand, p_terrains: Dictionary[StringN
 	diplomacy.admin_effect = building_effect
 	diplomacy.clan_tier = wars.tier
 	generals.advisors = advisors
-	advisors.changed.connect(_sync_advisors)
-	equipment.changed.connect(_sync_advisors)
-	generals.changed.connect(_apply_origin)
-	advisors.changed.connect(_apply_origin)
+	equipment.changed.connect(func() -> void:
+		for officer in Loyalty.officers(self):
+			Loyalty.note_gifts(officer)
+		_on_officers_changed())
+	generals.changed.connect(_on_officers_changed)
+	advisors.changed.connect(_on_officers_changed)
 	_apply_origin()
 	stockpile.moved.connect(game_stats.note_resources)
 	generals.joined.connect(func(_general: General) -> void:
@@ -179,6 +181,18 @@ func _init(p_board: BoardData, p_hand: PieceHand, p_terrains: Dictionary[StringN
 		game_stats.add("advisors_joined")
 		note_deed(&"officer_joined"))
 	generals.departed.connect(func(general: General) -> void: game_stats.note_departed(general))
+
+
+## An officer's lifelong wish came true (LifeWish, M21f).
+signal wish_fulfilled(officer: Officer)
+
+
+## Wishes first: one that comes true changes the officer's loyalty, so their strength.
+func _on_officers_changed() -> void:
+	for officer in Loyalty.officers(self):
+		if LifeWish.check(officer):
+			wish_fulfilled.emit(officer)
+	_apply_origin()
 
 
 ## The ruler's background (RulerOrigin), &"" while origins_on is off.
@@ -355,6 +369,11 @@ func record_battle(record: BattleRecord, side: int) -> void:
 ## Something worth fame (Renown.DEEDS) or asked for by the running edict (M21c).
 func note_deed(kind: StringName, amount: int = 1) -> void:
 	renown.add(Renown.DEEDS.get(kind, 0) * amount)
+	# The wishes of the advisors in office (LifeWish, M21f).
+	if kind in [&"alliance", &"realm_treaty"]:
+		LifeWish.note(advisors.holder(&"diplomacy"), LifeWish.ALLIANCE)
+	elif kind in [&"built", &"upgraded", &"castle"]:
+		LifeWish.note(advisors.holder(&"admin"), LifeWish.BUILDER)
 	edicts.note(self, kind, amount)
 
 
@@ -1391,6 +1410,8 @@ func end_turn() -> Dictionary:
 	morale_effects.end_turn()
 	raid_pressure.end_turn()
 	turn += 1
+	Loyalty.end_turn(self)
+	_on_officers_changed()
 	var healing := roundi(building_effect(&"wound_healing"))
 	var healed := generals.end_turn(castle_level, turn, healing)
 	var advisors_healed := advisors.end_turn(healing)
@@ -1666,6 +1687,7 @@ func finish_spar(general: General, won: bool, bonus: float = 1.0) -> Dictionary:
 	if won:
 		count_stat("spars_won")
 	var levels := general.gain_xp(xp)
+	Loyalty.after_match(general, won)
 	generals.changed.emit()
 	return {"xp": xp, "levels": levels}
 
@@ -1688,6 +1710,7 @@ func finish_memory(advisor: Advisor, ruler_won: bool, bonus: float = 1.0) -> Dic
 	if ruler_won:
 		count_stat("memories_won")
 	var levels := advisor.gain_xp(xp)
+	Loyalty.after_match(advisor, ruler_won)
 	advisors.changed.emit()
 	return {"xp": xp, "levels": levels}
 

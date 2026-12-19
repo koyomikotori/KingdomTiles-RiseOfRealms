@@ -42,6 +42,11 @@ func stat_for(post_id: StringName) -> int:
 	return value
 
 
+## What stat_for is worth in the rules: more or less with their loyalty (M21f).
+func power_for(post_id: StringName) -> float:
+	return stat_for(post_id) * Loyalty.scale(self)
+
+
 ## The passive's rank (AdvisorTree.PASSIVE).
 func passive_rank() -> int:
 	return AdvisorTree.rank(self, AdvisorTree.PASSIVE)

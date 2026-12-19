@@ -664,7 +664,7 @@ func check_peace(realm: Realm, state: KingdomState, nation_id: StringName, advis
 
 
 ## The chance one nation accepts peace.
-func _peace_chance_of(realm: Realm, state: KingdomState, nation_id: StringName, diplomacy_points: int) -> float:
+func _peace_chance_of(realm: Realm, state: KingdomState, nation_id: StringName, diplomacy_points: float) -> float:
 	var p := pair(Realm.PLAYER, nation_id)
 	var chance := PEACE_BASE + PEACE_PER_TOWN * held_towns(realm, nation_id).size()
 	var ratio := float(power(realm, state, Realm.PLAYER)) / maxf(1.0, power(realm, state, nation_id))
@@ -678,7 +678,7 @@ func _peace_chance_of(realm: Realm, state: KingdomState, nation_id: StringName, 
 ## The chance the peace offer is accepted (by every nation it covers): 0 … PEACE_MAX.
 func peace_chance(realm: Realm, state: KingdomState, nation_id: StringName, advisor: Advisor, goods_value: int = 0,
 		return_town: bool = false) -> float:
-	var points := advisor.stat_for(&"diplomacy") if advisor != null else 0
+	var points := advisor.power_for(&"diplomacy") if advisor != null else 0.0
 	var chance := 1.0
 	for member in peace_party(realm, nation_id):
 		chance = minf(chance, _peace_chance_of(realm, state, member, points))
@@ -758,7 +758,7 @@ func check_alliance(realm: Realm, state: KingdomState, nation_id: StringName, ad
 
 
 func alliance_chance(realm: Realm, nation_id: StringName, advisor: Advisor) -> float:
-	var points := advisor.stat_for(&"diplomacy") if advisor != null else 0
+	var points := advisor.power_for(&"diplomacy") if advisor != null else 0.0
 	return clampf(ALLIANCE_BASE + (relation(Realm.PLAYER, nation_id) - ALLIANCE_MIN) * ALLIANCE_PER_RELATION
 			+ ALLIANCE_PER_DIPLOMACY * points + policy_chance, 0.0, ALLIANCE_MAX)
 
@@ -810,7 +810,7 @@ func check_visit(realm: Realm, state: KingdomState, nation_id: StringName, advis
 
 
 static func visit_gain(advisor: Advisor) -> float:
-	return VISIT_BASE + (advisor.stat_for(&"diplomacy") if advisor != null else 0) / 2.0
+	return VISIT_BASE + (advisor.power_for(&"diplomacy") if advisor != null else 0.0) / 2.0
 
 
 ## An envoy's courtesy visit: the relation rises at once (fading like any event).

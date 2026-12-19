@@ -812,6 +812,7 @@ func _candidate_row(officer: Officer, text: String, extra: String, buttons: Arra
 	var name_label := _label(text, 14)
 	name_label.add_theme_color_override("font_color", officer.name_color())
 	column.add_child(name_label)
+	column.add_child(_muted(LifeWish.line(officer)))
 	if not cost.is_empty():
 		var view := RequirementView.new()
 		view.costs(cost, _state.stockpile, "Giá:")

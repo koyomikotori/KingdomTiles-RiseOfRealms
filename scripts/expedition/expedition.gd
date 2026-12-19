@@ -185,6 +185,11 @@ func run_stage(state: KingdomState, rng: RandomNumberGenerator) -> Dictionary:
 		if advisor != null and rng.randf() < Advisors.WOUND_CHANCE:
 			advisor.wounded_turns = Advisors.WOUND_TURNS
 			result.advisor_fate = &"wounded"
+	# M21f: a stage counts as one battle for the two who lead it.
+	if general != null and result.get("general_fate", &"none") != &"dead":
+		Loyalty.after_battle(general, won, result.get("general_fate", &"none") == &"wounded")
+	if advisor != null:
+		Loyalty.after_battle(advisor, won, result.get("advisor_fate", &"none") == &"wounded")
 	result["finished"] = is_over()
 	return result
 
@@ -219,7 +224,7 @@ func _team_side(state: KingdomState) -> BattleSide:
 	if general != null:
 		state.generals.lead_officer(side, general)
 	if advisor != null:
-		state.advisors.assist_officer(side, advisor, advisor.stat_for(&"military"), 0.0)
+		state.advisors.assist_officer(side, advisor, advisor.power_for(&"military"), 0.0)
 	return side
 
 

@@ -1820,7 +1820,7 @@ Người chơi chọn cả bốn mảng: nội chính, mục tiêu ngắn hạn,
 - **Duy trì mỗi chính sách mỗi lượt** (gỗ, đá / quặng, gỗ cứng): thành cấp 1–2: 3 / 1; cấp 3–4: 5 / 2; cấp 5–6: 8 / 3; Thiên hạ: 12 / 4. Thiếu bất kỳ loại nào thì không trừ gì, mọi chính sách tạm ngưng (cả lợi lẫn hại) tới khi trả đủ.
 - Bảng nhắc cuối lượt báo khi còn ô trống và đủ tài nguyên. Thành chính đang nâng cấp thì tạm không đổi được (cái đang dùng vẫn có tác dụng).
 - Giai đoạn Thiên hạ: quan hệ, e dè, đàm phán áp dụng với các nước; hồi quân áp dụng cho đạo quân và quân giữ trấn của họ; nổi loạn áp dụng cho trấn đã chiếm.
-### 47e Nghiên cứu kỹ thuật và Kỳ quan (M21e) — đã làm, chờ chơi thử
+### 47e Nghiên cứu kỹ thuật và Kỳ quan (M21e) — đã merge (PR #82)
 - **Chốt với người chơi:** nghiên cứu tốn tài nguyên và số lượt, mỗi lúc một kỹ thuật; cây 3 nhánh × 5 bậc, bậc sau cần bậc trước cùng nhánh (một số cần thêm kỹ thuật nhánh khác) và thành chính đủ cấp (bậc + 1); cuối ván học gần hết; làm trong tab Nghiên cứu của Học quán. Kỳ quan là công trình lớn, chỉ một cái.
 
 | Bậc (thành) | Nông công | Quân bị | Học thuật |
@@ -1843,5 +1843,43 @@ Người chơi chọn cả bốn mảng: nội chính, mục tiêu ngắn hạn,
 | Vạn quốc lâu | Kho vận, Sứ lược | Quan hệ +15, giao thương và chợ đen lợi 15% |
 
 - Hiệu ứng của Quốc sách, kỹ thuật và kỳ quan cộng dồn với nhau; bảng thu nhập có dòng riêng cho từng nguồn.
-### 47f Trung thành, Duyên phận, Tâm nguyện (M21f) — chưa bàn
+### 47f Trung thành và Tâm nguyện (M21f) — xong, chờ duyệt
+
+Duyên phận đã bỏ (người chơi thấy rắc rối).
+
+**Trung thành** 0–100 cho mỗi tướng và mưu sĩ, người mới bắt đầu ở 60. Không ai bỏ đi.
+
+| Mức | Điểm | Tác dụng |
+|---|---|---|
+| Tận trung | 80+ | Chỉ số +10% |
+| Bình thường | 50–79 | Không đổi |
+| Bất mãn | 25–49 | Chỉ số −10%, kinh nghiệm −25% |
+| Oán hận | dưới 25 | Chỉ số −20%, kinh nghiệm −50% |
+
+- Chỉ số ở đây là sức của Võ lực, Thống suất (trong trận và khi tỉ thí) và chỉ số chức vụ, mưu kế, sứ giả của mưu sĩ. Điều kiện mở nút cây kỹ năng không đổi.
+- Thắng trận +4, thua −5, bị thương −10 (mỗi ải thảo phạt tính một trận). Tỉ thí hoặc Đấu trí: thắng +4, thua +2.
+- Giữ chức (Tổng tướng, ba chức ở triều, đi theo đạo quân hoặc thảo phạt) +1 mỗi 3 lượt.
+- Ngồi không quá 10 lượt: −1 mỗi lượt, không xuống dưới 30. Người đang bị thương không tính.
+- Mang món Hiếm trở lên: +5 một lần cho mỗi món, tối đa 10. Lấy lại đồ không bị trừ.
+- **Ban thưởng** +10, chờ 8 lượt. Giá: 20 lương thực và 10 gỗ mỗi sao, từ 3★ thêm 5 quặng mỗi sao trên 2.
+
+**Tâm nguyện**: mỗi người một điều cả đời, theo nội tại, thấy ngay từ danh sách Chiêu hiền. Hoàn thành thì trung thành luôn 100.
+
+| Tướng | Nội tại |
+|---|---|
+| Thắng 5 lần tỉ thí (dưới 3★: dẫn quân thắng 10 trận) | Chiến thần tay đôi, Bất khuất, Thần hành |
+| Đạo quân mình dẫn hạ 500 địch | Không thể cản phá, Thiết kỵ, Thợ săn rừng |
+| Dẫn quân thắng 10 trận | Tiên phong, Phá trận, Uy chấn, Khích tướng |
+| Làm Tổng tướng hoặc dẫn quân xa 25 lượt | Giữ thành, Sinh ra trên núi, Tướng đồn điền |
+| Mang một món Sử thi trở lên | Bách bộ xuyên dương, Phúc tướng, Hộ chủ |
+| Đạt cấp tối đa | Hồi khí, Danh tướng |
+
+| Mưu sĩ | Nội tại |
+|---|---|
+| Theo quân thắng 8 trận | Thần toán, Hỏa công sư, Thần cơ |
+| Giữ chức hoặc làm quân sư 30 lượt | Liêm chính, Nhân đức |
+| Giữ chức Ngoại giao khi ta kết 3 liên minh hoặc hiệp ước | Biện tài, Phú thương |
+| Giữ chức Nội chính khi ta xây hoặc nâng 12 công trình | Trị thủy |
+| Mang một món Sử thi trở lên | Thiên văn |
+| Đạt cấp tối đa | Bác học |
 ### 47g Dân số và lòng dân (M21g) — chưa bàn

@@ -285,7 +285,7 @@ var agreements: Array[Agreement]:
 ## random edge square for new games, M18e).
 var home := ClanData.HOME
 ## Ngoại giao of the kingdom's working diplomacy advisor, 0 without one (set by KingdomState).
-var envoy := 0
+var envoy := 0.0
 ## The kingdom's administrative effects (KingdomState.building_effect: effect id -> amount);
 ## unset in tests that build a Diplomacy alone. Markets: trade_capacity, trade_price.
 var admin_effect: Callable
