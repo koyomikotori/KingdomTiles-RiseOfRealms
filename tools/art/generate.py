@@ -20,6 +20,7 @@ import field_art
 import skill_art
 import world_art
 import map_art
+import house_art
 import wonder_art
 
 
@@ -968,7 +969,7 @@ def icon_renown() -> Canvas:
 
 
 REQUIREMENT_ICONS = (("check", icon_check), ("cross", icon_cross), ("gain", icon_gain), ("time", icon_time),
-                     ("scroll", icon_scroll), ("renown", icon_renown))
+                     ("scroll", icon_scroll), ("renown", icon_renown), ("people", house_art.icon_people))
 
 
 def app_icon() -> Canvas:
@@ -1021,6 +1022,7 @@ def main() -> None:
                        ("temple", temple)):
         draw().save(f"buildings/{name}.png")
     wonder_art.draw_all(anim_strip)
+    house_art.draw_all(anim_strip)
     for name, draw in (("food", icon_food), ("wood", icon_wood), ("stone", icon_stone), ("ore", icon_ore),
                        ("hardwood", icon_hardwood), ("horses", icon_horses)):
         draw().save(f"icons/{name}.png", UI_SCALE)

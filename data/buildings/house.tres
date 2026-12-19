@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="BuildingData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/buildings/building_data.gd" id="1_building"]
+
+[resource]
+script = ExtResource("1_building")
+building_id = &"house"
+display_name = "Nhà dân"
+description = "Chỗ ở cho dân. Các nhà cùng cấp lấp kín 2×2 hoặc 3×3 ô sẽ gộp thành một khu, chứa thêm 50% hoặc 100% dân."
+size = Vector2i(1, 1)
+cost = Dictionary[StringName, int]({&"wood": 10, &"stone": 4})
+allowed_terrains = Array[StringName]([&"grass"])
+max_count = 4
+limit_step = 4
+color = Color(0.75, 0.5, 0.35, 1)
+category = 2
+build_turns = 1
+upgrade_levels = 3
+people = Array[int]([20, 35, 50])

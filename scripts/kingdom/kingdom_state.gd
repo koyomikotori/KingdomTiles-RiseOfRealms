@@ -126,6 +126,10 @@ static var shuffle_clans := true
 static var fields_on := true
 ## Edicts are given (GDD §47c); tests that are about something else turn this off (run_tests.gd).
 static var edicts_on := true
+## Squads take people and the people matter (GDD §47g); tests that are about something else turn
+## this off (run_tests.gd).
+static var population_on := true
+var population := Population.new()
 ## Rolls the battles' weather and unknown terrain, apart from `rng` so the other rolls stay as they were.
 var field_rng := RandomNumberGenerator.new()
 ## This game's clan layout (ClanLayout); {} = the fixed map of data/clans/.
@@ -162,6 +166,7 @@ func _init(p_board: BoardData, p_hand: PieceHand, p_terrains: Dictionary[StringN
 	policies.changed.connect(_apply_origin)
 	research.changed.connect(_apply_origin)
 	diplomacy.dealt.connect(_on_dealt)
+	edicts.completed.connect(func(_edict: Dictionary) -> void: population.remember(Population.EDICT))
 	diplomacy.clan_enemy = clan_wars.enemy_of
 	diplomacy.admin_effect = building_effect
 	diplomacy.clan_tier = wars.tier
@@ -232,8 +237,15 @@ func _sync_advisors() -> void:
 	black_market.discount = advisors.passive_amount(AdvisorPassive.MERCHANT) + modifier(&"trade")
 	wars.regen_bonus = policies.value(&"enemy_regen")
 	realm.enemy_regen = policies.value(&"enemy_regen")
-	realm.unrest = policies.value(&"unrest")
+	_sync_unrest()
 	realm.diplomacy.policy_chance = modifier(&"envoy")
+
+
+## Policies and lòng dân change how often towns revolt and bandit zones appear.
+func _sync_unrest() -> void:
+	var scale := population.unrest_scale()
+	realm.unrest = policies.value(&"unrest") if scale == 1.0 else (1.0 + policies.value(&"unrest")) * scale - 1.0
+	uprising.chance_scale = scale
 
 
 ## A new game's stockpile (KingdomState.STARTING_RESOURCES). The kingdom scene calls it for new
@@ -450,7 +462,7 @@ func to_save() -> Dictionary:
 	return {"turn": turn, "buildings_supplied": buildings_supplied, "castle_level": castle_level,
 			"castle_turns": castle_turns, "board": board.to_save(),
 			"hand": hand.to_save(), "hand_extra": hand.extra_to_save(), "land_features": true, "stockpile": stockpile.to_save(), "army": army.to_save(),
-			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(), "renown": renown.to_save(), "edicts": edicts.to_save(), "policies": policies.to_save(), "research": research.to_save(),
+			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(), "renown": renown.to_save(), "edicts": edicts.to_save(), "policies": policies.to_save(), "research": research.to_save(), "population": population.to_save(),
 			"events": events.to_save(), "generals": generals.to_save(), "advisors": advisors.to_save(),
 			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "clan_wars": clan_wars.to_save(),
 			"difficulty": difficulty, "kingdom_name": kingdom_name, "player_color": player_color.to_html(false), "ruler": ruler.to_save(), "counselor": counselor,
@@ -531,6 +543,7 @@ func load_save(data: Dictionary) -> void:
 	edicts.load_save(data.get("edicts", {}))
 	policies.load_save(data.get("policies", {}))
 	research.load_save(data.get("research", {}))
+	population.load_save(data.get("population", {}), self)
 	_apply_origin()
 
 
@@ -662,6 +675,7 @@ func finish_construction(origin: Vector2i) -> void:
 		board.set_building_level(origin, cell.building_level + 1)
 	board.set_construction(origin, 0)
 	_note_built(cell.building_id, upgraded)
+	Housing.merge(board, buildings)
 
 
 func _note_built(building_id: StringName, upgraded: bool) -> void:
@@ -688,6 +702,8 @@ func _advance_construction() -> Array[Dictionary]:
 		finished.append({"name": data.display_name if data != null else String(cell.building_id),
 				"level": cell.building_level, "upgrade": upgrading, "origin": origin})
 		_note_built(cell.building_id, upgrading)
+	for made in Housing.merge(board, buildings):
+		finished.append({"name": buildings[made.id].display_name, "level": made.level, "upgrade": false, "origin": made.origin})
 	if castle_turns > 0:
 		castle_turns -= 1
 		if castle_turns == 0:
@@ -770,6 +786,7 @@ func move_building(from_origin: Vector2i, to_origin: Vector2i) -> BuildRules.Res
 		board.remove_building(from_origin)
 		board.place_building(building.building_id, to_origin, building.size)
 		board.set_building_level(to_origin, level)
+		Housing.merge(board, buildings)
 	return result
 
 
@@ -854,9 +871,21 @@ func half_refund(amounts: Dictionary[StringName, int]) -> Dictionary[StringName,
 	return result
 
 
+## RecruitmentRules.check at this kingdom's cost, and enough people for the squad (M21g).
+func check_recruit(unit_id: StringName) -> RecruitmentRules.Result:
+	var result := RecruitmentRules.check(board, stockpile, army, get_squad_capacity(), units[unit_id], recruit_cost(unit_id))
+	if result == RecruitmentRules.Result.OK and population_on and population.people < units[unit_id].squad_size:
+		return RecruitmentRules.Result.NO_PEOPLE
+	return result
+
+
 func recruit(unit_id: StringName) -> RecruitmentRules.Result:
-	var result := RecruitmentRules.apply(board, stockpile, army, get_squad_capacity(), units[unit_id], recruit_cost(unit_id))
+	var result := check_recruit(unit_id)
 	if result == RecruitmentRules.Result.OK:
+		RecruitmentRules.apply(board, stockpile, army, get_squad_capacity(), units[unit_id], recruit_cost(unit_id))
+		if population_on:
+			population.take(units[unit_id].squad_size)
+			population.remember(Population.CONSCRIPTION)
 		game_stats.add("squads_recruited")
 		note_deed(&"recruited")
 	return result
@@ -866,6 +895,8 @@ func recruit(unit_id: StringName) -> RecruitmentRules.Result:
 ## other requirements are RecruitmentRules.check's).
 func affordable_recruits(unit_id: StringName) -> int:
 	var count := get_squad_capacity() - army.count_squads()
+	if population_on:
+		count = mini(count, population.people / units[unit_id].squad_size)
 	var cost := recruit_cost(unit_id)
 	for resource_id in cost:
 		if cost[resource_id] > 0:
@@ -877,8 +908,7 @@ func affordable_recruits(unit_id: StringName) -> int:
 func recruit_many(unit_id: StringName, count: int) -> int:
 	if count <= 0 or affordable_recruits(unit_id) < count:
 		return 0
-	if RecruitmentRules.check(board, stockpile, army, get_squad_capacity(), units[unit_id],
-			recruit_cost(unit_id)) != RecruitmentRules.Result.OK:
+	if check_recruit(unit_id) != RecruitmentRules.Result.OK:
 		return 0
 	var done := 0
 	for i in count:
@@ -900,10 +930,11 @@ func recruit_cost(unit_id: StringName) -> Dictionary[StringName, int]:
 	return result
 
 
-## Removes a squad for good. Nothing is refunded.
+## Removes a squad for good. Nothing is refunded; its soldiers go home (M21g).
 func disband(squad: Army.Squad) -> void:
 	if not squad.away:
 		army.remove_squad(squad)
+		population.come_home(squad.soldiers)
 
 
 ## Most squads the kingdom may have: castle garrison, every castle level reached and every
@@ -1098,7 +1129,7 @@ func get_turn_yield() -> Dictionary[StringName, int]:
 
 
 ## What changes yields and upkeep by a share, each with its own line in the income breakdown.
-const BONUS_SOURCES: Array[StringName] = [&"policy", &"research", &"wonder"]
+const BONUS_SOURCES: Array[StringName] = [&"policy", &"research", &"wonder", &"people", &"tax", &"order"]
 
 
 func _bonus_value(source: StringName, effect: StringName) -> float:
@@ -1107,7 +1138,19 @@ func _bonus_value(source: StringName, effect: StringName) -> float:
 			return policies.value(effect)
 		&"research":
 			return research.value(effect)
+		&"people", &"tax", &"order":
+			return _people_value(source) if population_on and effect in [&"farm", &"craft"] else 0.0
 	return building_effect(effect)
+
+
+## The number of people, the tax rate and lòng dân change what production buildings make (M21g).
+func _people_value(source: StringName) -> float:
+	match source:
+		&"people":
+			return population.people_share()
+		&"tax":
+			return Population.TAX_PRODUCTION[population.tax]
+	return Population.TIER_PRODUCTION[population.tier()]
 
 
 ## The policies' (or the techniques', the wonder's) change to what production buildings make, signed.
@@ -1403,8 +1446,13 @@ func end_turn() -> Dictionary:
 	var declared := wars.end_turn(rng, turn)
 	var clan_war_news := clan_wars.end_turn(self, turn) if not realm.active else {}
 	var expedition_report := _advance_expedition()
+	if population_on:
+		population.end_turn(self, not deserted.is_empty())
+	_sync_unrest()
 	# No more bandit zones in the realm phase (GDD §33a); revolting towns replace them later.
 	var uprising_news := uprising.end_turn(board, turn + 1, expedition != null) if not realm.active else &""
+	if uprising_news == &"started" and population_on:
+		population.uprising_started()
 	var realm_report := realm.end_turn(self)
 	clan_officers.end_turn(wars)
 	morale_effects.end_turn()
@@ -1744,6 +1792,7 @@ func finish_raid(record: BattleRecord) -> Dictionary:
 	result["advisor"] = advisors.after_battle(record, BattleRecord.DEFENDER)
 	if result.won:
 		events.raid_won_turn = turn
+		population.remember(Population.HOME_WIN)
 	result.merge(alliances.apply_battle(record, BattleRecord.DEFENDER))
 	result["item"] = equipment.roll_loot(false, stockpile) if result.won else {}
 	return result
@@ -1770,7 +1819,7 @@ func _replenish() -> Dictionary[StringName, int]:
 		if squad.away:
 			continue
 		var full := units[squad.unit_id].squad_size
-		var gain := mini(ceili(full * replenish_fraction()), full - squad.soldiers)
+		var gain := population.draft(mini(ceili(full * replenish_fraction()), full - squad.soldiers))
 		if gain > 0:
 			army.add_soldiers(squad, gain)
 			added[squad.unit_id] = added.get(squad.unit_id, 0) + gain
@@ -1819,6 +1868,7 @@ func finish_invasion(clan_id: StringName, record: BattleRecord) -> Dictionary:
 	generals.survival = building_effect(&"commander_survival")
 	var general := general_after_battle(record, BattleRecord.DEFENDER)
 	var advisor := advisors.after_battle(record, BattleRecord.DEFENDER)
+	population.remember(Population.HOME_WIN if won else Population.LAND_LOST)
 	var castle_fallen := not won and board.count_land_outside_castle() == 0
 	if castle_fallen:
 		victory.lost = true

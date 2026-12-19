@@ -79,7 +79,7 @@ func _row(state: KingdomState, building: BuildingData) -> Control:
 	row.add_child(column)
 	var total := state.board.count_buildings(building.building_id, true)
 	var most := BuildRules.limit(building, state.castle_level)
-	column.add_child(_label("%s  %d/%d" % [building.display_name, total, most] if most > 0
+	column.add_child(_label("%s  %d/%d" % [building.display_name, BuildRules.count(state.board, building), most] if most > 0
 			else "%s  %d" % [building.display_name, total], 14))
 	var details: Array[String] = []
 	var unfinished := total - state.board.count_buildings(building.building_id)

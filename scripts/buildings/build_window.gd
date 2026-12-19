@@ -23,7 +23,7 @@ func open(state: KingdomState) -> void:
 func _entries(index: int) -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for id: StringName in _state.buildings:
-		if index == 0 or _state.buildings[id].category == index - 1:
+		if not _state.buildings[id].merged and (index == 0 or _state.buildings[id].category == index - 1):
 			ids.append(id)
 	ids.sort_custom(func(a: StringName, b: StringName) -> bool:
 		var first := _state.buildings[a]
@@ -47,7 +47,7 @@ func _entry_text(id: StringName) -> String:
 	if _state.castle_level < building.required_castle_level:
 		return "%s (thành cấp %d)" % [building.display_name, building.required_castle_level]
 	var most := BuildRules.limit(building, _state.castle_level)
-	return "%s  %d/%d" % [building.display_name, _state.board.count_buildings(id, true), most] if most > 0 \
+	return "%s  %d/%d" % [building.display_name, BuildRules.count(_state.board, building), most] if most > 0 \
 			else building.display_name
 
 
@@ -89,7 +89,7 @@ func _fill_requirements(id: StringName, view: RequirementView) -> void:
 		view.note("Chiếm %d×%d ô." % [building.size.x, building.size.y])
 	var most := BuildRules.limit(building, _state.castle_level)
 	if most > 0 and not building.is_wonder():
-		var count := _state.board.count_buildings(id, true)
+		var count := BuildRules.count(_state.board, building)
 		view.requirement("Còn chỗ xây (%d/%d)" % [count, most], count < most)
 	view.requirement("Có đội thợ rảnh (%d/%d đang làm)" % [_state.builders_busy(), _state.builder_limit()],
 			_state.has_free_builder())

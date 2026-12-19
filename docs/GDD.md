@@ -110,7 +110,7 @@ Bản đồ ảnh hưởng chiến đấu trực tiếp chứ không chỉ qua t
 - Quân cướp đông dần theo số lượt (cấu hình trong `data/raids/bandits.tres`).
 - **Thua:** mất 30% mỗi loại tài nguyên, và lính còn sống mất thêm 30% mỗi loại (tháo chạy). Lính chết trong trận thì vẫn mất như thường.
 - **Thắng:** nhận một ít tài nguyên theo số cướp bị đánh bại. Sau này: kinh nghiệm cho tướng, mưu sĩ, lính.
-- **Trạm lính canh:** mỗi trạm giảm 4% tỉ lệ cướp, tối đa 3 trạm (M14d: 1 trạm ở thành cấp 1, +1 mỗi cấp thành, tối đa 4), tốn phí duy trì mỗi lượt. Nếu không trả đủ phí duy trì thì lượt đó trạm không có tác dụng. Sau này có thể thêm tác dụng khác.
+- **Trạm lính canh:** mỗi trạm giảm 4% tỉ lệ cướp, tối đa 3 trạm (M14d: 1 trạm ở thành cấp 1, +1 mỗi cấp thành, tối đa 5 từ M21g), tốn phí duy trì mỗi lượt. Nếu không trả đủ phí duy trì thì lượt đó trạm không có tác dụng. Sau này có thể thêm tác dụng khác.
 
 ### 7.3 Quân xâm lược & mất đất
 
@@ -322,7 +322,7 @@ Mục tiêu: ô đất trống bớt vô dụng; người chơi muốn đặt nh
 - **Ô của chính công trình làm ra ít hơn 1** tài nguyên cơ bản ở mọi cấp (nông trại cấp 1: 5 → 4, cấp 6: 18 → 17; trên ô ◆ vẫn nhân đôi sau khi trừ). Tài nguyên phụ (ngựa, gỗ cứng, khoáng sản) giữ nguyên.
 - Đang thi công hoặc thiếu phí duy trì thì cũng không nhận từ ô xung quanh. Mưu sĩ Nội chính cộng % trên cả phần này.
 - Giao diện: bảng công trình ghi "Trong đó từ ô đất xung quanh"; bấm vào một ô đất thấy nó cho công trình bên cạnh bao nhiêu; khi đặt mảnh đất thì dòng sản lượng tính cả phần ô xung quanh thay đổi.
-- **Trạm lính canh:** thành cấp 1 chỉ xây được **1 trạm**, **+1 mỗi cấp thành**, **tối đa 4**.
+- **Trạm lính canh:** thành cấp 1 chỉ xây được **1 trạm**, **+1 mỗi cấp thành**, **tối đa 5** (M21g).
 - **Thành chính chứa quân:** thành cấp 1 chứa **3** đơn vị, mỗi cấp +1 (cấp 6: **8**); mỗi doanh trại vẫn thêm 4 chỗ.
 - **Ván mới có sẵn 3 đơn vị** đủ quân: Kiếm binh, Thương binh, Cung thủ nông dân.
 - **Doanh trại cấp N tăng tốc hồi quân thêm N × 0.5%**, cộng thẳng vào mức gốc 5% (M16a, trước là 10% + N%; 6 doanh trại cấp 5: 5% + 15% = **20%** mỗi lượt). Vẫn cần ít nhất 1 doanh trại thì mới hồi quân; doanh trại đang thi công không tính.
@@ -1843,7 +1843,7 @@ Người chơi chọn cả bốn mảng: nội chính, mục tiêu ngắn hạn,
 | Vạn quốc lâu | Kho vận, Sứ lược | Quan hệ +15, giao thương và chợ đen lợi 15% |
 
 - Hiệu ứng của Quốc sách, kỹ thuật và kỳ quan cộng dồn với nhau; bảng thu nhập có dòng riêng cho từng nguồn.
-### 47f Trung thành và Tâm nguyện (M21f) — xong, chờ duyệt
+### 47f Trung thành và Tâm nguyện (M21f) — đã merge (PR #83)
 
 Duyên phận đã bỏ (người chơi thấy rắc rối).
 
@@ -1882,4 +1882,26 @@ Duyên phận đã bỏ (người chơi thấy rắc rối).
 | Giữ chức Nội chính khi ta xây hoặc nâng 12 công trình | Trị thủy |
 | Mang một món Sử thi trở lên | Thiên văn |
 | Đạt cấp tối đa | Bác học |
-### 47g Dân số và lòng dân (M21g) — chưa bàn
+### 47g Dân số và lòng dân (M21g) — xong, chờ duyệt
+
+- **Dân số:** thành chứa 100 dân, mỗi cấp thành thêm 60. Mỗi lượt dân tăng 5 + 3% tới mức tối đa; vượt mức thì 10% số dư bỏ đi mỗi lượt. Cứ 20 dân thì sản lượng +1%, tối đa +20%. Công trình không cần nhân công.
+- **Tuyển lính trừ dân:** mỗi đơn vị lấy 20 dân, thiếu dân thì không tuyển được. Mỗi lính hồi lại (ở nhà và các đạo quân Thiên hạ) tốn 1 dân, hết dân thì quân không hồi. Giải tán thì lính còn lại về làm dân.
+- **Nhà dân:** 1 ô cỏ, 3 cấp chứa 20 / 35 / 50 dân, xây 1 lượt, 10 gỗ + 4 đá, không tốn phí duy trì, tối đa 4 nhà mỗi cấp thành. Các nhà cùng cấp đã xây xong lấp kín 2×2 ô thì gộp thành Xóm nhà (+50% dân), 3×3 ô thành Phường (+100%). Khu đã gộp nâng cấp, di chuyển, phá cả khu một lần; chi phí bằng 4 / 9 nhà nhưng chỉ cần một đội thợ. Giới hạn vẫn đếm từng nhà.
+- **Lòng dân 0–100**, mỗi lượt tiến 3 điểm tới mức đích = 50 + các nguyên nhân:
+  - Thuế Rất nhẹ / Nhẹ / Vừa / Nặng / Rất nặng: lòng dân +25 / +12 / 0 / −15 / −35, sản lượng −30 / −15 / 0 / +10 / +20% (cả 6 loại tài nguyên của công trình khai thác), tốc độ tăng dân 0 / 0 / 0 / −25 / −50%.
+  - Chùa, Y quán, Kho lương: +5 mỗi loại. Trạm lính canh: +2 mỗi trạm, tối đa +10 (xây được tối đa 5 trạm, trạm thứ 5 ở thành cấp 5). Thiếu phí duy trì công trình −15, quân đói bỏ trốn −15.
+  - Thắng trận giữ nhà +5, hoàn thành chiếu chỉ +5 (cộng dồn tới 10), mất đất −10 (tới −20), bắt lính −1 mỗi đơn vị tuyển (tới −20); mỗi lượt phai 1 điểm. Tuyển từ từ mỗi lượt 1 đơn vị thì gần như không ảnh hưởng, tuyển ồ ạt mới nặng.
+  - Chiến tranh −3 mỗi cuộc (tới −12).
+  - Vùng đạo tặc nổi lên: −10 lòng dân ngay lập tức, rồi mỗi lượt chưa dẹp thêm −1 vào mức đích (tới −10); dẹp xong thì phần này về 0. Trấn nổi loạn ở giai đoạn Thiên hạ không tính.
+
+| Mức | Từ | Sản lượng | Nổi loạn | Dân |
+|---|---|---|---|---|
+| An cư | 75 | +5% | −50% | tăng nhanh hơn 50% |
+| Bình thường | 50 | 0 | 0 | |
+| Bất bình | 25 | −5% | +50% | |
+| Oán than | 0 | −15% | ×2 | mỗi lượt 3% bỏ đi |
+
+- Oán than 3 lượt liền thì chắc chắn nổi dậy: một vùng đạo tặc, hoặc một trấn chiếm được ở giai đoạn Thiên hạ. Đếm ngược hiện ở cột thông báo và bảng Dân chúng.
+- Nổi loạn tính cho cả vùng đạo tặc và các trấn ở giai đoạn Thiên hạ.
+- Số dân trên thanh trên cùng đổi màu theo lòng dân; bấm vào mở bảng Dân chúng (dân số, lòng dân kèm nguyên nhân, chọn thuế).
+- Ván lưu cũ vào game với dân đầy chỗ ở và lòng dân 50.

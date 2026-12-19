@@ -60,7 +60,6 @@ static func can_recruit(state: KingdomState) -> bool:
 		return false
 	for id: StringName in state.units:
 		var unit: UnitData = state.units[id]
-		if RecruitmentRules.check(state.board, state.stockpile, state.army, capacity, unit,
-				state.recruit_cost(id)) == RecruitmentRules.Result.OK:
+		if state.check_recruit(id) == RecruitmentRules.Result.OK:
 			return true
 	return false

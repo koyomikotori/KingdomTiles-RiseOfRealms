@@ -214,7 +214,7 @@ func test_raid_chance_and_watchtowers() -> void:
 	var limits: Array[int] = []
 	for level in range(1, 7):
 		limits.append(BuildRules.limit(state.buildings[&"watchtower"], level))
-	check_eq(limits, [1, 2, 3, 4, 4, 4] as Array[int], "+1 per castle level, 4 at most (M14d)")
+	check_eq(limits, [1, 2, 3, 4, 5, 5] as Array[int], "+1 per castle level, 5 at most (M21g)")
 	state.castle_level = 3
 	state.build(&"watchtower", Vector2i(7, 4))
 	state.build(&"watchtower", Vector2i(4, 7))

@@ -156,6 +156,11 @@ func _ruler_row() -> Control:
 	return row
 
 
+## Homes keep their people while they are upgraded; everything else stops working.
+func _upgrade_pause() -> String:
+	return "" if not _building.people.is_empty() else " (ngừng hoạt động trong lúc nâng cấp)"
+
+
 func _title() -> String:
 	if _is_castle:
 		return "Thành chính cấp %d" % _state.castle_level
@@ -224,7 +229,7 @@ func _refresh() -> void:
 			place += " · Cấp %d/%d" % [cell.building_level, _building.max_level()]
 		var most := BuildRules.limit(_building, _state.castle_level)
 		if most > 0:
-			place += " · Đang có %d/%d" % [_state.board.count_buildings(_building.building_id), most]
+			place += " · Đang có %d/%d" % [BuildRules.count(_state.board, _building), most]
 		lines.append(place)
 		_fill_building_effects(_info_view, cell, cell.building_level, false)
 	_info.text = "\n".join(lines)
@@ -368,7 +373,7 @@ func _refresh_building_upgrade(cell: CellData) -> void:
 		view.requirement("Quân nổi loạn đang chiếm ô này: thảo phạt trước", false)
 	view.header("Chi phí")
 	view.costs(_state.building_upgrade_cost(_origin), _state.stockpile)
-	view.line(&"time", "%d lượt (ngừng hoạt động trong lúc nâng cấp)" % _state.building_upgrade_turns(_origin))
+	view.line(&"time", "%d lượt%s" % [_state.building_upgrade_turns(_origin), _upgrade_pause()])
 	_fill_building_effects(view, cell, level + 1, true)
 	_upgrade_button.disabled = result != KingdomState.UpgradeResult.OK
 
@@ -411,7 +416,7 @@ func _ask(action: Action) -> void:
 				ConfirmWindow.ask(self, "Nâng cấp", "Nâng %s lên cấp %d?" % [_building.display_name, cell.building_level + 1],
 						func(view: RequirementView) -> void:
 							view.costs(_state.building_upgrade_cost(_origin), _state.stockpile, "Chi phí:")
-							view.line(&"time", "Xong sau %d lượt (ngừng hoạt động trong lúc nâng cấp)" % _state.building_upgrade_turns(_origin))
+							view.line(&"time", "Xong sau %d lượt%s" % [_state.building_upgrade_turns(_origin), _upgrade_pause()])
 							_fill_building_effects(view, cell, cell.building_level + 1, true),
 						"Nâng cấp", _do.bind(action))
 		Action.CANCEL_UPGRADE:

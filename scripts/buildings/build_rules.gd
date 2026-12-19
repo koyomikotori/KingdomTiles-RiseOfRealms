@@ -5,19 +5,23 @@ extends RefCounted
 enum Result { OK, OUT_OF_BOUNDS, NOT_OWNED, OCCUPIED, WRONG_TERRAIN, LIMIT_REACHED, CANNOT_AFFORD, CASTLE_TOO_LOW,
 		NO_BUILDERS, UNDER_CONSTRUCTION, REBELS, WONDER_BUILT, NEEDS_TECH }
 
-## Each castle level above the one a building needs allows this many more of it (GDD §8,
-## economy v2; M14e counts from BuildingData.required_castle_level).
-const EXTRA_PER_CASTLE_LEVEL := 1
 
-
-## How many of this building the kingdom may have at this castle level; 0 = unlimited.
+## How many of this building the kingdom may have at this castle level; 0 = unlimited. Each castle
+## level above BuildingData.required_castle_level allows limit_step more.
 static func limit(building: BuildingData, castle_level: int) -> int:
 	if building.max_count <= 0:
 		return 0
 	if building.fixed_count:
 		return building.max_count
-	var most := building.max_count + EXTRA_PER_CASTLE_LEVEL * maxi(0, castle_level - maxi(1, building.required_castle_level))
+	var most := building.max_count + building.limit_step * maxi(0, castle_level - maxi(1, building.required_castle_level))
 	return mini(most, building.max_limit) if building.max_limit > 0 else most
+
+
+## How many the kingdom has against that limit, unfinished ones too (a joined block counts its houses, M21g).
+static func count(board: BoardData, building: BuildingData) -> int:
+	if building.building_id == Housing.HOUSE:
+		return Housing.count_houses(board)
+	return board.count_buildings(building.building_id, true)
 
 
 ## Whether another one may be built at all (castle level, limit, builders), wherever it goes.
@@ -30,7 +34,7 @@ static func check_type(board: BoardData, building: BuildingData, castle_level: i
 			if board.count_buildings(id, true) > 0:
 				return Result.WONDER_BUILT
 	var most := limit(building, castle_level)
-	if most > 0 and board.count_buildings(building.building_id, true) >= most:
+	if most > 0 and count(board, building) >= most:
 		return Result.LIMIT_REACHED
 	if not builders_free:
 		return Result.NO_BUILDERS

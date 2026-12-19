@@ -26,6 +26,8 @@ var cleared := 0
 ## M16i: an event's outcome (Dân xin giảm sưu thuế): a zone starts at the next end of turn if
 ## none is active, without waiting for or changing next_allowed_turn.
 var forced := false
+## How many times as likely a new zone is (lòng dân, M21g; not saved).
+var chance_scale := 1.0
 var rng := RandomNumberGenerator.new()
 
 
@@ -58,7 +60,7 @@ func end_turn(board: BoardData, turn: int, paused: bool) -> StringName:
 	if forced:
 		forced = false
 		return &"started" if start(board) else &""
-	if turn >= next_allowed_turn and rng.randf() < SPAWN_CHANCE:
+	if turn >= next_allowed_turn and rng.randf() < SPAWN_CHANCE * chance_scale:
 		return &"started" if start(board) else &""
 	return &""
 

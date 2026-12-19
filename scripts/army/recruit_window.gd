@@ -111,6 +111,9 @@ func _fill_requirements(id: StringName, view: RequirementView) -> void:
 				terrain.display_name if terrain != null else String(terrain_id), owned], owned >= unit.required_terrain[terrain_id])
 	view.requirement("Còn chỗ cho đơn vị (%d/%d)" % [_state.army.count_squads(), _state.get_squad_capacity()],
 			_state.army.count_squads() < _state.get_squad_capacity())
+	if KingdomState.population_on:
+		view.requirement("%d dân (đang có %d)" % [unit.squad_size, _state.population.people],
+				_state.population.people >= unit.squad_size)
 	view.header("Chi phí")
 	view.costs(_state.recruit_cost(unit.unit_id), _state.stockpile)
 	view.amounts("Nuôi mỗi lượt:", unit.upkeep)
@@ -118,8 +121,7 @@ func _fill_requirements(id: StringName, view: RequirementView) -> void:
 
 func _block_reason(id: StringName) -> String:
 	var unit := _state.units[id]
-	var result := RecruitmentRules.check(_state.board, _state.stockpile, _state.army, _state.get_squad_capacity(), unit,
-			_state.recruit_cost(unit.unit_id))
+	var result := _state.check_recruit(id)
 	return "" if result == RecruitmentRules.Result.OK else RecruitmentRules.describe(result, unit, _state.buildings, _state.terrains)
 
 
@@ -129,7 +131,7 @@ func refresh() -> void:
 		var button := _batch_buttons[count]
 		var fits := _selected != &"" and _block_reason(_selected) == "" and _state.affordable_recruits(_selected) >= count
 		button.disabled = not fits
-		button.tooltip_text = "" if fits else "Không đủ tài nguyên hoặc chỗ cho %d đơn vị." % count
+		button.tooltip_text = "" if fits else "Không đủ tài nguyên, dân hoặc chỗ cho %d đơn vị." % count
 
 
 ## Recruits `count` squads of `id` (all or nothing, KingdomState.recruit_many).
@@ -139,7 +141,7 @@ func recruit_many(id: StringName, count: int) -> void:
 	var unit := _state.units[id]
 	var done := _state.recruit_many(id, count)
 	if done == 0:
-		set_status("Không đủ tài nguyên hoặc chỗ cho %d đơn vị." % count, false)
+		set_status("Không đủ tài nguyên, dân hoặc chỗ cho %d đơn vị." % count, false)
 		return
 	set_status("Đã tuyển %d đơn vị %s (+%d lính)." % [done, unit.display_name, unit.squad_size * done])
 	Sfx.play(&"recruit")
