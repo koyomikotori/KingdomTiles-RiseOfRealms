@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="BuildingData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/buildings/building_data.gd" id="1_building"]
+
+[resource]
+script = ExtResource("1_building")
+building_id = &"great_wall"
+display_name = "Trường thành"
+description = "Tường thành nối dài, giặc đến phải chùn bước."
+size = Vector2i(3, 3)
+cost = Dictionary[StringName, int]({&"wood": 600, &"stone": 600, &"ore": 200, &"hardwood": 200})
+allowed_terrains = Array[StringName]([&"grass"])
+max_count = 1
+fixed_count = true
+color = Color(0.85, 0.7, 0.3, 1)
+upkeep = Dictionary[StringName, int]({&"food": 6})
+effects = Dictionary[StringName, float]({&"guard": 0.2})
+required_castle_level = 6
+required_techs = Array[StringName]([&"logistics", &"cavalry"])
+category = 3
+build_turns = 12

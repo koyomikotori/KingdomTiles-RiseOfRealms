@@ -100,6 +100,8 @@ var renown := Renown.new()
 var edicts := Edicts.new()
 ## The national policies in force (GDD §47d, M21d).
 var policies := Policies.new()
+## The techniques studied in the Học quán (GDD §47e, M21e).
+var research := Research.new()
 ## False when building upkeep could not be paid last turn; building effects pause.
 var buildings_supplied := true
 ## Castle level, 1..castle_levels.size() (GDD §8, M11c).
@@ -158,6 +160,7 @@ func _init(p_board: BoardData, p_hand: PieceHand, p_terrains: Dictionary[StringN
 	field_rng.seed = seed_value + 13
 	edicts.rng.seed = seed_value + 14
 	policies.changed.connect(_apply_origin)
+	research.changed.connect(_apply_origin)
 	diplomacy.dealt.connect(_on_dealt)
 	diplomacy.clan_enemy = clan_wars.enemy_of
 	diplomacy.admin_effect = building_effect
@@ -187,7 +190,7 @@ func origin() -> StringName:
 ## officers change (new ones gain XP faster too).
 func _apply_origin() -> void:
 	var emperor := origin() == RulerOrigin.EMPEROR
-	var training := policies.value(&"training")
+	var training := modifier(&"training")
 	army.xp_rate = 1.0 + (RulerOrigin.SQUAD_XP if origin() == RulerOrigin.WARLORD else 0.0) + training
 	# Bác học (M20f): every officer learns faster.
 	var officer_rate := 1.0 + (RulerOrigin.OFFICER_XP if emperor else 0.0) + advisors.passive_amount(AdvisorPassive.SCHOLAR) + training
@@ -206,17 +209,17 @@ func _sync_advisors() -> void:
 	diplomacy.envoy = advisors.post_stat(&"diplomacy")
 	diplomacy.gift_bonus = advisors.post_effect(&"diplomacy", &"relation_gain")
 	diplomacy.origin_chance = (RulerOrigin.DIPLOMACY_CHANCE if emperor else 0.0) + advisors.diplomacy_chance() \
-			+ policies.value(&"envoy")
+			+ modifier(&"envoy")
 	diplomacy.origin_price = (RulerOrigin.TRADE_PRICE if emperor else 0.0) + advisors.trade_price() \
-			+ policies.value(&"trade")
+			+ modifier(&"trade")
 	diplomacy.wariness_cut = advisors.wariness_cut() - policies.value(&"wariness")
 	diplomacy.set_persuasion(advisors.persuasion())
-	diplomacy.set_policy_relation(roundi(policies.value(&"relation")))
-	black_market.discount = advisors.passive_amount(AdvisorPassive.MERCHANT) + policies.value(&"trade")
+	diplomacy.set_policy_relation(roundi(policies.value(&"relation")), roundi(building_effect(&"relation")))
+	black_market.discount = advisors.passive_amount(AdvisorPassive.MERCHANT) + modifier(&"trade")
 	wars.regen_bonus = policies.value(&"enemy_regen")
 	realm.enemy_regen = policies.value(&"enemy_regen")
 	realm.unrest = policies.value(&"unrest")
-	realm.diplomacy.policy_chance = policies.value(&"envoy")
+	realm.diplomacy.policy_chance = modifier(&"envoy")
 
 
 ## A new game's stockpile (KingdomState.STARTING_RESOURCES). The kingdom scene calls it for new
@@ -286,7 +289,14 @@ func season() -> int:
 func place_battle(simulator: BattleSimulator, terrain: int = -1) -> BattleSimulator:
 	if simulator == null:
 		return simulator
-	policies.strengthen(_enemy_side(simulator))
+	var enemy := _enemy_side(simulator)
+	policies.strengthen(enemy)
+	# The wonder Trường thành (M21e): our squads hold harder when attacked.
+	if enemy == simulator.record.sides[BattleRecord.ATTACKER]:
+		var guard := building_effect(&"guard")
+		for unit in simulator.record.sides[BattleRecord.DEFENDER].units:
+			if unit.squad != null:
+				unit.defense_mult += guard
 	if not fields_on:
 		return simulator
 	if terrain < 0:
@@ -421,7 +431,7 @@ func to_save() -> Dictionary:
 	return {"turn": turn, "buildings_supplied": buildings_supplied, "castle_level": castle_level,
 			"castle_turns": castle_turns, "board": board.to_save(),
 			"hand": hand.to_save(), "hand_extra": hand.extra_to_save(), "land_features": true, "stockpile": stockpile.to_save(), "army": army.to_save(),
-			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(), "renown": renown.to_save(), "edicts": edicts.to_save(), "policies": policies.to_save(),
+			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(), "renown": renown.to_save(), "edicts": edicts.to_save(), "policies": policies.to_save(), "research": research.to_save(),
 			"events": events.to_save(), "generals": generals.to_save(), "advisors": advisors.to_save(),
 			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "clan_wars": clan_wars.to_save(),
 			"difficulty": difficulty, "kingdom_name": kingdom_name, "player_color": player_color.to_html(false), "ruler": ruler.to_save(), "counselor": counselor,
@@ -501,6 +511,7 @@ func load_save(data: Dictionary) -> void:
 	renown.load_save(data.get("renown", {}), self)
 	edicts.load_save(data.get("edicts", {}))
 	policies.load_save(data.get("policies", {}))
+	research.load_save(data.get("research", {}))
 	_apply_origin()
 
 
@@ -546,11 +557,15 @@ func place_piece(index: int, origin: Vector2i) -> PlacementRules.Result:
 ## Whether `building_id` can be built at `origin` now (BuildRules.check with this kingdom's cost).
 func check_build(building_id: StringName, origin: Vector2i) -> BuildRules.Result:
 	var building := buildings[building_id]
+	if not knows_techs(building):
+		return BuildRules.Result.NEEDS_TECH
 	return BuildRules.check(board, stockpile, building, origin, castle_level, building_cost(building), has_free_builder())
 
 
 func build(building_id: StringName, origin: Vector2i) -> BuildRules.Result:
 	var building := buildings[building_id]
+	if not knows_techs(building):
+		return BuildRules.Result.NEEDS_TECH
 	var result := BuildRules.apply(board, stockpile, building, origin, castle_level, building_cost(building),
 			has_free_builder())
 	if result == BuildRules.Result.OK:
@@ -627,7 +642,14 @@ func finish_construction(origin: Vector2i) -> void:
 	if upgraded:
 		board.set_building_level(origin, cell.building_level + 1)
 	board.set_construction(origin, 0)
+	_note_built(cell.building_id, upgraded)
+
+
+func _note_built(building_id: StringName, upgraded: bool) -> void:
 	note_deed(&"upgraded" if upgraded else &"built")
+	if BuildingData.WONDER_IDS.has(building_id):
+		note_deed(&"wonder")
+		_apply_origin()
 
 
 ## One turn of work on every construction; finished ones start working. Returns what was finished:
@@ -646,7 +668,7 @@ func _advance_construction() -> Array[Dictionary]:
 		var data: BuildingData = buildings.get(cell.building_id)
 		finished.append({"name": data.display_name if data != null else String(cell.building_id),
 				"level": cell.building_level, "upgrade": upgrading, "origin": origin})
-		note_deed(&"upgraded" if upgrading else &"built")
+		_note_built(cell.building_id, upgrading)
 	if castle_turns > 0:
 		castle_turns -= 1
 		if castle_turns == 0:
@@ -658,8 +680,24 @@ func _advance_construction() -> Array[Dictionary]:
 
 
 ## What a building costs right now: its cost less the Nội chính discount (Advisors.discounted).
+## `amounts` with everything that changes `effect` (modifier) applied.
+func priced(amounts: Dictionary[StringName, int], effect: StringName) -> Dictionary[StringName, int]:
+	var result := amounts.duplicate()
+	Economy.add_into(result, Policies.share_of(amounts, modifier(effect)))
+	return result
+
+
+## Policies, techniques and the wonder together on one effect, signed (M21d, M21e).
+func modifier(effect: StringName) -> float:
+	return policies.value(effect) + research.value(effect) + building_effect(effect)
+
+
+func knows_techs(building: BuildingData) -> bool:
+	return building.required_techs.all(func(id: StringName) -> bool: return research.has(id))
+
+
 func building_cost(building: BuildingData) -> Dictionary[StringName, int]:
-	return policies.priced(advisors.discounted(building.cost), &"build_cost")
+	return priced(advisors.discounted(building.cost), &"build_cost")
 
 
 ## Share of the building cost given back when a building is demolished.
@@ -689,8 +727,11 @@ func demolish(origin: Vector2i) -> Dictionary[StringName, int]:
 		return cancel_upgrade(origin)
 	if cell.building_id == FORGE_ID:
 		equipment.cancel_forge()
-	var refund := demolish_refund(cell.building_id)
+	var removed := cell.building_id
+	var refund := demolish_refund(removed)
 	board.remove_building(origin)
+	if BuildingData.WONDER_IDS.has(removed):
+		_apply_origin()
 	stockpile.add(refund)
 	return refund
 
@@ -725,7 +766,7 @@ func building_upgrade_cost(origin: Vector2i) -> Dictionary[StringName, int]:
 	var none: Dictionary[StringName, int] = {}
 	if cell == null or not buildings.has(cell.building_id):
 		return none
-	return policies.priced(advisors.discounted(buildings[cell.building_id].upgrade_cost(cell.building_level + 1)), &"build_cost")
+	return priced(advisors.discounted(buildings[cell.building_id].upgrade_cost(cell.building_level + 1)), &"build_cost")
 
 
 ## A building's level never goes above the castle's.
@@ -830,7 +871,7 @@ func recruit_many(unit_id: StringName, count: int) -> int:
 
 ## What a squad costs: its recruit_cost, less the Võ tướng's discount (GDD §31).
 func recruit_cost(unit_id: StringName) -> Dictionary[StringName, int]:
-	var cost := policies.priced(units[unit_id].recruit_cost, &"recruit_cost")
+	var cost := priced(units[unit_id].recruit_cost, &"recruit_cost")
 	if origin() != RulerOrigin.WARLORD:
 		return cost
 	var saved := Advisors.share_of(cost, RulerOrigin.RECRUIT_DISCOUNT)
@@ -875,7 +916,7 @@ func next_castle_level() -> CastleLevelData:
 func castle_upgrade_cost() -> Dictionary[StringName, int]:
 	var next := next_castle_level()
 	var none: Dictionary[StringName, int] = {}
-	return policies.priced(advisors.discounted(next.cost), &"build_cost") if next != null else none
+	return priced(advisors.discounted(next.cost), &"build_cost") if next != null else none
 
 
 func check_castle_upgrade() -> CastleResult:
@@ -951,12 +992,21 @@ func building_effect(effect_id: StringName) -> float:
 ## The Chùa's morale (GDD §22, M16f) for the kingdom's own units of a battle side (lent units and
 ## officers' bodyguards have no squad and get none).
 func bless_army(side: BattleSide) -> void:
-	var morale := building_effect(&"army_morale") + policies.value(&"morale")
-	if morale == 0.0:
-		return
+	var morale := building_effect(&"army_morale") + modifier(&"morale")
+	# Techniques and the wonder Thần binh các (M21e).
+	var every := modifier(&"attack")
+	var melee := modifier(&"melee") + every
+	var bow := modifier(&"bow") + every
+	var gun := modifier(&"gun") + every
+	var charge := modifier(&"charge")
+	var defense := modifier(&"defense")
 	for unit in side.units:
 		if unit.squad != null:
 			unit.morale += morale
+			unit.attack_mult += melee
+			unit.range_mult += gun if unit.data.attack_kind == UnitData.AttackKind.GUN else bow
+			unit.charge_mult += charge
+			unit.defense_mult += defense
 
 
 ## The share of the stockpile granaries keep from bandits and invaders.
@@ -1009,7 +1059,7 @@ func replenish_fraction() -> float:
 		if cell.has_building() and cell.coord == cell.building_origin and not cell.is_idle() \
 				and buildings.has(cell.building_id):
 			fraction += buildings[cell.building_id].replenish_per_level * cell.building_level
-	return fraction
+	return fraction * (1.0 + modifier(&"replenish"))
 
 
 ## Land plus production buildings (only while their upkeep was paid last turn), plus the
@@ -1021,17 +1071,31 @@ func get_turn_yield() -> Dictionary[StringName, int]:
 	Economy.add_into(total, advisor_yield_bonus())
 	Economy.add_into(total, magistrate_bonus())
 	Economy.add_into(total, origin_yield_bonus())
-	Economy.add_into(total, policy_yield())
+	for source in BONUS_SOURCES:
+		Economy.add_into(total, bonus_yield(source))
 	Economy.add_into(total, realm.total_yield())
 	Economy.add_into(total, realm.tribute())
 	return total
 
 
-## The policies' change to what production buildings make (M21d), signed.
-func policy_yield() -> Dictionary[StringName, int]:
+## What changes yields and upkeep by a share, each with its own line in the income breakdown.
+const BONUS_SOURCES: Array[StringName] = [&"policy", &"research", &"wonder"]
+
+
+func _bonus_value(source: StringName, effect: StringName) -> float:
+	match source:
+		&"policy":
+			return policies.value(effect)
+		&"research":
+			return research.value(effect)
+	return building_effect(effect)
+
+
+## The policies' (or the techniques', the wonder's) change to what production buildings make, signed.
+func bonus_yield(source: StringName) -> Dictionary[StringName, int]:
 	var result: Dictionary[StringName, int] = {}
-	var farm := policies.value(&"farm")
-	var craft := policies.value(&"craft")
+	var farm := _bonus_value(source, &"farm")
+	var craft := _bonus_value(source, &"craft")
 	if not buildings_supplied or (farm == 0.0 and craft == 0.0):
 		return result
 	var made := Economy.buildings_yield(board, buildings)
@@ -1042,12 +1106,12 @@ func policy_yield() -> Dictionary[StringName, int]:
 	return result
 
 
-## The policies' change to the food squads and generals eat (> 0 = more).
-func policy_army_food() -> Dictionary[StringName, int]:
+## The same for the food squads and generals eat (> 0 = more).
+func bonus_army_food(source: StringName) -> Dictionary[StringName, int]:
 	var base := army.get_upkeep(units)
 	Economy.add_into(base, generals.get_upkeep())
 	var food: Dictionary[StringName, int] = {&"food": base.get(&"food", 0)}
-	return Policies.share_of(food, policies.value(&"army_food"))
+	return Policies.share_of(food, _bonus_value(source, &"army_food"))
 
 
 ## The policies' change to the buildings' upkeep (< 0 = less).
@@ -1098,7 +1162,8 @@ func get_army_upkeep() -> Dictionary[StringName, int]:
 	Economy.add_into(saved, origin_upkeep_discount())
 	for resource_id in saved:
 		total[resource_id] -= saved[resource_id]
-	Economy.add_into(total, policy_army_food())
+	for source in BONUS_SOURCES:
+		Economy.add_into(total, bonus_army_food(source))
 	Economy.add_into(total, advisors.get_upkeep())
 	return total
 
@@ -1201,12 +1266,16 @@ func get_income_breakdown() -> Dictionary[StringName, Array]:
 	for resource_id in origin_upkeep:
 		add.call(resource_id, {"source": &"origin_upkeep", "id": &"", "amount": origin_upkeep[resource_id], "count": 1})
 	# National policies (M21d).
-	var policy_change := policy_yield()
-	for resource_id in policy_change:
-		add.call(resource_id, {"source": &"policy_yield", "id": &"", "amount": policy_change[resource_id], "count": 1})
-	for upkeep_change: Dictionary[StringName, int] in [policy_army_food(), policy_building_upkeep()]:
-		for resource_id in upkeep_change:
-			add.call(resource_id, {"source": &"policy_upkeep", "id": &"", "amount": -upkeep_change[resource_id], "count": 1})
+	for source in BONUS_SOURCES:
+		var change := bonus_yield(source)
+		for resource_id in change:
+			add.call(resource_id, {"source": StringName("%s_yield" % source), "id": &"", "amount": change[resource_id], "count": 1})
+		var eaten := bonus_army_food(source)
+		for resource_id in eaten:
+			add.call(resource_id, {"source": StringName("%s_upkeep" % source), "id": &"", "amount": -eaten[resource_id], "count": 1})
+	var upkeep_change := policy_building_upkeep()
+	for resource_id in upkeep_change:
+		add.call(resource_id, {"source": &"policy_upkeep", "id": &"", "amount": -upkeep_change[resource_id], "count": 1})
 	var policy_cost := policies.upkeep(self)
 	for resource_id in policy_cost:
 		add.call(resource_id, {"source": &"policies", "id": &"", "amount": -policy_cost[resource_id],
@@ -1288,7 +1357,10 @@ func end_turn() -> Dictionary:
 	var upkeep := get_army_upkeep()
 	stockpile.spend(upkeep)
 	var building_upkeep := get_building_upkeep()
+	var were_supplied := buildings_supplied
 	buildings_supplied = stockpile.spend(building_upkeep)
+	if buildings_supplied != were_supplied:
+		_apply_origin()
 	if buildings_supplied:
 		Economy.add_into(upkeep, building_upkeep)
 	var policy_upkeep := policies.upkeep(self)
@@ -1297,6 +1369,7 @@ func end_turn() -> Dictionary:
 		Economy.add_into(upkeep, policy_upkeep)
 	var agreements := diplomacy.run_agreements(stockpile)
 	var completed := _advance_construction()
+	var studied := research.end_turn(self)
 	var back_to_work := board.tick_disabled()
 	# An invasion may have taken the forge.
 	if board.count_buildings(FORGE_ID, true) == 0:
@@ -1331,6 +1404,7 @@ func end_turn() -> Dictionary:
 	var report := {"collected": collected, "upkeep": upkeep, "deserted": deserted,
 			"buildings_supplied": buildings_supplied, "replenished": replenished, "agreements": agreements}
 	report["completed"] = completed
+	report["studied"] = studied
 	report["back_to_work"] = back_to_work
 	report["forged"] = forged
 	report["treaties"] = treaties

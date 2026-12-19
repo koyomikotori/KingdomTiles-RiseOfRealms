@@ -100,6 +100,12 @@ static func _building_items(state: KingdomState, report: Dictionary) -> Array[Di
 	var finished: Array[String] = []
 	for entry: Dictionary in report.get("completed", []):
 		finished.append("%s %s" % [entry.name, "lên cấp %d" % entry.level if entry.upgrade else "đã xây xong"])
+	var studied: StringName = report.get("studied", &"")
+	if studied != &"":
+		finished.append("Nghiên cứu xong %s" % Research.LIST[studied].name)
+	if state.research.current != &"":
+		building.append("Nghiên cứu %s: còn %d lượt" % [Research.LIST[state.research.current].name,
+				state.research.turns_left])
 	var forge: Array[String] = []
 	var forged: Item = report.get("forged")
 	if forged != null:
@@ -122,7 +128,7 @@ static func _building_items(state: KingdomState, report: Dictionary) -> Array[Di
 		unpaid.append("Không đủ phí duy trì: công trình tạm ngưng tác dụng lượt này")
 	if not state.policies.supplied:
 		unpaid.append("Không đủ phí duy trì: Quốc sách tạm ngưng")
-	return [_item(&"constructing", "Đang thi công", building), _item(&"completed", "Vừa hoàn thành", finished),
+	return [_item(&"constructing", "Đang thực hiện", building), _item(&"completed", "Vừa hoàn thành", finished),
 			_item(&"forge", "Xưởng rèn", forge), _item(&"idle", "Bỏ hoang vì chiến sự", idle, true),
 			_item(&"upkeep", "Thiếu phí duy trì", unpaid, true)]
 

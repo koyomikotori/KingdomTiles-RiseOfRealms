@@ -1811,7 +1811,7 @@ Người chơi chọn cả bốn mảng: nội chính, mục tiêu ngắn hạn,
 - **Danh vọng:** chiếu chỉ 4–12; thắng trận +2; lên cấp thành, dẹp xong vùng nổi loạn, chiếm trấn +10; gia tộc liên minh hoặc sáp nhập +10 mỗi ô (mỗi gia tộc một lần); một nước chịu làm chư hầu +20; diệt một nước +30. Không bao giờ giảm.
 - **Tước vị:** Trấn chủ 0, Huyện lệnh 60, Thái thú 160, Thứ sử 320, Châu mục 560, Vương 900; lên ngôi thì là Hoàng đế. Hiện trước tên Chúa công ở cửa sổ thành chính, kèm số Danh vọng.
 - Ván cũ: Danh vọng được tính lại từ số trận thắng, cấp thành, gia tộc và trấn đã có.
-### 47d Quốc sách (M21d) — đã làm, chờ chơi thử
+### 47d Quốc sách (M21d) — đã merge (PR #81)
 - **Chốt với người chơi:** mỗi chính sách có một cái lợi và một cái hại **cố định** (bản đầu hại ngẫu nhiên, bỏ vì khó cân bằng); lợi khoảng gấp đôi hại; số ô theo tước vị 0 / 1 / 1 / 2 / 2 / 3; ban hành tốn tài nguyên, giữ ít nhất 10 lượt, và mỗi chính sách đang dùng tốn gỗ, đá, quặng, gỗ cứng mỗi lượt; 12 chính sách, 3 nhóm; tab Quốc sách trong thành chính.
 - **Nội chính** (60 gỗ, 60 đá): Trọng nông (lương thực +20% / gỗ, đá, quặng, ngựa −10%), Khuyến công (gỗ, đá, quặng, ngựa +20% / lương thực −10%), Hưng công (xây và nâng cấp −20% / tuyển lính +15%), Cần kiệm (phí duy trì công trình −30% / xây và nâng cấp +10%).
 - **Quân sự** (80 lương thực, 20 quặng): Trưng binh (tuyển lính −30% / kinh nghiệm −15%), Đồn điền (nuôi quân −20% / sĩ khí quân ta −4), Luyện binh (kinh nghiệm +30% / nuôi quân +10%), Thượng võ (sĩ khí quân ta +8 / quan hệ −6).
@@ -1820,6 +1820,28 @@ Người chơi chọn cả bốn mảng: nội chính, mục tiêu ngắn hạn,
 - **Duy trì mỗi chính sách mỗi lượt** (gỗ, đá / quặng, gỗ cứng): thành cấp 1–2: 3 / 1; cấp 3–4: 5 / 2; cấp 5–6: 8 / 3; Thiên hạ: 12 / 4. Thiếu bất kỳ loại nào thì không trừ gì, mọi chính sách tạm ngưng (cả lợi lẫn hại) tới khi trả đủ.
 - Bảng nhắc cuối lượt báo khi còn ô trống và đủ tài nguyên. Thành chính đang nâng cấp thì tạm không đổi được (cái đang dùng vẫn có tác dụng).
 - Giai đoạn Thiên hạ: quan hệ, e dè, đàm phán áp dụng với các nước; hồi quân áp dụng cho đạo quân và quân giữ trấn của họ; nổi loạn áp dụng cho trấn đã chiếm.
-### 47e Nghiên cứu kỹ thuật và Kỳ quan (M21e) — chưa bàn
+### 47e Nghiên cứu kỹ thuật và Kỳ quan (M21e) — đã làm, chờ chơi thử
+- **Chốt với người chơi:** nghiên cứu tốn tài nguyên và số lượt, mỗi lúc một kỹ thuật; cây 3 nhánh × 5 bậc, bậc sau cần bậc trước cùng nhánh (một số cần thêm kỹ thuật nhánh khác) và thành chính đủ cấp (bậc + 1); cuối ván học gần hết; làm trong tab Nghiên cứu của Học quán. Kỳ quan là công trình lớn, chỉ một cái.
+
+| Bậc (thành) | Nông công | Quân bị | Học thuật |
+|---|---|---|---|
+| 1 (2) | Thủy lợi: lương thực +10% | Luyện thép: cận chiến +5% | Giáo hóa: kinh nghiệm +10% |
+| 2 (3) | Khai khoáng: gỗ, đá, quặng, ngựa +10% | Giáp trụ: phòng thủ +5% | Y thuật: hồi quân +20% |
+| 3 (4) | Kiến trúc: xây và nâng cấp −10% | Cung nỏ: sức bắn +8% (cần Khai khoáng) | Binh thư: sĩ khí +5 (cần Luyện thép) |
+| 4 (5) | Kho vận: nuôi quân −10% (cần Giáp trụ) | Kỵ thuật: xung kích +15% | Sứ lược: đàm phán +8% (cần Kiến trúc) |
+| 5 (6) | Bách công: mọi sản lượng +15% (cần Binh thư) | Hỏa dược: pháo, hỏa mai +20% (cần Kho vận, Sứ lược) | Trị quốc: duy trì Quốc sách −50% (cần Kho vận) |
+
+- **Chi phí theo bậc** (gỗ, đá / quặng, gỗ cứng): 30 / 0, 50 / 8, 80 / 15, 120 / 25, 180 / 40. **Số lượt:** 3, 4, 5, 6, 8; Học quán cấp 3 bớt 1 lượt, cấp 5 bớt 2, ít nhất 2 lượt. Học quán đang nâng cấp vẫn học tiếp nhưng chưa chọn cái mới được; mất Học quán thì việc học dừng chờ.
+- **Kỳ quan** (nhóm Kỳ quan trong cửa sổ xây dựng): thành cấp 6, 3×3 ô cỏ, 600 gỗ, 600 đá, 200 quặng, 200 gỗ cứng, 12 lượt và một đội thợ; duy trì 6 lương thực; cần hai kỹ thuật bậc 4. Xong được +30 Danh vọng. Chỉ một kỳ quan, kể cả đang xây; phá đi (hoàn một nửa) thì xây được cái khác. Quân xâm lược không chiếm ô có kỳ quan, nhưng ô đó không tính là đất còn lại khi xét thua.
+
+| Kỳ quan | Cần | Lợi |
+|---|---|---|
+| Đại đê | Kho vận, Sứ lược | Lương thực +30% |
+| Trường thành | Kho vận, Kỵ thuật | Khi bị tấn công, phòng thủ quân ta +20% |
+| Thần binh các | Kho vận, Kỵ thuật | Tấn công của mọi quân +10% |
+| Vạn Phật tự | Kỵ thuật, Sứ lược | Sĩ khí +10, hồi quân +30% |
+| Vạn quốc lâu | Kho vận, Sứ lược | Quan hệ +15, giao thương và chợ đen lợi 15% |
+
+- Hiệu ứng của Quốc sách, kỹ thuật và kỳ quan cộng dồn với nhau; bảng thu nhập có dòng riêng cho từng nguồn.
 ### 47f Trung thành, Duyên phận, Tâm nguyện (M21f) — chưa bàn
 ### 47g Dân số và lòng dân (M21g) — chưa bàn

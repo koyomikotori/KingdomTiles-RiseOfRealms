@@ -183,8 +183,8 @@ Thứ tự đã chốt (dễ trước, khó sau; cái trước mở đường ch
 | M21a | Trận đánh rõ ràng: hoạt ảnh riêng từng loại lính, hiệu ứng xung kích, số liệu và khắc chế hiện rõ để biết nên xây quân theo hướng nào | Vừa | GDD §47a |
 | M21b | Địa hình trận (đồng bằng, rừng, đồi, sông) + thời tiết theo mùa (mưa, tuyết, sương mù) | Vừa–khó | GDD §47b |
 | M21c | Chiếu chỉ theo lượt + Danh vọng và tước vị của Chúa công | Vừa | GDD §47c — đã merge (PR #80) |
-| M21d | Quốc sách (số ô theo tước vị) | Vừa | GDD §47d, đã làm (nhánh m21d/policies) |
-| M21e | Nghiên cứu kỹ thuật + Kỳ quan | Khó | GDD §47e |
+| M21d | Quốc sách (số ô theo tước vị) | Vừa | GDD §47d, đã merge (PR #81) |
+| M21e | Nghiên cứu kỹ thuật + Kỳ quan | Khó | GDD §47e, đã làm (nhánh m21e/research) |
 | M21f | Trung thành (thấp chỉ giảm sức, không ai bỏ đi) + Duyên phận cặp đôi + Tâm nguyện tướng sĩ | Lớn | GDD §47f |
 | M21g | Dân số và lòng dân (mức nhẹ: tăng sản lượng / chỗ quân, ảnh hưởng nổi loạn; không cần nhân công) | Khó | GDD §47g |
 

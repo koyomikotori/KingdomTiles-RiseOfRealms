@@ -155,7 +155,7 @@ static func item_frame(rarity: int) -> Texture2D:
 
 ## Plate with the turns a construction still needs (1–7).
 static func turns_badge(turns: int) -> Texture2D:
-	return _load(BUILDING_DIR + "turns_%d.png" % clampi(turns, 1, 7))
+	return _load(BUILDING_DIR + "turns_%d.png" % clampi(turns, 1, 12))
 
 
 ## Resource icon (24×24 on screen).

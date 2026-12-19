@@ -20,6 +20,7 @@ import field_art
 import skill_art
 import world_art
 import map_art
+import wonder_art
 
 
 # --- Tiles (24×24, seamless, no outline) -------------------------------------------------------
@@ -643,7 +644,8 @@ DIGITS = {
     1: ["010", "110", "010", "010", "111"], 2: ["110", "001", "010", "100", "111"],
     3: ["110", "001", "010", "001", "110"], 4: ["101", "101", "111", "001", "001"],
     5: ["111", "100", "110", "001", "110"], 6: ["011", "100", "110", "101", "010"],
-    7: ["111", "001", "010", "010", "010"],
+    7: ["111", "001", "010", "010", "010"], 8: ["010", "101", "010", "101", "010"],
+    9: ["010", "101", "011", "001", "110"], 0: ["010", "101", "101", "101", "010"],
 }
 
 
@@ -661,12 +663,14 @@ def level_badge(level: int) -> Canvas:
 
 def turns_badge(turns: int) -> Canvas:
     """A small stone plate with the turns a construction still needs, in dark ink."""
-    c = Canvas(7, 9)
-    c.rect(1, 1, 5, 7, P["stone_light"])
-    for row, line in enumerate(DIGITS[turns]):
-        for col, bit in enumerate(line):
-            if bit == "1":
-                c.px(2 + col, 2 + row, P["outline"])
+    digits = [int(d) for d in str(turns)]
+    c = Canvas(3 + 4 * len(digits), 9)
+    c.rect(1, 1, 1 + 4 * len(digits), 7, P["stone_light"])
+    for i, digit in enumerate(digits):
+        for row, line in enumerate(DIGITS[digit]):
+            for col, bit in enumerate(line):
+                if bit == "1":
+                    c.px(2 + 4 * i + col, 2 + row, P["outline"])
     c.outline()
     return c
 
@@ -992,7 +996,7 @@ def main() -> None:
     for level in range(1, 7):
         castle(level).save(f"buildings/castle_{level}.png")
         level_badge(level).save(f"buildings/level_{level}.png")
-    for turns in range(1, 8):
+    for turns in range(1, 13):
         turns_badge(turns).save(f"buildings/turns_{turns}.png")
     foundation().save("buildings/foundation.png")
     scaffold().save("buildings/scaffold.png")
@@ -1016,6 +1020,7 @@ def main() -> None:
                        ("academy", academy), ("infirmary", infirmary), ("magistrate", magistrate),
                        ("temple", temple)):
         draw().save(f"buildings/{name}.png")
+    wonder_art.draw_all(anim_strip)
     for name, draw in (("food", icon_food), ("wood", icon_wood), ("stone", icon_stone), ("ore", icon_ore),
                        ("hardwood", icon_hardwood), ("horses", icon_horses)):
         draw().save(f"icons/{name}.png", UI_SCALE)

@@ -320,6 +320,9 @@ func factors(realm: Realm, state: KingdomState, a: StringName, b: StringName) ->
 	var policy := roundi(state.policies.value(&"relation")) if Realm.PLAYER in [a, b] else 0
 	if policy != 0:
 		result.append({"text": "Quốc sách", "value": policy})
+	var wonder := roundi(state.building_effect(&"relation")) if Realm.PLAYER in [a, b] else 0
+	if wonder != 0:
+		result.append({"text": "Kỳ quan", "value": wonder})
 	return result
 
 

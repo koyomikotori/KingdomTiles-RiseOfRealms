@@ -43,7 +43,7 @@ const MEMORY_COMMON_ENEMY: StringName = &"common_enemy"
 const MEMORY_OTHER: StringName = &"other"
 ## Lasting factors in relation_factors(), in display order.
 const LASTING_FACTORS: Array[StringName] = [&"base", &"wariness", &"agreement_bonus", &"alliance_bonus", &"pact_bonus",
-		&"ambition", &"persuasion", &"policy"]
+		&"ambition", &"persuasion", &"policy", &"wonder"]
 ## Display names of the lasting factors, the memory sources and the clamp ("limit").
 const FACTOR_NAMES: Dictionary[StringName, String] = {
 	&"base": "Thiện cảm gốc",
@@ -54,6 +54,7 @@ const FACTOR_NAMES: Dictionary[StringName, String] = {
 	&"ambition": "Tham vọng (đã thôn tính gia tộc khác)",
 	&"persuasion": "Thuyết khách của vương quốc",
 	&"policy": "Quốc sách",
+	&"wonder": "Kỳ quan",
 	&"limit": "Giới hạn −100 → 100",
 	&"first_impression": "Ấn tượng ban đầu",
 	&"gift": "Quà tặng",
@@ -233,6 +234,8 @@ class ClanState:
 	var persuasion := 0
 	## Lasting relation from the national policies (Diplomacy.set_policy_relation, M21d; not saved).
 	var policy := 0
+	## The same from the wonder Vạn quốc lâu (M21e).
+	var wonder := 0
 
 	func _init(p_data: ClanData) -> void:
 		data = p_data
@@ -246,7 +249,7 @@ class ClanState:
 				&"alliance_bonus": ALLIANCE_BASE_BONUS if is_allied() else 0,
 				&"pact_bonus": PACT_BASE_BONUS if has_pact() else 0,
 				&"ambition": -mini(MAX_AMBITION, AMBITION_PER_SQUARE * extra_squares.size()),
-				&"persuasion": persuasion, &"policy": policy}
+				&"persuasion": persuasion, &"policy": policy, &"wonder": wonder}
 
 	func unclamped_relation() -> int:
 		var total := 0
@@ -503,10 +506,11 @@ func set_persuasion(amount: int) -> void:
 		clans[clan_id].persuasion = amount
 
 
-## National policies (M21d): `amount` lasting relation with every clan, signed.
-func set_policy_relation(amount: int) -> void:
+## Lasting relation with every clan from the national policies (M21d, signed) and the wonder (M21e).
+func set_policy_relation(policy: int, wonder: int) -> void:
 	for clan_id in clans:
-		clans[clan_id].policy = amount
+		clans[clan_id].policy = policy
+		clans[clan_id].wonder = wonder
 
 
 ## Where the relation comes from: [{"id": factor id or MEMORY_*, "amount": signed int,
