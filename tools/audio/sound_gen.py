@@ -159,6 +159,15 @@ def effects() -> dict:
     s["end_turn"] = mix((metal(gong_t, 180, 1.6), 0, 1.0), (osc("sine", 90, gong_t) * expdecay(int(gong_t * RATE), 1.5), 0, 0.6))
     s["coins"] = mix(*[(metal(0.25, 2400 + 300 * i, 18), i * 0.07, 0.6) for i in range(3)])
     s["event"] = mix(*[(tone("triangle", n, 0.4, 5), i * 0.12, 1.0) for i, n in enumerate((69, 74, 76, 81))])
+    # M22a: fireworks over finished buildings, the harvest floating up.
+    rise = osc("sine", np.geomspace(700, 2300, int(0.42 * RATE)), 0.42) * env(int(0.42 * RATE), 0.05, 0.35, 0, 0.02)
+    s["firework_up"] = mix((rise, 0, 0.6), (highpass(noise(0.42), 0.6) * env(int(0.42 * RATE), 0.1, 0.3, 0, 0.02), 0, 0.35))
+    bang = lowpass(noise(0.5, 2), 0.75) * expdecay(int(0.5 * RATE), 11)
+    local = np.random.default_rng(22)
+    crackles = [(highpass(local.uniform(-1, 1, int(0.02 * RATE)), 0.8) * expdecay(int(0.02 * RATE), 200),
+                 0.12 + 0.75 * local.random(), 0.12 + 0.2 * local.random()) for _ in range(26)]
+    s["firework"] = mix((bang, 0, 1.0), (drum(0.35, 130, 45, 11), 0, 0.8), *crackles)
+    s["collect"] = mix(*[(tone("triangle", n, 0.22, 12), i * 0.055, 0.8) for i, n in enumerate((74, 79, 83, 86))])
     s["forge"] = mix((metal(0.6, 1100, 7), 0, 1.0), (metal(0.6, 1150, 7), 0.3, 0.8))
     s["level_up"] = mix(*[(tone("square", n, 0.18, 10, 0.25), i * 0.06, 0.8) for i, n in enumerate((76, 79, 84, 88))])
     # Ambience on the map (quiet; played now and then while the map effects are on)

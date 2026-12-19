@@ -33,7 +33,7 @@ const STRENGTH_REGEN_SHARE := 0.1
 ## M19a: regrowth is multiplied by this while the clan fights another clan.
 const CLAN_WAR_REGEN := 0.5
 ## Every clan's maximum grows by this share of its starting strength per turn, up to MAX_GROWTH more.
-const GROWTH_PER_TURN := 0.01
+const GROWTH_PER_TURN := 0.007
 const MAX_GROWTH := 1.0
 const INVASION_CHANCE := 0.25
 const INVASION_COOLDOWN := 3

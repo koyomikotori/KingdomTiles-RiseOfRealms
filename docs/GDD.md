@@ -958,7 +958,7 @@ Mục tiêu: biến game thành chơi kiểu **chiến dịch**, mở rộng d�
 
 **Sức mạnh gia tộc** theo vành (số bước từ góc của bạn, 1–8) và tăng dần theo thời gian:
 - Vành 1–2 dùng lính bậc nông dân; vành 3–4 có lính tinh nhuệ; vành 5 trở đi có cấm quân, kỵ binh nặng, hỏa khí. Quân số tối đa tăng theo vành. Góc đối diện là gia tộc mạnh nhất.
-- Quân số tối đa của mọi gia tộc tăng 1% mỗi lượt (tối đa gấp đôi).
+- Quân số tối đa của mọi gia tộc tăng 0,7% mỗi lượt (tối đa gấp đôi; trước M22a là 1%).
 - Mọi gia tộc hồi **10% quân số tối đa mỗi lượt** (trước đây +2 lính).
 
 **Thôn tính và mở đất:** cứ thôn tính **2 gia tộc** thì bản đồ vương quốc thêm 2 hàng / cột đất hoang (mở đất chậm, dễ kiểm soát), lần lượt theo chiều kim đồng hồ **trên → phải → dưới → trái**, không phụ thuộc gia tộc ở hướng nào. Tối đa 8 lần (2 vòng, sau 16 gia tộc): bản đồ từ 12×12 lên 20×20. Chỉ thôn tính mới mở đất: thắng trận phòng thủ, hay đánh thắng mà gia tộc chưa đầu hàng, thì không. Thua một trận bị xâm lược thì mất đất ở cạnh bản đồ hướng về phía gia tộc đó.
@@ -1370,7 +1370,7 @@ Chi tiết từng phần bàn khi bắt đầu phần đó; dưới đây là kh
 Chia M18f-b thành b1 (đạo quân AI, các nước đánh nhau) và b2 (chư hầu giữ trấn, ngoại giao đầy đủ với các nước, liên minh theo độ khó). Code không giả định đúng 5 nước để sau này thêm nước (tới khoảng 10).
 
 - **Quân giữ trấn giảm một nửa:** 110 / 160 / 220 lính theo khoảng cách (kinh đô ×2, nhân hệ số độ khó). Sức chống cự chủ yếu đến từ đạo quân đứng trong trấn. Save cũ được giảm theo khi tải.
-- **Ngân khố mỗi nước:** mỗi lượt thu 1 điểm mỗi trấn (kinh đô 3), nhân theo độ khó (Dễ ×0.7, Bình thường ×1, Khó ×1.3, Huyền thoại ×1.6). Đủ 10 điểm thì lập một đạo quân ở kinh đô (ngân khố giữ tối đa 20), tối đa 1 + (số trấn đang giữ / 4) đạo, **không quá 4 đạo** (trước là / 3, không giới hạn: Khó / Huyền thoại quân quá đông gây lag). Mất trấn thì nghèo đi.
+- **Ngân khố mỗi nước:** mỗi lượt thu 1 điểm mỗi trấn (kinh đô 3), nhân theo độ khó (Dễ ×0.5, Bình thường ×0.75, Khó ×1, Huyền thoại ×1.2; trước M22a là 0.7 / 1 / 1.3 / 1.6). Đủ 10 điểm thì lập một đạo quân ở kinh đô (ngân khố giữ tối đa 20), tối đa 1 + (số trấn đang giữ / 4) đạo, **không quá 4 đạo** (trước là / 3, không giới hạn: Khó / Huyền thoại quân quá đông gây lag). Mất trấn thì nghèo đi.
 - **Đạo quân địch:** một tướng sinh ngẫu nhiên có chân dung (2 / 3 / 4 sao theo khoảng cách, Huyền thoại +1) và 200 / 280 / 380 lính (nhân hệ số độ khó), lính theo kiểu của nước đó. Đứng ở trấn của nước mình thì hồi 10% quân mỗi lượt.
 - **AI ra lệnh (cuối lượt):** đạo quân không có lệnh chọn trấn kề không phải của nước mình mà nó đủ sức: sức các đạo cùng đứng đó ≥ 1.5 × sức thủ nếu là trấn ta, ≥ 2 × nếu là trấn nước khác (các nước dè chừng nhau). Sức thủ = (quân giữ + các đạo quân trong trấn, hoặc với trấn ta: các đạo quân ta + dân binh) × tường thành. Dân binh: trấn chiếm được 40, trấn đất nhà (các gia tộc đã thống nhất) 300. Trấn của ta được ưu tiên theo độ khó (Dễ ×0.5, Bình thường ×1, Khó / Huyền thoại ×2). Kinh đô của ta (bàn cờ vương quốc) không bị nhắm ở b1. Không có mục tiêu thì đạo quân thiếu quân ở lại hồi sức, còn lại đi một chặng về phía biên giới.
 - **Báo trước một lượt:** lệnh đánh hiện bằng đường gạch đỏ từ đạo quân địch tới trấn bị nhắm. Lượt sau lệnh mới thực hiện, nên ta có một lượt để đưa quân tới giữ hoặc đánh chặn.
@@ -1882,7 +1882,7 @@ Duyên phận đã bỏ (người chơi thấy rắc rối).
 | Giữ chức Nội chính khi ta xây hoặc nâng 12 công trình | Trị thủy |
 | Mang một món Sử thi trở lên | Thiên văn |
 | Đạt cấp tối đa | Bác học |
-### 47g Dân số và lòng dân (M21g) — xong, chờ duyệt
+### 47g Dân số và lòng dân (M21g) — đã merge (PR #84)
 
 - **Dân số:** thành chứa 100 dân, mỗi cấp thành thêm 60. Mỗi lượt dân tăng 5 + 3% tới mức tối đa; vượt mức thì 10% số dư bỏ đi mỗi lượt. Cứ 20 dân thì sản lượng +1%, tối đa +20%. Công trình không cần nhân công.
 - **Tuyển lính trừ dân:** mỗi đơn vị lấy 20 dân, thiếu dân thì không tuyển được. Mỗi lính hồi lại (ở nhà và các đạo quân Thiên hạ) tốn 1 dân, hết dân thì quân không hồi. Giải tán thì lính còn lại về làm dân.
@@ -1905,3 +1905,30 @@ Duyên phận đã bỏ (người chơi thấy rắc rối).
 - Nổi loạn tính cho cả vùng đạo tặc và các trấn ở giai đoạn Thiên hạ.
 - Số dân trên thanh trên cùng đổi màu theo lòng dân; bấm vào mở bảng Dân chúng (dân số, lòng dân kèm nguyên nhân, chọn thuế).
 - Ván lưu cũ vào game với dân đầy chỗ ở và lòng dân 50.
+
+## 48. Đợt 6: Game sống động (M22a–d, 19/12/2026)
+
+Hiệu ứng, hoạt ảnh, âm thanh và tỉ thí mới. Không đổi luật kinh tế hay trận đánh. Làm theo thứ tự a, b, c, d.
+
+### 48a Ăn mừng và bản đồ sống động (M22a) — xong, chờ duyệt
+
+- **Pháo hoa:** công trình xây xong, nâng cấp xong hoặc nhà vừa gộp khu thì nảy lên, bắn pháo hoa 6 giây ngay trên mái, kèm chữ "Hoàn thành!", "Cấp 3!" hoặc tên khu nhà. Nhiều công trình thì bắn cùng lúc, lệch nhau tối đa 1 giây, để người chơi kịp thu nhỏ bản đồ xem những chỗ nào vừa xong. Thành chính và khu nhà bắn to hơn.
+- **Lúc bắn:** chỉ sau khi đóng hết trận đánh, báo cáo, sự kiện và chợ đen của đầu lượt. Bản đồ không tự kéo tới công trình.
+- **Sản lượng bay lên:** cùng lúc đó, mỗi công trình sản xuất hiện "+12" kèm icon (đúng số ghi trong bảng công trình, chưa tính thưởng chung của cả nước).
+- **Đặt đất:** mảnh đất rơi xuống và tung bụi.
+- **Dân làng theo lòng dân:** An cư: trái tim. Bất bình: mặt buồn. Oán than: bỏ việc, tụ tập trước cổng thành với dấu giận đỏ. Bình thường: không hiện gì.
+- Tắt "Hiệu ứng bản đồ" trong Cài đặt thì tất cả phần này tắt theo.
+
+### 48b Tỉ thí mới (M22b) — đã chốt khung
+
+- Phòng thủ có ba kết quả khi bấm đúng hướng: vòng còn ngoài viền là quá sớm (trúng đòn), vòng nằm trong viền là **né** (không mất máu), vòng đã lọt vào trong viền là **đỡ** (giảm 30% sát thương). Sai hướng hoặc không bấm là trúng đòn. Viền mỏng dần theo sao của tướng.
+- **Phản đòn:** né được thì đòn kế tiếp mạnh hơn 30%, không cộng dồn.
+- **Đối thủ khác nhau.** Kiếm sĩ nón tre đánh 2 lần liên tiếp: phải né hoặc đỡ cả hai rồi mới được đánh lại; né cả hai vẫn chỉ được một lần phản đòn. Nữ hiệp ra đòn nhanh, Võ sư cầm chùy chậm nhưng đau.
+
+### 48c Trận đánh và bản đồ Thiên hạ (M22c) — dự kiến
+
+- Chân dung tướng lướt qua khi dùng kỹ năng, rung nhẹ khi pháo nổ hoặc xung kích (tắt được trong Cài đặt), cờ quân đi dần trên đường, hiệu ứng khi chiếm thành.
+
+### 48d Giao diện và âm thanh (M22d) — dự kiến
+
+- Cửa sổ mở mượt, số tài nguyên chạy dần, màn ra mắt tướng 5–6★, âm thanh nền theo mùa và theo công trình.

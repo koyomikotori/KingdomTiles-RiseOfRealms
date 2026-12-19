@@ -82,6 +82,8 @@ var _pending_victory := Victory.NO_PATH
 @onready var board_view: BoardView = $BoardView
 ## Walkers on the map (M13c), a child of the board view.
 var _map_life: MapLifeView
+## Fireworks, floating yields and dropping land (M22a), also a child of the board view.
+var _map_fx: MapFxView
 @onready var camera: CameraController = $Camera
 @onready var cell_info_label: Label = %CellInfo
 @onready var side_panel: Control = %SidePanel
@@ -213,6 +215,9 @@ func _ready() -> void:
 	_map_life = MapLifeView.new()
 	board_view.add_child(_map_life)
 	_map_life.setup(state)
+	_map_fx = MapFxView.new()
+	board_view.add_child(_map_fx)
+	_map_fx.setup(state, board_view)
 	var uprising_view := UprisingView.new()
 	board_view.add_child(uprising_view)
 	uprising_view.setup(state)
@@ -424,12 +429,14 @@ func _move_building_to(coord: Vector2i) -> void:
 
 func _place_selected_piece(coord: Vector2i) -> void:
 	var piece := state.hand.pieces[_selected]
+	var landing := piece.get_board_coords(coord - piece.get_anchor())
 	var result := state.place_piece(_selected, coord - piece.get_anchor())
 	if result != PlacementRules.Result.OK:
 		placement_status.text = PlacementRules.describe(result)
 		Sfx.play(&"error")
 		return
 	Sfx.play(&"place_land")
+	_map_fx.drop_land(landing)
 	_select(NO_SELECTION)
 	_refresh_economy()
 	placement_status.text = "Đã đặt mảnh đất."
@@ -586,7 +593,10 @@ func _jump_to_reminder(item: Dictionary) -> void:
 
 func _end_turn_now() -> void:
 	_clear_selection()
+	# What the buildings made is counted before the turn changes them (levels, season).
+	var gains := MapFx.building_gains(state)
 	var report := state.end_turn()
+	_map_fx.prepare(report.completed, gains)
 	Sfx.play(&"end_turn")
 	if not report.completed.is_empty():
 		Sfx.play(&"complete")
@@ -1047,6 +1057,8 @@ func _show_end_game_if_any() -> void:
 		path = Victory.Path.EMPEROR
 	_check_achievements()
 	if not state.victory.lost and path == Victory.NO_PATH:
+		# Every battle, report and event of the turn start is done: the map is in sight again.
+		_map_fx.play()
 		return
 	_clear_selection()
 	var window := EndGameWindow.new()
@@ -1090,6 +1102,7 @@ func _open_game_menu() -> void:
 func _apply_settings() -> void:
 	board_view.animate = GameSettings.map_effects()
 	_map_life.visible = GameSettings.map_effects()
+	_map_fx.visible = GameSettings.map_effects()
 
 
 func _show_battle_report(raid: Dictionary, extra_lines: Array[String] = []) -> void:

@@ -116,7 +116,7 @@ def cart(frame: int) -> Canvas:
 
 def deer(frame: int) -> Canvas:
     """A deer with small antlers (7×7)."""
-    c = Canvas(9, 9)
+    c = Canvas(7, 7)
     c.rect(1, 4, 5, 2, P["dirt"])
     c.hline(1, 5, 5, P["dirt_dark"])
     c.rect(5, 2, 2, 2, P["dirt"])
@@ -169,7 +169,28 @@ def split_team(full: Canvas) -> tuple:
     return base, team
 
 
+MOOD_ROWS = {
+    "mood_happy": ["       ", " rr rr ", " rwrrr ", " rrrrr ", "  rrr  ", "   r   ", "       "],
+    "mood_upset": ["       ", "  ggg  ", " gkgkg ", " ggggg ", " gkkkg ", "  ggg  ", "       "],
+    "mood_angry": ["       ", "  r r  ", " r r r ", "   r   ", " r r r ", "  r r  ", "       "],
+}
+MOOD_COLORS = {"r": hex_color("e8394a"), "w": hex_color("ffd0d4"), "g": hex_color("a9b4c2"), "k": hex_color("2e1e14")}
+
+
+def mood(name: str) -> Canvas:
+    """What a villager feels, over their head (7x7, M22a): a heart, a glum face, a red anger mark."""
+    c = Canvas(7, 7)
+    for y, row in enumerate(MOOD_ROWS[name]):
+        for x, key in enumerate(row):
+            if key != " ":
+                c.px(x, y, MOOD_COLORS[key])
+    c.outline()
+    return c
+
+
 def draw_all() -> None:
+    for name in MOOD_ROWS:
+        mood(name).save(f"map/{name}.png")
     for name, (cloth, dark) in VILLAGER_CLOTHES.items():
         strip([villager(f, cloth, dark) for f in range(2)]).save(f"map/{name}.png")
     for kind in ("food", "wood", "stone", "ore"):

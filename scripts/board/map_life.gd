@@ -56,12 +56,16 @@ class Walker:
 	var age := 0.0
 	## Villager look (0 or 1).
 	var variant := 0
+	## How far beside `pos` they stand in a crowd before the castle (cell units, M22a).
+	var shift := Vector2.ZERO
 
 	func is_moving() -> bool:
 		return wait <= 0.0 and not path.is_empty()
 
 
 var walkers: Array[Walker] = []
+## Oán than (M22a): the villagers stop working and gather before the castle.
+var protesting := false
 var _board: BoardData
 var _rng := RandomNumberGenerator.new()
 var _signature := ""
@@ -180,6 +184,8 @@ func _spawn_workers() -> void:
 	for i in mini(MAX_VILLAGERS, 2 + workplaces.size()):
 		var walker := _new_walker(Kind.VILLAGER, _castle_corner())
 		walker.variant = i % 2
+		# Their moods (MapLifeView) show at different moments.
+		walker.age = i * 2.3
 		walker.wait = _rng.randf_range(0.0, 6.0)
 	for i in mini(MAX_CARTS, _buildings_of(CART_SOURCES).size()):
 		var cart := _new_walker(Kind.CART, _castle_corner())
@@ -248,6 +254,8 @@ func update(delta: float) -> void:
 		return
 	for walker in walkers.duplicate():
 		walker.age += delta
+		if walker.kind == Kind.VILLAGER:
+			walker.shift = walker.shift.move_toward(_crowd_place(walker), delta * 0.5)
 		if walker.wait > 0.0:
 			walker.wait -= delta
 			continue
@@ -278,6 +286,8 @@ func update(delta: float) -> void:
 ## A walker that reached the end of its path decides where to go next.
 func _next_leg(walker: Walker) -> void:
 	match walker.kind:
+		Kind.VILLAGER when protesting:
+			_next_protest(walker)
 		Kind.VILLAGER, Kind.CART:
 			_next_trip(walker)
 		Kind.SOLDIER:
@@ -289,6 +299,38 @@ func _next_leg(walker: Walker) -> void:
 			walker.path = [Vector2(_rng.randf_range(walker.area.position.x, walker.area.end.x),
 					_rng.randf_range(walker.area.position.y, walker.area.end.y))]
 			walker.wait = _rng.randf_range(1.5, 5.0)
+
+
+## The corners along the castle's front (its bottom edge).
+func gate_corners() -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	if _castle.x < 0:
+		return result
+	var rect := _building_rect(_castle)
+	for x in range(int(rect.position.x), int(rect.end.x) + 1):
+		result.append(Vector2i(x, int(rect.end.y)))
+	return result
+
+
+## A protester goes to the castle's front and stays there.
+func _next_protest(walker: Walker) -> void:
+	var gate := gate_corners()
+	walker.carry = &""
+	walker.outbound = false
+	walker.wait = _rng.randf_range(1.0, 2.0)
+	var from := Vector2i(walker.pos.round())
+	if gate.is_empty() or gate.has(from):
+		return
+	var goal := gate[walkers.find(walker) % gate.size()]
+	walker.path = find_path(from, [goal])
+
+
+## Where a villager stands beside their corner: spread out in a crowd, else on the path.
+func _crowd_place(walker: Walker) -> Vector2:
+	if not protesting or not walker.path.is_empty() or not gate_corners().has(Vector2i(walker.pos.round())):
+		return Vector2.ZERO
+	var place := walkers.find(walker)
+	return Vector2((place * 37 % 5 - 2) * 0.16, 0.1 + (place * 23 % 3) * 0.14)
 
 
 ## Villagers and carts: castle → a workplace → back with its goods → …

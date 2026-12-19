@@ -224,6 +224,14 @@ func set_preview(label: Label, text: String, ok: bool) -> void:
 		label.add_theme_color_override("font_color", WARNING_COLOR)
 
 
+## Mouse and touch events the window's own controls let through (a page rebuilt by the very click on
+## it) stop here too: the map underneath must never react while a window is open.
+func _unhandled_input(event: InputEvent) -> void:
+	if is_visible_in_tree() and (event is InputEventMouse or event is InputEventGesture \
+			or event is InputEventScreenTouch or event is InputEventScreenDrag):
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if _closable and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		close()

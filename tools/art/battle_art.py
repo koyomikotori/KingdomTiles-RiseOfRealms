@@ -235,20 +235,19 @@ def weapon(c: Canvas, pose: Pose, kind: str) -> None:
             c.vline(8, 1, 4, C["steel"])
             c.px(8, 5, C["hilt"])
             hand(c, 8, 6)
-        elif state == "attack" and frame == 1:  # the arc over the shoulder
-            for i in range(3):
-                c.px(11 + i, 2 + i, C["steel"])
-            c.px(10, 5, C["hilt"])
+        elif state == "attack" and frame == 1:  # coming down, the blade level at the face
+            # Only level or upright blades: a diagonal this small is a staircase that looks bent.
+            c.hline(11, 14, 6, C["steel"])
+            c.px(10, 6, C["hilt"])
             hand(c, 9, 6)
         elif state == "attack" and frame == 2:
             c.hline(11, 14, 9, C["steel"])
             c.px(10, 9, C["hilt"])
             hand(c, 9, 9)
         elif state == "attack":  # follow-through, blade low
-            for i in range(3):
-                c.px(11 + i, 11 + i, C["steel"])
-            c.px(10, 10, C["hilt"])
-            hand(c, 9, 10)
+            c.hline(11, 14, 12, C["steel"])
+            c.px(10, 12, C["hilt"])
+            hand(c, 9, 12)
         elif state == "cheer":
             c.vline(10, 1, 2, C["steel"])
             c.px(10, 3, C["hilt"])

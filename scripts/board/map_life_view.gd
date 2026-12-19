@@ -20,6 +20,11 @@ const SPRITES: Dictionary[MapLife.Kind, StringName] = {MapLife.Kind.CART: &"cart
 const BIRD_CALL_INTERVAL := Vector2(6.0, 14.0)
 const HAMMER_INTERVAL := Vector2(2.5, 5.0)
 const AMBIENT_DB := -14.0
+## What villagers feel (M22a), by Population's tier: Oán than, Bất bình, Bình thường (nothing), An cư.
+const MOODS: Array[StringName] = [&"mood_angry", &"mood_upset", &"", &"mood_happy"]
+## Each villager shows it for MOOD_TIME seconds out of MOOD_EVERY; protesters all the time.
+const MOOD_EVERY := 7.0
+const MOOD_TIME := 2.2
 
 var life := MapLife.new(7)
 ## Off while a battle is on screen (set by the kingdom scene).
@@ -28,6 +33,7 @@ var _bird_call := 3.0
 var _hammer := 1.0
 var _state: KingdomState
 var _dirty := true
+var _mood := 2
 
 
 func setup(state: KingdomState) -> void:
@@ -43,10 +49,16 @@ func _process(delta: float) -> void:
 	if _dirty:
 		_dirty = false
 		life.sync(_state.board, _state.army.count_squads())
+	_mood = _state.population.tier() if KingdomState.population_on else 2
+	life.protesting = _mood == 0
 	life.update(delta)
 	queue_redraw()
 	if ambient:
 		_play_ambience(delta)
+
+
+static func mood_sprite(tier: int) -> StringName:
+	return MOODS[tier]
 
 
 func _play_ambience(delta: float) -> void:
@@ -65,13 +77,17 @@ func _draw() -> void:
 	var order := life.walkers.duplicate()
 	order.sort_custom(func(a: MapLife.Walker, b: MapLife.Walker) -> bool: return a.pos.y < b.pos.y)
 	for walker: MapLife.Walker in order:
-		var feet := walker.pos * BoardView.TILE_SIZE + Vector2(0, FOOT_OFFSET)
+		var feet := (walker.pos + walker.shift) * BoardView.TILE_SIZE + Vector2(0, FOOT_OFFSET)
 		var frame := int(walker.age * STEP_FPS) % 2 if walker.is_moving() or walker.kind == MapLife.Kind.BIRD else 0
 		match walker.kind:
 			MapLife.Kind.VILLAGER:
 				var top := _sprite(&"villager_a" if walker.variant == 0 else &"villager_b", feet, frame, walker.facing)
 				if walker.carry != &"":
 					_sprite(StringName("carry_" + String(walker.carry)), top + Vector2(0, 3), 0, 1.0, false)
+				var since := fmod(walker.age, MOOD_EVERY)
+				if MOODS[_mood] != &"" and (since < MOOD_TIME or _mood == 0):
+					var bob := absf(sin(walker.age * 5.0)) * 2.0
+					_sprite(MOODS[_mood], top + Vector2(0, -8.0 - bob), 0, 1.0, false)
 			MapLife.Kind.SOLDIER:
 				var back := Vector2(-walker.facing, 0) * PATROL_SPACING
 				if walker.is_moving() and not walker.path.is_empty():
