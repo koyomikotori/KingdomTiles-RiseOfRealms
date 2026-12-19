@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="BuildingData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/buildings/building_data.gd" id="1_building"]
+
+[resource]
+script = ExtResource("1_building")
+building_id = &"grand_temple"
+display_name = "Vạn Phật tự"
+description = "Ngôi chùa vạn tượng, nơi lòng quân được an yên."
+size = Vector2i(3, 3)
+cost = Dictionary[StringName, int]({&"wood": 600, &"stone": 600, &"ore": 200, &"hardwood": 200})
+allowed_terrains = Array[StringName]([&"grass"])
+max_count = 1
+fixed_count = true
+color = Color(0.85, 0.7, 0.3, 1)
+upkeep = Dictionary[StringName, int]({&"food": 6})
+effects = Dictionary[StringName, float]({&"morale": 10.0, &"replenish": 0.3})
+required_castle_level = 6
+required_techs = Array[StringName]([&"cavalry", &"embassy"])
+category = 3
+build_turns = 12

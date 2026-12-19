@@ -110,7 +110,7 @@ func test_income_adds_up() -> void:
 				state.board.set_building_level(cell.coord, 3)
 	state.generals.add(state.generals.generate(2))
 	state.give_starting_army()
-	var plain := state.policy_yield()
+	var plain := state.bonus_yield(&"policy")
 	check(plain.is_empty(), "Nothing without policies")
 	_force(state, &"farming")
 	_force(state, &"drill")
@@ -122,9 +122,9 @@ func test_income_adds_up() -> void:
 			sums[resource_id] = sums.get(resource_id, 0) + int(entry.amount)
 	for resource_id in net:
 		check_eq(sums.get(resource_id, 0), net[resource_id], "The breakdown of %s adds up" % resource_id)
-	check_eq(state.policy_yield().get(&"food", 0), roundi(Economy.buildings_yield(state.board, state.buildings)[&"food"] * 0.2), "20% more food")
-	check(state.policy_yield().get(&"wood", 0) < 0, "Less wood")
-	check(state.policy_army_food().get(&"food", 0) > 0, "The army eats more")
+	check_eq(state.bonus_yield(&"policy").get(&"food", 0), roundi(Economy.buildings_yield(state.board, state.buildings)[&"food"] * 0.2), "20% more food")
+	check(state.bonus_yield(&"policy").get(&"wood", 0) < 0, "Less wood")
+	check(state.bonus_army_food(&"policy").get(&"food", 0) > 0, "The army eats more")
 
 
 func test_enemies_gain_heart() -> void:

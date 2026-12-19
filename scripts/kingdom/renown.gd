@@ -14,7 +14,7 @@ const EMPEROR_NAME := "Hoàng đế"
 
 ## Points per deed (KingdomState.note_deed); clans count by the square and once each (`honored`).
 const DEEDS: Dictionary[StringName, int] = {&"battle_won": 2, &"castle": 10, &"expeditions_cleared": 10,
-		&"town_taken": 10, &"nation_fallen": 30, &"nation_submitted": 20}
+		&"town_taken": 10, &"nation_fallen": 30, &"nation_submitted": 20, &"wonder": 30}
 const CLAN_SQUARE := 10
 
 var points := 0

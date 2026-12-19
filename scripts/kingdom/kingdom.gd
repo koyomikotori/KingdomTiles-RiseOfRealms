@@ -202,6 +202,8 @@ func _ready() -> void:
 	state.renown.promoted.connect(func(rank: int) -> void:
 		_achievement_toast.show_note(&"renown", "Thăng tước vị", Renown.RANK_NAMES[rank],
 				"Ô Quốc sách: %d" % Policies.SLOTS[rank]))
+	state.research.finished.connect(func(id: StringName) -> void:
+		_achievement_toast.show_note(&"scroll", "Nghiên cứu xong", Research.LIST[id].name, Research.LIST[id].text))
 	_map_life = MapLifeView.new()
 	board_view.add_child(_map_life)
 	_map_life.setup(state)
@@ -565,6 +567,11 @@ func _jump_to_reminder(item: Dictionary) -> void:
 			_open_recruit_window()
 		EndTurnReminder.POLICIES:
 			_open_building(_castle_origin(), BuildingWindow.POLICY_TAB)
+		EndTurnReminder.RESEARCH:
+			for cell in state.board.get_all_cells():
+				if cell.building_id == Research.ACADEMY_ID and not cell.is_idle():
+					_open_building(cell.building_origin, BuildingWindow.RESEARCH_TAB)
+					break
 		EndTurnReminder.ARMIES:
 			_open_realm_screen()
 
@@ -1599,6 +1606,12 @@ func _income_source_text(entry: Dictionary) -> String:
 			return "Xuất thân Mưu sĩ (giảm lương thực nuôi quân)"
 		&"policies":
 			return "Quốc sách ×%d (duy trì)" % entry.count
+		&"research_yield":
+			return "Kỹ thuật (sản lượng)"
+		&"research_upkeep":
+			return "Kỹ thuật (giảm lương thực nuôi quân)"
+		&"wonder_yield":
+			return "Kỳ quan (sản lượng)"
 		&"policy_yield":
 			return "Quốc sách (sản lượng)"
 		&"policy_upkeep":

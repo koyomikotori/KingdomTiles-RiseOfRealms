@@ -3,8 +3,10 @@ extends Resource
 ## Static definition of a building the player can construct. One .tres per building in data/buildings/.
 
 ## The build window's tabs (GDD §8, M12d).
-enum Category { PRODUCTION, MILITARY, ADMIN }
-const CATEGORY_NAMES: Array[String] = ["Sản xuất", "Quân sự", "Hành chính"]
+enum Category { PRODUCTION, MILITARY, ADMIN, WONDER }
+const CATEGORY_NAMES: Array[String] = ["Sản xuất", "Quân sự", "Hành chính", "Kỳ quan"]
+## The wonders (GDD §47e, M21e): the kingdom may have one of them. Invaders never take their land.
+const WONDER_IDS: Array[StringName] = [&"great_dike", &"great_wall", &"arsenal", &"grand_temple", &"world_pavilion"]
 
 @export var building_id: StringName
 @export var display_name: String
@@ -58,6 +60,8 @@ const CATEGORY_NAMES: Array[String] = ["Sản xuất", "Quân sự", "Hành chí
 @export var level_yields: Array[Dictionary] = []
 ## Castle level needed to build it.
 @export var required_castle_level: int = 1
+## Techniques (Research) that must be known first.
+@export var required_techs: Array[StringName] = []
 @export var category: Category = Category.PRODUCTION
 ## Turns a new one takes to build (GDD §8, M12d). Upgrades take upgrade_turns().
 @export var build_turns: int = 2
@@ -81,9 +85,17 @@ const EFFECT_TEXTS: Dictionary[StringName, String] = {
 	&"commander_survival": "tổng tướng gục ngã ít chết hơn %d%%",
 	&"retreat_keep": "thua trận quân còn sống giữ thêm %d%%",
 	&"army_morale": "+%s nhuệ khí cho quân ta",
+	&"farm": "lương thực +%d%%",
+	&"guard": "khi bị tấn công, phòng thủ quân ta +%d%%",
+	&"attack": "tấn công của mọi quân +%d%%",
+	&"morale": "sĩ khí quân ta +%d",
+	&"replenish": "hồi quân +%d%%",
+	&"relation": "quan hệ với mọi thế lực +%d",
+	&"trade": "giao thương, chợ đen lợi %d%%",
 }
 const PERCENT_EFFECTS: Array[StringName] = [&"trade_price", &"plunder_protection", &"food_upkeep_cut",
-		&"production_bonus", &"commander_survival", &"retreat_keep"]
+		&"production_bonus", &"commander_survival", &"retreat_keep", &"farm", &"guard",
+		&"attack", &"replenish", &"trade"]
 
 
 ## Upgrade cost: to level N, N × the build cost; from level 3 also (N − 2) × each UPGRADE_EXTRA.
@@ -131,6 +143,10 @@ func effect_at(effect_id: StringName, level: int) -> float:
 ## Levels this building has (1 when it cannot be upgraded).
 func max_level() -> int:
 	return maxi(1, maxi(level_yields.size(), upgrade_levels))
+
+
+func is_wonder() -> bool:
+	return category == Category.WONDER
 
 
 func is_upgradable() -> bool:

@@ -3,7 +3,7 @@ extends RefCounted
 ## Decides whether a building may be constructed, and constructs it (paying its cost).
 
 enum Result { OK, OUT_OF_BOUNDS, NOT_OWNED, OCCUPIED, WRONG_TERRAIN, LIMIT_REACHED, CANNOT_AFFORD, CASTLE_TOO_LOW,
-		NO_BUILDERS, UNDER_CONSTRUCTION, REBELS }
+		NO_BUILDERS, UNDER_CONSTRUCTION, REBELS, WONDER_BUILT, NEEDS_TECH }
 
 ## Each castle level above the one a building needs allows this many more of it (GDD §8,
 ## economy v2; M14e counts from BuildingData.required_castle_level).
@@ -25,6 +25,10 @@ static func check_type(board: BoardData, building: BuildingData, castle_level: i
 		builders_free: bool = true) -> Result:
 	if castle_level < building.required_castle_level:
 		return Result.CASTLE_TOO_LOW
+	if building.is_wonder():
+		for id in BuildingData.WONDER_IDS:
+			if board.count_buildings(id, true) > 0:
+				return Result.WONDER_BUILT
 	var most := limit(building, castle_level)
 	if most > 0 and board.count_buildings(building.building_id, true) >= most:
 		return Result.LIMIT_REACHED
@@ -118,6 +122,10 @@ static func describe(result: Result) -> String:
 			return "Không còn đội thợ rảnh: chờ một công trình xây xong."
 		Result.REBELS:
 			return "Vùng này đang bị quân nổi loạn chiếm: thảo phạt trước đã."
+		Result.WONDER_BUILT:
+			return "Mỗi vương quốc chỉ có một kỳ quan."
+		Result.NEEDS_TECH:
+			return "Cần nghiên cứu thêm kỹ thuật."
 		Result.UNDER_CONSTRUCTION:
 			return "Công trình đang thi công."
 	return ""

@@ -30,6 +30,7 @@ enum Action { NONE, UPGRADE, MOVE, DEMOLISH, CUSTOM, CANCEL_UPGRADE }
 
 const FORGE_TAB := "Rèn"
 const POLICY_TAB := "Quốc sách"
+const RESEARCH_TAB := "Nghiên cứu"
 
 var _state: KingdomState
 var _origin: Vector2i
@@ -47,6 +48,8 @@ var _upgrade_button: Button
 var _recruit_box: VBoxContainer
 ## The castle's national policies (GDD §47d, M21d).
 var _policy_box: VBoxContainer
+## The Học quán's techniques (GDD §47e, M21e).
+var _research_box: VBoxContainer
 ## The forge's "Rèn" tab (GDD §8 "Trang bị", M12e) and what it is set to make.
 var _forge_box: VBoxContainer
 var _forge_kind: StringName = &"general"
@@ -84,6 +87,10 @@ func open(state: KingdomState, origin: Vector2i, start_tab: String = "") -> void
 		_forge_box = _tab_box(FORGE_TAB)
 		_tabs.current_tab = _tabs.get_tab_count() - 1
 		state.equipment.changed.connect(_refresh)
+	if cell.building_id == Research.ACADEMY_ID:
+		_research_box = _tab_box(RESEARCH_TAB)
+		_tabs.current_tab = _tabs.get_tab_count() - 1
+		state.research.changed.connect(_refresh)
 	if _is_castle:
 		_recruit_box = _tab_box("Chiêu hiền")
 		state.generals.changed.connect(_refresh)
@@ -225,6 +232,8 @@ func _refresh() -> void:
 		_refresh_building_upgrade(cell)
 		if _forge_box != null:
 			_refresh_forge()
+		if _research_box != null:
+			_refresh_research()
 		return
 	_refresh_generals()
 	_refresh_policies()
@@ -561,6 +570,85 @@ func _choice_button(text: String, chosen: bool, on_pressed: Callable) -> Button:
 	button.button_pressed = chosen
 	button.custom_minimum_size = Vector2(110, 36)
 	return button
+
+
+# --- Techniques (the Học quán) -------------------------------------------------------------
+
+## Three columns, one per branch, a card per technique from tier 1 down.
+func _refresh_research() -> void:
+	for child in _research_box.get_children():
+		_research_box.remove_child(child)
+		child.queue_free()
+	var grid := GridContainer.new()
+	grid.columns = Research.BRANCHES.size()
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	_research_box.add_child(grid)
+	for branch in Research.BRANCHES:
+		var head := _label(branch, 15)
+		head.add_theme_color_override("font_color", ACCENT)
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		grid.add_child(head)
+	for tier in Research.TIERS:
+		for branch in Research.BRANCHES.size():
+			grid.add_child(_tech_card(Research.at(branch, tier)))
+
+
+func _tech_card(id: StringName) -> Control:
+	var research := _state.research
+	var tech := Research.LIST[id]
+	var card := PanelContainer.new()
+	card.theme_type_variation = &"InsetPanel"
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.custom_minimum_size = Vector2(150, 0)
+	var margin := MarginContainer.new()
+	for side in ["left", "top", "right", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 6)
+	card.add_child(margin)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 3)
+	margin.add_child(box)
+	box.add_child(_label(tech.name, 15))
+	box.add_child(_label(tech.text, 13))
+	var missing := research.missing(id)
+	if research.has(id):
+		box.add_child(_colored("Đã nghiên cứu", UiPalette.GOOD))
+	elif research.current == id:
+		box.add_child(_colored("Đang nghiên cứu: còn %d lượt" % research.turns_left, ACCENT))
+	elif not missing.is_empty() or _state.castle_level < Research.castle_level_for(id):
+		var needs: Array[String] = []
+		for need in missing:
+			needs.append(Research.LIST[need].name)
+		if _state.castle_level < Research.castle_level_for(id):
+			needs.append("thành cấp %d" % Research.castle_level_for(id))
+		box.add_child(_colored("Cần %s" % ", ".join(needs), UiPalette.WARNING))
+	else:
+		var button := _button("Nghiên cứu", _ask_research.bind(id))
+		button.custom_minimum_size = Vector2(0, 34)
+		button.disabled = research.current != &""
+		box.add_child(button)
+	return card
+
+
+func _colored(text: String, color: Color) -> Label:
+	var label := _label(text, 13)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+
+func _ask_research(id: StringName) -> void:
+	_ask_custom("Nghiên cứu %s?" % Research.LIST[id].name, func() -> void:
+		var started := _state.research.start(_state, id)
+		if started == Research.Result.OK:
+			set_status("Bắt đầu nghiên cứu %s, xong sau %d lượt." % [Research.LIST[id].name, _state.research.turns_left])
+			Sfx.play(&"build")
+		elif started == Research.Result.CANNOT_AFFORD:
+			set_status("Không đủ tài nguyên.", false),
+		func(view: RequirementView) -> void:
+			view.line(&"gain", Research.LIST[id].text, UiPalette.GOOD)
+			view.costs(Research.cost(id), _state.stockpile, "Chi phí:")
+			view.line(&"time", "Xong sau %d lượt" % Research.turns_for(_state, id)), RESEARCH_TAB, "Nghiên cứu")
 
 
 # --- National policies (castle only) ------------------------------------------------------

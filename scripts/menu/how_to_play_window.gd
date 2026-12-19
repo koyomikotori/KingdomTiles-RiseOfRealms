@@ -22,7 +22,7 @@ const PAGES := [
 		"Lăn chuột để phóng to / thu nhỏ, kéo chuột để di chuyển bản đồ. Phím 1–3 chọn mảnh đất, Enter kết thúc lượt, Esc đóng cửa sổ hoặc bỏ chọn, Space tạm dừng trận đánh.",
 		"Trên điện thoại: chạm một ô để đặt bản xem trước rồi bấm Đặt / Xây; kéo một ngón để di chuyển, chụm hai ngón để phóng to; nhấn giữ một nút để xem chú thích; nút Quay lại của máy = Esc.",
 		"Cột thông báo bên trái tóm tắt những gì đang diễn ra: bấm tiêu đề một mục để tới nơi liên quan, mũi tên bên phải để ẩn / hiện chi tiết.",
-		"Chiếu chỉ ở đầu cột thông báo là mục tiêu ngắn hạn có thưởng; hết hạn thì chỉ mất thưởng. Chiếu chỉ và các việc lớn đem lại Danh vọng, đủ Danh vọng thì Chúa công thăng tước vị. Tước vị cao mở thêm ô Quốc sách ở thành chính; mỗi Quốc sách tốn tài nguyên duy trì mỗi lượt.",
+		"Chiếu chỉ ở đầu cột thông báo là mục tiêu ngắn hạn có thưởng; hết hạn thì chỉ mất thưởng. Chiếu chỉ và các việc lớn đem lại Danh vọng, đủ Danh vọng thì Chúa công thăng tước vị. Tước vị cao mở thêm ô Quốc sách ở thành chính; mỗi Quốc sách tốn tài nguyên duy trì mỗi lượt. Học quán nghiên cứu kỹ thuật; kỹ thuật bậc cao mở kỳ quan, mỗi vương quốc chỉ xây được một.",
 		"Việc tốn tài nguyên hoặc khó đảo ngược (nâng cấp, phá dỡ, chiêu mộ, rèn, giải tán…) luôn hỏi lại bằng một bảng xác nhận ghi chi phí và thứ nhận được. Tốc độ trận đánh chọn lần cuối được giữ cho các trận sau.",
 	]],
 	["Đất đai", [

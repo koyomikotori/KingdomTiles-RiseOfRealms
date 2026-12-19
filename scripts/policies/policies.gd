@@ -114,10 +114,12 @@ func repeal(state: KingdomState, id: StringName) -> Result:
 	return Result.OK
 
 
-## What one policy costs a turn now.
+## What one policy costs a turn now (the technique Trị quốc cuts it, M21e).
 static func upkeep_each(state: KingdomState) -> Dictionary[StringName, int]:
 	var result: Dictionary[StringName, int] = {}
-	result.assign(UPKEEP[Edicts.tier(state)])
+	var base := UPKEEP[Edicts.tier(state)]
+	for resource_id: StringName in base:
+		result[resource_id] = roundi(base[resource_id] * (1.0 + state.research.value(&"policy_upkeep")))
 	return result
 
 
@@ -145,13 +147,6 @@ static func share_of(amounts: Dictionary[StringName, int], share: float) -> Dict
 		var change := roundi(amounts[resource_id] * share)
 		if change != 0:
 			result[resource_id] = change
-	return result
-
-
-## A cost with the policies' change on `effect`.
-func priced(amounts: Dictionary[StringName, int], effect: StringName) -> Dictionary[StringName, int]:
-	var result := amounts.duplicate()
-	Economy.add_into(result, share_of(amounts, value(effect)))
 	return result
 
 

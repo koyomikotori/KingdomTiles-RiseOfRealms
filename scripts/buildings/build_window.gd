@@ -81,8 +81,14 @@ func _fill_requirements(id: StringName, view: RequirementView) -> void:
 	if building.required_castle_level > 1:
 		view.requirement("Thành chính cấp %d (đang cấp %d)" % [building.required_castle_level, _state.castle_level],
 				_state.castle_level >= building.required_castle_level)
+	for tech in building.required_techs:
+		view.requirement("Kỹ thuật %s" % Research.LIST[tech].name, _state.research.has(tech))
+	if building.is_wonder():
+		view.requirement("Vương quốc chưa có kỳ quan nào", BuildingData.WONDER_IDS.all(func(id: StringName) -> bool:
+			return _state.board.count_buildings(id, true) == 0))
+		view.note("Chiếm %d×%d ô." % [building.size.x, building.size.y])
 	var most := BuildRules.limit(building, _state.castle_level)
-	if most > 0:
+	if most > 0 and not building.is_wonder():
 		var count := _state.board.count_buildings(id, true)
 		view.requirement("Còn chỗ xây (%d/%d)" % [count, most], count < most)
 	view.requirement("Có đội thợ rảnh (%d/%d đang làm)" % [_state.builders_busy(), _state.builder_limit()],
@@ -93,7 +99,7 @@ func _fill_requirements(id: StringName, view: RequirementView) -> void:
 	var produced := building.yields_at(1)
 	var effects := building.effect_lines(1)
 	if not produced.is_empty() or not effects.is_empty():
-		view.header("Cấp 1 nhận được")
+		view.header("Cấp 1 nhận được" if building.is_upgradable() else "Nhận được")
 		view.amounts("Mỗi lượt:", produced, true)
 		for effect in effects:
 			view.gain(effect)
@@ -105,6 +111,8 @@ func _fill_requirements(id: StringName, view: RequirementView) -> void:
 func _block_reason(id: StringName) -> String:
 	var building := _state.buildings[id]
 	var result := BuildRules.check_type(_state.board, building, _state.castle_level, _state.has_free_builder())
+	if result == BuildRules.Result.OK and not _state.knows_techs(building):
+		result = BuildRules.Result.NEEDS_TECH
 	if result == BuildRules.Result.OK and not _state.stockpile.can_afford(_state.building_cost(building)):
 		result = BuildRules.Result.CANNOT_AFFORD
 	return "" if result == BuildRules.Result.OK else BuildRules.describe(result)

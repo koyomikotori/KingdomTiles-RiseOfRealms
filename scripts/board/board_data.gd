@@ -303,7 +303,8 @@ func count_owned_cells() -> int:
 func count_land_outside_castle() -> int:
 	var count := 0
 	for cell in _cells:
-		if cell.owned and cell.building_id != CASTLE_ID and not is_fixed(cell):
+		if cell.owned and cell.building_id != CASTLE_ID and not BuildingData.WONDER_IDS.has(cell.building_id) \
+				and not is_fixed(cell):
 			count += 1
 	return count
 
@@ -356,11 +357,12 @@ func remove_building(origin: Vector2i) -> void:
 
 ## Loses up to `max_cells` owned cells closest to the board edge in `direction`
 ## (Vector2i.UP = north edge, …): they turn back into wild land and any building on them is
-## destroyed. Castle cells are never lost. Returns the lost coordinates.
+## destroyed. Castle and wonder cells are never lost. Returns the lost coordinates.
 func lose_edge_cells(direction: Vector2i, max_cells: int) -> Array[Vector2i]:
 	var candidates: Array[CellData] = []
 	for cell in _cells:
-		if cell.owned and cell.building_id != CASTLE_ID and not is_fixed(cell):
+		if cell.owned and cell.building_id != CASTLE_ID and not BuildingData.WONDER_IDS.has(cell.building_id) \
+				and not is_fixed(cell):
 			candidates.append(cell)
 	var distance := func(cell: CellData) -> int:
 		match direction:
