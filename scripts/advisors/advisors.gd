@@ -135,10 +135,10 @@ func active(post_id: StringName) -> Advisor:
 	return advisor if advisor != null and advisor.is_ready() else null
 
 
-## The working holder's stat for that post (items included), or 0 without one.
-func post_stat(post_id: StringName) -> int:
+## What the working holder's stat for that post is worth (items and loyalty included), or 0 without one.
+func post_stat(post_id: StringName) -> float:
 	var advisor := active(post_id)
-	return advisor.stat_for(post_id) if advisor != null else 0
+	return advisor.power_for(post_id) if advisor != null else 0.0
 
 
 ## An item effect (ItemEffectData) of the working holder of `post_id`, when the effect works in
@@ -179,7 +179,7 @@ func can_spend_point(advisor: Advisor, stat: StringName) -> bool:
 
 
 ## What a post gives right now with `points` in its stat, for the UI.
-static func describe_post(post_id: StringName, points: int) -> String:
+static func describe_post(post_id: StringName, points: float) -> String:
 	match post_id:
 		&"admin":
 			return "Đang cộng: +%d%% sản lượng công trình khai thác, −%d%% giá xây dựng và nâng cấp, −%d%% phí nuôi quân và tướng." % [
@@ -315,12 +315,12 @@ func assist(side: BattleSide, defending: bool = false) -> void:
 	var advisor := active(&"military")
 	if advisor == null:
 		return
-	assist_officer(side, advisor, advisor.stat_for(&"military"), post_effect(&"military", &"stratagem"), defending)
+	assist_officer(side, advisor, advisor.power_for(&"military"), post_effect(&"military", &"stratagem"), defending)
 
 
 ## `advisor` follows `side` with `strategy` points (the kingdom's military advisor, or a clan's,
 ## M14h). Advisors nobody plays build their tree first (AdvisorTree.auto_build).
-func assist_officer(side: BattleSide, advisor: Advisor, strategy: int, stratagem_bonus: float,
+func assist_officer(side: BattleSide, advisor: Advisor, strategy: float, stratagem_bonus: float,
 		defending: bool = false) -> void:
 	if not advisors.has(advisor):
 		var before := advisor.strategy
@@ -358,7 +358,7 @@ func assist_officer(side: BattleSide, advisor: Advisor, strategy: int, stratagem
 
 
 ## The chance of each periodic stratagem with `strategy` points of Mưu lược (before the tree).
-static func periodic_chance(strategy: int) -> float:
+static func periodic_chance(strategy: float) -> float:
 	return clampf(PERIODIC_CHANCE + strategy * PERIODIC_CHANCE_PER_POINT, 0.0, 1.0)
 
 
@@ -380,6 +380,7 @@ func after_battle_of(advisor: Advisor, record: BattleRecord, side: int) -> Dicti
 		fate = &"wounded"
 	var xp := roundi((BATTLE_XP + (WIN_XP if won else 0)) * (1.0 + advisor.item_effect(&"advisor_xp")))
 	var levels := advisor.gain_xp(xp)
+	Loyalty.after_battle(advisor, won, fate == &"wounded")
 	changed.emit()
 	return {"name": advisor.name, "fate": fate, "xp": xp, "levels": levels}
 

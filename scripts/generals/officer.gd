@@ -31,6 +31,16 @@ var xp_rate := 1.0
 var breaks := 0
 ## Portrait and battle sprite (OfficerLook).
 var look := OfficerLook.new()
+## Trung thành 0–100 (Loyalty, M21f) and what it is counted from: turns in office toward the next
+## point, turns without work, marks of the good items they were given, the last Ban thưởng.
+var loyalty := Loyalty.START
+var service_turns := 0
+var idle_turns := 0
+var gifts: Array[String] = []
+var last_reward_turn := -100
+## Their lifelong wish (LifeWish): deeds counted so far, and whether it came true.
+var wish_progress := 0
+var wish_done := false
 ## Worn items by slot (Item.SLOTS), managed through Equipment.
 var items: Dictionary[StringName, Item] = {}
 
@@ -98,7 +108,7 @@ func level_text() -> String:
 ## Returns how many levels were gained.
 func gain_xp(amount: int) -> int:
 	var gained := 0
-	xp += roundi(maxi(0, amount) * xp_rate)
+	xp += roundi(maxi(0, amount) * xp_rate * Loyalty.xp_scale(self))
 	while level < max_level() and xp >= xp_to_next():
 		xp -= xp_to_next()
 		level += 1
@@ -136,7 +146,9 @@ func _officer_save() -> Dictionary:
 	for slot in items:
 		worn[String(slot)] = items[slot].to_save()
 	return {"name": name, "stars": stars, "wounded_turns": wounded_turns, "level": level, "xp": xp, "points": points,
-			"look": look.to_save(), "items": worn, "away": away, "breaks": breaks}
+			"look": look.to_save(), "items": worn, "away": away, "breaks": breaks,
+			"loyalty": loyalty, "service_turns": service_turns, "idle_turns": idle_turns, "gifts": gifts.duplicate(),
+			"last_reward_turn": last_reward_turn, "wish_progress": wish_progress, "wish_done": wish_done}
 
 
 func _officer_load(data: Dictionary) -> void:
@@ -149,6 +161,14 @@ func _officer_load(data: Dictionary) -> void:
 	points = int(data.points)
 	# Saves from before M16c have no limit breaks.
 	breaks = int(data.get("breaks", 0))
+	# Saves from before M21f: loyal as a newcomer, nothing counted yet.
+	loyalty = int(data.get("loyalty", Loyalty.START))
+	service_turns = int(data.get("service_turns", 0))
+	idle_turns = int(data.get("idle_turns", 0))
+	gifts.assign(data.get("gifts", []))
+	last_reward_turn = int(data.get("last_reward_turn", -100))
+	wish_progress = int(data.get("wish_progress", 0))
+	wish_done = bool(data.get("wish_done", false))
 	# Saves from before M12c have no look: make one from the name.
 	look = OfficerLook.from_save(data.look) if data.has("look") else OfficerLook.from_seed(name)
 	# Saves from before M12e have no items.

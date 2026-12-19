@@ -170,6 +170,7 @@ func _refresh() -> void:
 		_fill_general(_officer as General)
 	else:
 		_fill_advisor(_officer as Advisor)
+	_add_loyalty()
 	_stats.add_child(_muted(_officer.level_text()))
 	_add_limit_break()
 	if _officer.points > 0:
@@ -259,7 +260,9 @@ static func role_text(state: KingdomState, officer: Officer) -> String:
 	else:
 		var post: StringName = (officer as Advisor).post
 		role = Advisors.POST_NAMES[post] if post != Advisor.NO_POST else "Chưa giữ chức"
-	if officer.away and not (officer is Advisor and role == "Quân sư"):
+	if Loyalty.tier(officer) < 2:
+		role += " · " + Loyalty.tier_name(officer).to_lower()
+	if officer.away and not role.begins_with("Quân sư"):
 		return "%s · %s" % [role, officer.away_title()]
 	if officer.wounded_turns > 0:
 		return "%s · bị thương %d lượt" % [role, officer.wounded_turns]
@@ -279,6 +282,7 @@ func _fill_side() -> void:
 	role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_side.add_child(role)
 	_add_spar()
+	_add_reward()
 	_side.add_child(HSeparator.new())
 	_side.add_child(_section("Giao việc"))
 	if _officer is General:
@@ -332,6 +336,48 @@ func _add_spar() -> void:
 	var line := _muted(reason)
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_side.add_child(line)
+
+
+## Ban thưởng (Loyalty, M21f): why not, or what it gives.
+func _add_reward() -> void:
+	var button := _side_button("Ban thưởng", _ask_reward)
+	var result := Loyalty.check_reward(_state, _officer)
+	button.disabled = result == Loyalty.Result.FULL or result == Loyalty.Result.COOLDOWN
+	var reason := "+%d trung thành" % Loyalty.REWARD
+	if result == Loyalty.Result.FULL:
+		reason = "Trung thành đã tối đa"
+	elif result == Loyalty.Result.COOLDOWN:
+		reason = "Chờ %d lượt nữa" % Loyalty.reward_wait(_state, _officer)
+	var line := _muted(reason)
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_side.add_child(line)
+
+
+func _ask_reward() -> void:
+	var officer := _officer
+	ConfirmWindow.ask(self, "Ban thưởng", "Ban thưởng cho %s?" % officer.name, func(view: RequirementView) -> void:
+		view.costs(Loyalty.reward_cost(officer), _state.stockpile, "Chi phí:")
+		view.gain("Trung thành %d → %d" % [officer.loyalty, mini(Loyalty.MOST, officer.loyalty + Loyalty.REWARD)]),
+		"Ban thưởng", func() -> void:
+			if Loyalty.reward(_state, officer) == Loyalty.Result.OK:
+				Sfx.play(&"coins")
+				set_status("%s cảm kích ơn chúa công." % officer.name)
+			else:
+				set_status("Không đủ tài nguyên.", false))
+
+
+## Trung thành and the lifelong wish, under the stats.
+func _add_loyalty() -> void:
+	_stat_row("Trung thành", _officer.loyalty, Loyalty.MOST, false, Callable())
+	var effect := Loyalty.effect_text(_officer)
+	var mood := _label(Loyalty.tier_name(_officer) + (": " + effect if effect != "" else ""), 13)
+	mood.add_theme_color_override("font_color", [UiPalette.WARNING, UiPalette.WARNING, UiPalette.MUTED,
+			UiPalette.GOOD][Loyalty.tier(_officer)])
+	_stats.add_child(mood)
+	var wish := _label(LifeWish.line(_officer), 13)
+	if _officer.wish_done:
+		wish.add_theme_color_override("font_color", UiPalette.GOOD)
+	_stats.add_child(wish)
 
 
 ## The three posts, then (in the realm phase) the armies a strategist may follow (Realm, M20g).
@@ -412,7 +458,7 @@ func _fill_advisor(advisor: Advisor) -> void:
 				false, Callable(), advisor.item_bonus(stat))
 	_stats.add_child(_label(advisor_passive_text(advisor), 13))
 	if advisor.post != Advisor.NO_POST:
-		_stats.add_child(_label(Advisors.describe_post(advisor.post, advisor.stat_for(advisor.post)), 13))
+		_stats.add_child(_label(Advisors.describe_post(advisor.post, advisor.power_for(advisor.post)), 13))
 	_stats.add_child(_label("Mưu kế (tự dùng khi theo quân, giữ chức Quân sự):", 13))
 	for line in stratagem_lines(advisor, advisors.stratagems):
 		_stats.add_child(_muted(line))
@@ -434,7 +480,7 @@ static func stratagem_lines(advisor: Advisor, data: Dictionary) -> Array[String]
 		var stratagem: StratagemData = data.get(id)
 		if stratagem != null:
 			lines.append("%s%s (%s) — %s" % [stratagem.display_name, " ★" if id == advisor.innate else "",
-					stratagem.trigger_text(), stratagem.describe(advisor.stat_for(&"military"))])
+					stratagem.trigger_text(), stratagem.describe(advisor.power_for(&"military"))])
 	return lines
 
 

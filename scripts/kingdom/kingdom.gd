@@ -204,6 +204,8 @@ func _ready() -> void:
 				"Ô Quốc sách: %d" % Policies.SLOTS[rank]))
 	state.research.finished.connect(func(id: StringName) -> void:
 		_achievement_toast.show_note(&"scroll", "Nghiên cứu xong", Research.LIST[id].name, Research.LIST[id].text))
+	state.wish_fulfilled.connect(func(officer: Officer) -> void:
+		_achievement_toast.show_note(&"renown", "Toại nguyện", officer.name, "Trung thành luôn 100"))
 	_map_life = MapLifeView.new()
 	board_view.add_child(_map_life)
 	_map_life.setup(state)

@@ -273,8 +273,9 @@ func lead_officer(side: BattleSide, general: General, defending: bool = false) -
 		GeneralTree.auto_build(general, GeneralTree.enemy_points(general.stars))
 	side.add_unit(guard_unit, guards_of(general))
 	_arm_guard(side, general, ours)
-	var might := general.total_might()
-	var command := general.total_command()
+	# Loyalty (M21f) makes their stats count for more or less.
+	var might := general.total_might() * Loyalty.scale(general)
+	var command := general.total_command() * Loyalty.scale(general)
 	var passive := general.passive
 	var amount := GeneralPassive.value(passive, GeneralTree.rank(general, GeneralTree.PASSIVE),
 			GeneralTree.passive_scale(general))
@@ -367,8 +368,9 @@ static func duel_side(general: General, side_name: String, color: Color, luck: f
 static func _arm_guard(side: BattleSide, general: General, ours: bool) -> BattleSide.Unit:
 	var guard: BattleSide.Unit = side.units.back()
 	guard.is_general_guard = true
-	var might := general.total_might()
-	var command := general.total_command()
+	# Loyalty (M21f) makes their stats count for more or less.
+	var might := general.total_might() * Loyalty.scale(general)
+	var command := general.total_command() * Loyalty.scale(general)
 	guard.attack_mult += might * GUARD_MIGHT_ATTACK + general.item_effect(&"guard_attack")
 	guard.charge_mult += might * GUARD_MIGHT_ATTACK + general.item_effect(&"guard_attack")
 	guard.defense_mult += command * GUARD_COMMAND_DEFENSE + general.item_bonus(&"guard_armor") * ARMOR_DEFENSE
@@ -428,6 +430,7 @@ func after_battle_of(general: General, record: BattleRecord, side: int) -> Dicti
 			guard_kills += unit.kills
 	var xp := roundi(Experience.general_battle_xp(guard_kills, record.winner == side) * (1.0 + general.item_effect(&"general_xp")))
 	var levels := general.gain_xp(xp)
+	Loyalty.after_battle(general, record.winner == side, fate == &"wounded")
 	changed.emit()
 	return {"name": general.name, "fate": fate, "xp": xp, "levels": levels, "turns": general.wounded_turns}
 

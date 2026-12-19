@@ -69,6 +69,7 @@ const PAGES := [
 		"Mỗi tướng có một nội tại riêng (xem trước ở Chiêu hiền). Mỗi lần lên cấp được 1 điểm, tiêu ở tab Kỹ năng: cộng vào một gốc (Võ lực / Thống suất) hoặc nâng một nút bên dưới (kỹ năng vũ khí, nội tại, cận vệ, kỷ luật…). Nút sâu cần nút phía trên và chỉ số gốc đủ cao; tối thượng chỉ chọn 1. Tẩy tủy tốn 1 Bí kíp để lấy lại điểm ở các nút.",
 		"Tướng từ 3★ có thể Tỉ thí với một võ nhân giang hồ: bấm Space hoặc chuột trái khi kim vào vùng đỏ / vàng để đánh, bấm đúng W A S D khi vòng thu vào vòng xanh để né. Trên điện thoại: chạm bất kỳ đâu để đánh, vuốt theo hướng mũi tên để né.",
 		"Mưu sĩ từ 3★ có thể Đấu trí lật thẻ với chúa công: lật 2 thẻ giống nhau để lấy cặp, trúng thì được lật tiếp, ai nhiều cặp hơn thắng.",
+		"Trung thành của tướng sĩ tăng khi thắng trận, tỉ thí, giữ chức, nhận đồ tốt và được ban thưởng; giảm khi thua, bị thương hoặc ngồi không quá lâu. Trung thành thấp thì yếu đi, nhưng không ai bỏ đi. Ai toại tâm nguyện thì trung thành mãi mãi.",
 		"Thắng hay thua đều có kinh nghiệm (thắng nhiều hơn); mỗi người nghỉ 5 lượt giữa hai lần. Đôi khi chính tướng sĩ tự xin luyện tập: nhận lời thì được thêm 50% kinh nghiệm.",
 		"# Chợ đen",
 		"Cứ 8 lượt, gã chợ đen ghé thành một lượt: bán trang bị và Bí kíp, mua lại đồ bạn không dùng. Có thể đổi hàng tối đa 3 lần.",

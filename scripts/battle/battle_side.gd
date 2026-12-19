@@ -166,7 +166,7 @@ var flank_time_cut := 0.0
 var advisor_name := ""
 var advisor_look: OfficerLook
 var advisor_stars := 1
-var strategy := 0
+var strategy := 0.0
 ## Extra stratagem chance from the advisor's items (M12e).
 var stratagem_bonus := 0.0
 var stratagems: Array[StratagemData] = []

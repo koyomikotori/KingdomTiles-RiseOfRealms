@@ -141,7 +141,7 @@ func dodge_open_share() -> float:
 
 
 func dodge_time() -> float:
-	return DODGE_TIME[_tier()] + minf(COMMAND_DODGE_MAX, COMMAND_DODGE * general.total_command())
+	return DODGE_TIME[_tier()] + minf(COMMAND_DODGE_MAX, COMMAND_DODGE * general.total_command() * Loyalty.scale(general))
 
 
 ## The needle's place on the bar (0..1) `time` seconds into the attack: back and forth.
@@ -161,7 +161,7 @@ func grade(position: float) -> Grade:
 
 func damage_of(hit: Grade) -> int:
 	var base := PERFECT_DAMAGE if hit == Grade.PERFECT else GOOD_DAMAGE if hit == Grade.GOOD else 0
-	return roundi(base * (1.0 + MIGHT_FACTOR * general.total_might()))
+	return roundi(base * (1.0 + MIGHT_FACTOR * general.total_might() * Loyalty.scale(general)))
 
 
 ## The general strikes with the needle at `position`. Returns {"grade", "damage"}; the rival's

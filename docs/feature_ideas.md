@@ -184,8 +184,8 @@ Thứ tự đã chốt (dễ trước, khó sau; cái trước mở đường ch
 | M21b | Địa hình trận (đồng bằng, rừng, đồi, sông) + thời tiết theo mùa (mưa, tuyết, sương mù) | Vừa–khó | GDD §47b |
 | M21c | Chiếu chỉ theo lượt + Danh vọng và tước vị của Chúa công | Vừa | GDD §47c — đã merge (PR #80) |
 | M21d | Quốc sách (số ô theo tước vị) | Vừa | GDD §47d, đã merge (PR #81) |
-| M21e | Nghiên cứu kỹ thuật + Kỳ quan | Khó | GDD §47e, đã làm (nhánh m21e/research) |
-| M21f | Trung thành (thấp chỉ giảm sức, không ai bỏ đi) + Duyên phận cặp đôi + Tâm nguyện tướng sĩ | Lớn | GDD §47f |
+| M21e | Nghiên cứu kỹ thuật + Kỳ quan | Khó | GDD §47e, đã merge (PR #82) |
+| M21f | Trung thành (thấp chỉ giảm sức, không ai bỏ đi) + Tâm nguyện tướng sĩ (bỏ Duyên phận) | Lớn | GDD §47f, xong, chờ duyệt |
 | M21g | Dân số và lòng dân (mức nhẹ: tăng sản lượng / chỗ quân, ảnh hưởng nổi loạn; không cần nhân công) | Khó | GDD §47g |
 
 Ý tưởng để dành (chưa biết dùng vào đâu): chọn một cái lợi kèm một cái hại ngẫu nhiên thấy trước, kiểu bullet hell. Từng thử ở Quốc sách, bỏ vì khó cân bằng.
