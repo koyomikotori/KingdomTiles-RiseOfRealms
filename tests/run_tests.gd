@@ -69,6 +69,7 @@ const TEST_FILES := [
 	"res://tests/test_m21d_policies.gd",
 	"res://tests/test_m21e_research.gd",
 	"res://tests/test_m21f_loyalty.gd",
+	"res://tests/test_m21g_population.gd",
 ]
 
 
@@ -80,6 +81,7 @@ func _initialize() -> void:
 	KingdomState.shuffle_clans = false
 	KingdomState.fields_on = false
 	KingdomState.edicts_on = false
+	KingdomState.population_on = false
 	# Never the player's achievements (M18b).
 	AchievementStore.use_file("user://test_achievements.cfg")
 	var total := 0

@@ -202,8 +202,8 @@ static func _free_building_slots(state: KingdomState) -> int:
 	var free := 0
 	for id in state.buildings:
 		var building := state.buildings[id]
-		if building.required_castle_level <= state.castle_level and not building.is_wonder():
-			free += maxi(0, BuildRules.limit(building, state.castle_level) - state.board.count_buildings(id, true))
+		if building.required_castle_level <= state.castle_level and not building.is_wonder() and not building.merged:
+			free += maxi(0, BuildRules.limit(building, state.castle_level) - BuildRules.count(state.board, building))
 	return free
 
 

@@ -90,6 +90,8 @@ var _map_life: MapLifeView
 @onready var turn_label: Label = %TurnLabel
 var _season_overlay: SeasonOverlay
 var _season_icon: TextureRect
+## The people and lòng dân in the top bar (M21g); opens PeopleWindow.
+var _people_button: Button
 @onready var tabs: TabContainer = %Tabs
 @onready var piece_list: Container = %PieceList
 @onready var build_panel: BuildPanel = %BuildPanel
@@ -155,6 +157,7 @@ func _ready() -> void:
 	_season_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	turn_label.get_parent().add_child(_season_icon)
 	turn_label.get_parent().move_child(_season_icon, turn_label.get_index() + 1)
+	_build_people_button()
 	_notices.setup(top_bar.get_combined_minimum_size().y, info_panel, $UI)
 	_notices.item_pressed.connect(_on_notice_pressed)
 
@@ -202,6 +205,7 @@ func _ready() -> void:
 	state.renown.promoted.connect(func(rank: int) -> void:
 		_achievement_toast.show_note(&"renown", "Thăng tước vị", Renown.RANK_NAMES[rank],
 				"Ô Quốc sách: %d" % Policies.SLOTS[rank]))
+	state.population.changed.connect(_queue_economy_refresh)
 	state.research.finished.connect(func(id: StringName) -> void:
 		_achievement_toast.show_note(&"scroll", "Nghiên cứu xong", Research.LIST[id].name, Research.LIST[id].text))
 	state.wish_fulfilled.connect(func(officer: Officer) -> void:
@@ -541,6 +545,8 @@ func _on_notice_pressed(section_id: StringName, item_id: StringName) -> void:
 			tabs.current_tab = 1
 		&"uprising":
 			_open_expedition()
+		&"anger":
+			_open_people()
 		&"candidates":
 			_open_building(_castle_origin(), "Chiêu hiền")
 		&"wounded", &"healed":
@@ -1552,7 +1558,37 @@ func _flush_economy_refresh() -> void:
 	_refresh_economy()
 
 
+func _build_people_button() -> void:
+	_people_button = Button.new()
+	_people_button.flat = true
+	_people_button.focus_mode = Control.FOCUS_NONE
+	_people_button.icon = GameArt.icon(&"people")
+	_people_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_people_button.add_theme_font_size_override("font_size", 14)
+	_people_button.pressed.connect(_open_people)
+	turn_label.get_parent().add_child(_people_button)
+	turn_label.get_parent().move_child(_people_button, _season_icon.get_index() + 1)
+
+
+func _open_people() -> void:
+	_clear_selection()
+	var window := PeopleWindow.new()
+	$UI.add_child(window)
+	window.open(state)
+
+
+func _refresh_people() -> void:
+	var population := state.population
+	_people_button.text = "%d/%d" % [population.people, Population.room(state)]
+	_people_button.tooltip_text = "Dân số %d/%d (%+d mỗi lượt)\nLòng dân %d: %s" % [population.people,
+			Population.room(state), population.growth(state), population.order, population.tier_name()]
+	var color: Color = [CHANGE_DOWN, CHANGE_DOWN, UiPalette.ON_WOOD, CHANGE_UP][population.tier()]
+	for part in ["font_color", "font_hover_color", "font_pressed_color"]:
+		_people_button.add_theme_color_override(part, color)
+
+
 func _refresh_economy() -> void:
+	_refresh_people()
 	_refresh_notices()
 	_check_achievements()
 	var net := state.get_net_income()
@@ -1614,6 +1650,12 @@ func _income_source_text(entry: Dictionary) -> String:
 			return "Kỹ thuật (giảm lương thực nuôi quân)"
 		&"wonder_yield":
 			return "Kỳ quan (sản lượng)"
+		&"people_yield":
+			return "Dân số (sản lượng)"
+		&"tax_yield":
+			return "Thuế %s (sản lượng)" % Population.TAX_NAMES[state.population.tax].to_lower()
+		&"order_yield":
+			return "Lòng dân %s (sản lượng)" % state.population.tier_name().to_lower()
 		&"policy_yield":
 			return "Quốc sách (sản lượng)"
 		&"policy_upkeep":

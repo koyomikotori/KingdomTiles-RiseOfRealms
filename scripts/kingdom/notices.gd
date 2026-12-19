@@ -255,7 +255,12 @@ static func _army_items(state: KingdomState, report: Dictionary) -> Array[Dictio
 	var danger: Array[String] = []
 	if report.get("castle_in_danger", false):
 		danger.append("Chỉ còn %d ô đất ngoài thành!" % state.board.count_land_outside_castle())
-	return [_item(&"danger", "Thành chính nguy hiểm", danger, true), _item(&"uprising", "Thảo phạt", uprising, true),
+	var anger: Array[String] = []
+	var rising := state.population.turns_to_uprising(state) if KingdomState.population_on else 0
+	if rising > 0:
+		anger.append("Nổi dậy sau %d lượt" % rising)
+	return [_item(&"danger", "Thành chính nguy hiểm", danger, true), _item(&"anger", "Dân oán than", anger, true),
+			_item(&"uprising", "Thảo phạt", uprising, true),
 			_item(&"deserted", "Lính bỏ trốn", deserted, true), _item(&"morale", "Nhuệ khí tối đa", morale),
 			_item(&"bandits", "Đạo tặc", bandits),
 			_item(&"replenished", "Bổ sung quân", replenished), _item(&"wounded", "Tướng sĩ bị thương", wounded),

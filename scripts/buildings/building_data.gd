@@ -17,10 +17,16 @@ const WONDER_IDS: Array[StringName] = [&"great_dike", &"great_wall", &"arsenal",
 ## Every covered cell must have one of these terrains. Empty = any terrain.
 @export var allowed_terrains: Array[StringName] = []
 ## Maximum number the kingdom may have at castle level 1; each castle level above adds
-## BuildRules.EXTRA_PER_CASTLE_LEVEL (GDD §8, economy v2). 0 = unlimited.
+## limit_step (GDD §8, economy v2). 0 = unlimited.
 @export var max_count: int = 0
-## The limit never goes past this, whatever the castle level (the watchtower: 4). 0 = no cap.
+## The limit never goes past this, whatever the castle level (the watchtower: 5). 0 = no cap.
 @export var max_limit: int = 0
+## How many more each castle level above allows (houses: 4, M21g).
+@export var limit_step: int = 1
+## Made by joining houses (Housing), never built directly.
+@export var merged: bool = false
+## People it has room for, one entry per level (M21g).
+@export var people: Array[int] = []
 ## Placeholder color until pixel-art sprites exist.
 @export var color: Color = Color.WHITE
 ## Paid every turn per building. When it cannot be paid, the building's effects pause that turn.
@@ -128,6 +134,12 @@ func effect_lines(level: int) -> Array[String]:
 		elif text.contains("%s"):  # halves allowed (the temple's morale)
 			text = text % (str(roundi(amount)) if is_equal_approx(amount, roundf(amount)) else "%.1f" % amount)
 		parts.append(text)
+	if people_at(level) > 0:
+		parts.append("Chỗ ở cho %d dân" % people_at(level))
+	if building_id in Population.CARE_BUILDINGS:
+		parts.append("+%d lòng dân" % Population.CARE_ORDER)
+	elif building_id == Population.WATCHTOWER:
+		parts.append("+%d lòng dân" % Population.WATCH_ORDER)
 	return parts
 
 
@@ -138,6 +150,10 @@ func effect_at(effect_id: StringName, level: int) -> float:
 	if not table.is_empty():
 		amount += float(table[clampi(level, 1, table.size()) - 1])
 	return amount
+
+
+func people_at(level: int) -> int:
+	return 0 if people.is_empty() else people[clampi(level, 1, people.size()) - 1]
 
 
 ## Levels this building has (1 when it cannot be upgraded).
@@ -171,6 +187,8 @@ func yields_at(level: int) -> Dictionary[StringName, int]:
 
 func upkeep_at(level: int) -> Dictionary[StringName, int]:
 	var result := upkeep.duplicate()
+	if not people.is_empty():  # homes pay nothing at any level
+		return result
 	for resource_id in UPKEEP_PER_LEVEL:
 		if level > 1:
 			result[resource_id] = result.get(resource_id, 0) + UPKEEP_PER_LEVEL[resource_id] * (level - 1)

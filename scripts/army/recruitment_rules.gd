@@ -2,7 +2,7 @@ class_name RecruitmentRules
 extends RefCounted
 ## Decides whether a squad may be recruited, and recruits it (paying its cost).
 
-enum Result { OK, NEEDS_BUILDING, NEEDS_TERRAIN, ARMY_FULL, CANNOT_AFFORD }
+enum Result { OK, NEEDS_BUILDING, NEEDS_TERRAIN, ARMY_FULL, CANNOT_AFFORD, NO_PEOPLE }
 
 
 ## `capacity` is the most squads the kingdom may have (KingdomState.get_squad_capacity()); `cost`
@@ -71,4 +71,6 @@ static func describe(result: Result, unit: UnitData, buildings: Dictionary[Strin
 			return "Đã đủ số đơn vị tối đa. Xây thêm doanh trại hoặc giải tán bớt đơn vị."
 		Result.CANNOT_AFFORD:
 			return "Không đủ tài nguyên."
+		Result.NO_PEOPLE:
+			return "Không đủ dân: mỗi đơn vị cần %d dân." % unit.squad_size
 	return ""

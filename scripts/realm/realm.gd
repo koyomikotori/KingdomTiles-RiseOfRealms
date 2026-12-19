@@ -233,6 +233,8 @@ var ai_enabled := true
 ## garrisons regrow this much faster, captured towns revolt this much more often.
 var enemy_regen := 0.0
 var unrest := 0.0
+## Oán than lasted too long (M21g): this end of turn one captured town revolts for certain. Not saved.
+var forced_revolt := false
 ## The revolt waiting to be fought at the start of the turn: {"town", "rebels"} (end_turn →
 ## create_revolt / finish_revolt); saved.
 var pending_revolt := {}
@@ -1300,7 +1302,7 @@ func end_turn(state: KingdomState) -> Dictionary:
 		var share := replenish_share(force.town, home_share)
 		for squad in force.squads:
 			var full: int = state.units[squad.unit_id].squad_size
-			var gain := mini(replenish_gain(full, share), full - squad.soldiers)
+			var gain := state.population.draft(mini(replenish_gain(full, share), full - squad.soldiers))
 			if gain > 0:
 				state.army.add_soldiers(squad, gain)
 				regained += gain
@@ -1334,11 +1336,18 @@ func end_turn(state: KingdomState) -> Dictionary:
 	for entry in pending_attacks:
 		attacked[entry.town] = true
 	var revolted: Array[Dictionary] = []
+	var forced_town := -1
+	if forced_revolt:
+		forced_revolt = false
+		var restless := captured_towns().filter(func(town: Town) -> bool:
+			return not attacked.has(town.id) and revolt_chance(town, state.turn + 1) > 0.0)
+		if not restless.is_empty():
+			forced_town = restless[rng.randi() % restless.size()].id
 	for town in captured_towns():
 		if attacked.has(town.id):
 			continue
 		var chance := revolt_chance(town, state.turn + 1)
-		if chance <= 0.0 or rng.randf() >= chance:
+		if chance <= 0.0 or (town.id != forced_town and rng.randf() >= chance):
 			continue
 		var rebels := rebels_for(town, state.wars.enemy_scale)
 		if forces_at(town.id).is_empty():
