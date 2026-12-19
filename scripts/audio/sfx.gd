@@ -14,7 +14,8 @@ const CUSTOM_EXTENSIONS: Array[String] = ["ogg", "wav", "mp3"]
 const EFFECTS: Array[StringName] = [&"click", &"open", &"error", &"place_land", &"build", &"complete", &"upgrade",
 		&"recruit", &"demolish", &"end_turn", &"coins", &"event", &"forge", &"level_up", &"bird_1", &"bird_2",
 		&"hammer", &"battle_start", &"bow", &"crossbow", &"gun", &"cannon", &"charge", &"clash_1", &"clash_2",
-		&"clash_3", &"horn", &"general_fallen", &"stratagem"]
+		&"clash_3", &"horn", &"general_fallen", &"stratagem",
+		&"firework_up", &"firework", &"collect"]
 ## Looping music, and the short pieces played once (`sting`).
 const MUSIC: Array[StringName] = [&"menu", &"kingdom", &"battle", &"expedition"]
 const STINGS: Array[StringName] = [&"victory", &"defeat"]

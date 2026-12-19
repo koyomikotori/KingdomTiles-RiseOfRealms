@@ -186,8 +186,19 @@ Thứ tự đã chốt (dễ trước, khó sau; cái trước mở đường ch
 | M21d | Quốc sách (số ô theo tước vị) | Vừa | GDD §47d, đã merge (PR #81) |
 | M21e | Nghiên cứu kỹ thuật + Kỳ quan | Khó | GDD §47e, đã merge (PR #82) |
 | M21f | Trung thành (thấp chỉ giảm sức, không ai bỏ đi) + Tâm nguyện tướng sĩ (bỏ Duyên phận) | Lớn | GDD §47f, đã merge (PR #83) |
-| M21g | Dân số (nhà dân gộp khu, tuyển lính trừ dân), lòng dân và 5 mức thuế; không cần nhân công | Khó | GDD §47g, xong, chờ duyệt |
+| M21g | Dân số (nhà dân gộp khu, tuyển lính trừ dân), lòng dân và 5 mức thuế; không cần nhân công | Khó | GDD §47g, đã merge (PR #84) |
 
 Ý tưởng để dành (chưa biết dùng vào đâu): chọn một cái lợi kèm một cái hại ngẫu nhiên thấy trước, kiểu bullet hell. Từng thử ở Quốc sách, bỏ vì khó cân bằng.
 
 Không làm trong đợt này: máy công thành, phong tước tướng sĩ, tuổi và hậu duệ.
+
+## Đợt 6 (19/12/2026): Game sống động
+
+Chi tiết ở GDD §48.
+
+| Milestone | Nội dung | Ghi chú |
+|---|---|---|
+| M22a | Pháo hoa khi xây xong, sản lượng bay lên, đặt đất nảy, dân làng theo lòng dân | xong, chờ duyệt |
+| M22b | Tỉ thí: né / đỡ / phản đòn, đối thủ khác nhau | đã chốt khung |
+| M22c | Trận đánh và bản đồ Thiên hạ: kỹ năng tướng, rung, cờ đi dần | dự kiến |
+| M22d | Giao diện mượt, âm thanh theo mùa và công trình | dự kiến |

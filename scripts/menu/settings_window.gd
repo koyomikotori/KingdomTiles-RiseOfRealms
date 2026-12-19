@@ -20,7 +20,7 @@ func open() -> void:
 	if not OS.has_feature("mobile"):
 		body.add_child(_toggle("Toàn màn hình", GameSettings.fullscreen, GameSettings.set_fullscreen))
 	body.add_child(_scale_row())
-	var hint := _label("Hiệu ứng bản đồ: công trình chuyển động, người và vật đi lại, tiếng chim và tiếng búa.", 13)
+	var hint := _label("Hiệu ứng bản đồ: công trình chuyển động, người và vật đi lại, pháo hoa, tiếng chim và tiếng búa.", 13)
 	hint.add_theme_color_override("font_color", MUTED_COLOR)
 	body.add_child(hint)
 

@@ -102,10 +102,12 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		for node in _rects:
 			if _rects[node].grow(4).has_point(event.position):
+				# Accepted first: the window rebuilds its page on node_pressed, and an event whose control
+				# left the tree meanwhile would go on to the map underneath.
+				accept_event()
 				selected = node
 				queue_redraw()
 				node_pressed.emit(node)
-				accept_event()
 				return
 
 

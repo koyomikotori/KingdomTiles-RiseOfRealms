@@ -19,6 +19,9 @@ const TILE_SIZE := 48
 const BUILDING_DROP := 4.0
 ## Building idle loops (GameArt.building_anim) advance this many frames per second.
 const ANIM_FPS := 4.0
+## The hop of a building just finished (M22a).
+const POP_TIME := 0.8
+const POP_STRETCH := 0.35
 const OFF_BOARD := Vector2i(-1, -1)
 ## Screen pixels a press may move and still count as a click.
 const TAP_SLOP := 12.0
@@ -107,6 +110,10 @@ var _anim_frame := 0
 var _anim_time := 0.0
 ## Level and turns badges are drawn on this child, above the walkers (MapLifeView, z_index 0).
 var _badges := Node2D.new()
+## Land still dropping into place (MapFxView, M22a): drawn bare until it lands.
+var _falling: Array[Vector2i] = []
+## Buildings hopping for joy: origin -> seconds so far.
+var _pops: Dictionary[Vector2i, float] = {}
 ## The ground (terrain, grid, key markers, territory border) on its own layer under the rest (M15a):
 ## it only redraws when the land changes, not with every building animation frame, and draws each
 ## kind of tile together so a phone gets a few draw calls instead of two per cell.
@@ -139,7 +146,32 @@ func redraw_all() -> void:
 	queue_redraw()
 
 
+func set_falling(coords: Array[Vector2i]) -> void:
+	if coords == _falling:
+		return
+	_falling = coords
+	redraw_all()
+
+
+## The building at `origin` hops once (M22a, just finished).
+func pop(origin: Vector2i) -> void:
+	_pops[origin] = 0.0
+
+
+## `rect` stretched and squashed on its foot, `time` seconds into a hop.
+static func popped_rect(rect: Rect2, time: float) -> Rect2:
+	var stretch := sin(time / POP_TIME * PI * 3.0) * (1.0 - time / POP_TIME) * POP_STRETCH
+	var size := rect.size * Vector2(1.0 - stretch * 0.6, 1.0 + stretch)
+	return Rect2(Vector2(rect.get_center().x - size.x * 0.5, rect.end.y - size.y), size)
+
+
 func _process(delta: float) -> void:
+	if not _pops.is_empty():
+		for origin: Vector2i in _pops.keys():
+			_pops[origin] += delta
+			if _pops[origin] >= POP_TIME:
+				_pops.erase(origin)
+		queue_redraw()
 	if not animate or _board == null:
 		return
 	_anim_time += delta
@@ -299,14 +331,15 @@ func _draw_ground() -> void:
 	for cell in _board.get_all_cells():
 		var rect := _cell_rect(cell.coord)
 		var tint := Color.WHITE if cell.owned or not cell.has_terrain() else UNOWNED_TINT
-		var texture := GameArt.terrain(cell.terrain_id)
+		var falling := cell.coord in _falling
+		var texture := GameArt.terrain(&"" if falling else cell.terrain_id)
 		if texture == null:
 			_ground.draw_rect(rect, EMPTY_COLOR if not cell.has_terrain() else _terrain_color(cell.terrain_id) * tint)
 		else:
 			if not groups.has(texture):
 				groups[texture] = []
 			groups[texture].append([rect, tint])
-		if cell.is_key:
+		if cell.is_key and not falling:
 			keys.append(rect)
 	for texture: Texture2D in groups:
 		for item: Array in groups[texture]:
@@ -392,7 +425,7 @@ static func draw_terrain(canvas: CanvasItem, rect: Rect2, terrain_id: StringName
 ## Key cells (×2) keep a gold frame on top of their building, so they stay easy to spot.
 func _draw_key_frames() -> void:
 	for cell in _board.get_all_cells():
-		if cell.is_key:
+		if cell.is_key and not cell.coord in _falling:
 			_draw_key_frame(_cell_rect(cell.coord))
 
 
@@ -496,6 +529,8 @@ func _draw_buildings() -> void:
 			_tile_over(cell.building_origin, GameArt.construction("foundation"))
 		elif texture != null:
 			var rect := art_rect(cell.building_origin, cells, texture.get_size())
+			if _pops.has(cell.building_origin):
+				rect = popped_rect(rect, _pops[cell.building_origin])
 			var tint := Color(1, 1, 1, UPGRADING_ALPHA) if turns > 0 else Color.WHITE
 			if cell.disabled_turns > 0:
 				tint = DISABLED_TINT

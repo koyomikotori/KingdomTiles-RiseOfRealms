@@ -10,7 +10,7 @@ extends RefCounted
 ## Treasury points a turn per town (the capital more), times INCOME_BY_DIFFICULTY.
 const TOWN_INCOME := 1.0
 const CAPITAL_INCOME := 3.0
-const INCOME_BY_DIFFICULTY: Array[float] = [0.7, 1.0, 1.3, 1.6]
+const INCOME_BY_DIFFICULTY: Array[float] = [0.5, 0.75, 1.0, 1.2]
 ## What a new army costs; the treasury never holds more than MAX_TREASURY. A nation keeps at most
 ## 1 + one army per TOWNS_PER_ARMY towns, never more than MAX_ARMIES (was one per 3 towns with no
 ## cap: on Hard / Legendary the big nations' armies lagged the game).
