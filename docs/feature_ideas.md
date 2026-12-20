@@ -198,7 +198,7 @@ Chi tiết ở GDD §48.
 
 | Milestone | Nội dung | Ghi chú |
 |---|---|---|
-| M22a | Pháo hoa khi xây xong, sản lượng bay lên, đặt đất nảy, dân làng theo lòng dân | xong, chờ duyệt |
-| M22b | Tỉ thí: né / đỡ / phản đòn, đối thủ khác nhau | đã chốt khung |
+| M22a | Pháo hoa khi xây xong, sản lượng bay lên, đặt đất nảy, dân làng theo lòng dân | xong (PR #85) |
+| M22b | Tỉ thí: né / đỡ / phản đòn, đối thủ khác nhau | xong, chờ duyệt |
 | M22c | Trận đánh và bản đồ Thiên hạ: kỹ năng tướng, rung, cờ đi dần | dự kiến |
 | M22d | Giao diện mượt, âm thanh theo mùa và công trình | dự kiến |

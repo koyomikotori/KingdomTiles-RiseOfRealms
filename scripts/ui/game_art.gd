@@ -269,20 +269,21 @@ static func unit_tints(clothes: Color, look: OfficerLook = null) -> Dictionary:
 ## Draws one frame of a unit sprite with its foot (bottom middle) at `foot`; `scale.x` < 0 mirrors.
 ## `tints` maps a layer suffix to its color (unit_tints); untinted gray layers are skipped.
 static func draw_unit(canvas: CanvasItem, sprite_id: StringName, foot: Vector2, rotation: float, scale: Vector2,
-		state: StringName, frame: int, tints: Dictionary, darken: float = 0.0) -> void:
+		state: StringName, frame: int, tints: Dictionary, darken: float = 0.0,
+		alpha: float = 1.0) -> void:
 	var base := unit_sheet(sprite_id)
 	if base == null:
 		return
 	var region := unit_frame(base, state, frame, frames_of(sprite_id), rows_of(sprite_id))
 	var rect := Rect2(Vector2(-region.size.x * 0.5, -region.size.y), region.size)
 	canvas.draw_set_transform(foot, rotation, scale)
-	canvas.draw_texture_rect_region(base, rect, region, Color.WHITE.darkened(darken))
+	canvas.draw_texture_rect_region(base, rect, region, Color(Color.WHITE.darkened(darken), alpha))
 	for layer in LAYERS:
 		if layer == "" or not tints.has(layer):
 			continue
 		var sheet := unit_sheet(sprite_id, layer)
 		if sheet != null:
-			canvas.draw_texture_rect_region(sheet, rect, region, (tints[layer] as Color).darkened(darken))
+			canvas.draw_texture_rect_region(sheet, rect, region, Color((tints[layer] as Color).darkened(darken), alpha))
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
