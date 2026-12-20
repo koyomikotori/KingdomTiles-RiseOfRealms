@@ -13,6 +13,8 @@ const SQUAD_LEVEL_NAMES: Array[String] = ["Tân binh", "Cựu binh", "Tinh nhu�
 const SQUAD_LEVEL_MARKS: Array[String] = ["", "▲", "▲▲"]
 ## Per level: melee attack (range attack for ranged units), melee defense and morale.
 const SQUAD_LEVEL_BONUS := 2
+## The "Tinh nhuệ" level (gold-bordered flags in battle, M22c).
+const ELITE_LEVEL := 2
 ## Every squad that is still with the kingdom after a battle.
 const SQUAD_BATTLE_XP := 20.0
 const SQUAD_KILL_XP := 2.0

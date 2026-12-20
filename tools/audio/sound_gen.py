@@ -400,6 +400,10 @@ def music() -> dict:
     m["kingdom"] = chill_song(76, 40, 62, 8)
     war = [[0.5, 0.5, 0.5, 0.5, 1, 1], [1, 0.5, 0.5, 1, 1], [0.5, 0.5, 1, 2], [0.25, 0.25, 0.5, 1, 1, 1]]
     m["battle"] = song("battle", 138, 32, MINOR_SCALE, 69, war, [0, 0, 3, 4, 0, 4, 3, 0], "war", 21, "square", 0.5, 0.3)
+    # M22c: the same tune faster and a tone higher, with rolling low drums: a side is about to break.
+    tense = song("battle", 162, 32, MINOR_SCALE, 71, war, [0, 0, 3, 4, 0, 4, 3, 0], "war", 21, "square", 0.25, 0.3)
+    roll = [(bar * 4 + k / 4, "k") for bar in range(32) for k in (2, 3, 6, 7, 10, 11, 12, 13, 14, 15)]
+    m["battle_tense"] = tense + percussion(roll, 60.0 / 162, tense.size / RATE, 0.2)[:tense.size]
     march = [[0.5, 0.5, 1, 1, 1], [1, 0.5, 0.5, 2], [0.5, 0.5, 0.5, 0.5, 2], [1, 1, 0.5, 0.5, 1]]
     m["expedition"] = song("expedition", 126, 32, SCALE, 72, march, [0, 4, 3, 4, 0, 3, 4, 0], "war", 34, "square", 0.25,
                            0.3)

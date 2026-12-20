@@ -5,6 +5,8 @@ extends Control
 
 ## Idle animation speed (frames per second).
 const FPS := 2.0
+## Empty art rows above a mounted general at rest (room for raised weapons): not counted in lists.
+const GENERAL_SPARE_ROWS := 7.0
 
 var art_scale := 2
 var _sprite_id: StringName
@@ -36,6 +38,8 @@ func setup_unit(unit: UnitData, scale: int = 2, team: Color = KingdomState.shown
 func _fit() -> void:
 	var sheet := GameArt.unit_sheet(_sprite_id)
 	var frame_size := GameArt.unit_frame(sheet, &"stand", 0, GameArt.frames_of(_sprite_id), GameArt.rows_of(_sprite_id)).size if sheet != null else Vector2(16, 16)
+	if String(_sprite_id).begins_with("general_") and GameArt.is_officer_sheet(_sprite_id):
+		frame_size.y -= GENERAL_SPARE_ROWS
 	custom_minimum_size = frame_size * art_scale
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	queue_redraw()

@@ -15,6 +15,7 @@ func open() -> void:
 	body.add_child(_volume_row("Âm thanh hiệu ứng", GameSettings.sound_volume(), GameSettings.set_sound_volume, true))
 	body.add_child(_speed_row())
 	body.add_child(_toggle("Hiệu ứng bản đồ", GameSettings.map_effects, GameSettings.set_map_effects))
+	body.add_child(_toggle("Rung màn hình", GameSettings.screen_shake, GameSettings.set_screen_shake))
 	body.add_child(_toggle("Nhắc việc trước khi hết lượt", GameSettings.end_turn_reminder,
 			GameSettings.set_end_turn_reminder))
 	if not OS.has_feature("mobile"):

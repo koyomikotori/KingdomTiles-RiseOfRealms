@@ -114,6 +114,18 @@ func test_commander_and_strategist_have_their_own_sprites() -> void:
 			> GameArt.unit_frame(soldier, &"stand", 0).size.y, "The commander is bigger than a soldier")
 
 
+func test_mounted_generals_are_not_cut_at_the_top() -> void:
+	for gender: String in OfficerLook.GENDERS:
+		for tier in [1, 2, 3]:
+			for weapon: String in ["", "_dao", "_thuong", "_kiem", "_kich", "_chuy"]:
+				var id := StringName("general_%s%s_t%d" % [gender, weapon, tier])
+				var image := GameArt.unit_sheet(id).get_image()
+				var height := image.get_height() / GameArt.rows_of(id)
+				for row in GameArt.rows_of(id):
+					check(image.get_region(Rect2i(0, row * height, image.get_width(), 1)).is_invisible(),
+							"%s row %d has room above" % [id, row])
+
+
 func test_officer_tiers_and_frames() -> void:
 	check_eq([1, 2, 3, 4, 5, 6].map(GameArt.officer_tier), [1, 1, 2, 2, 3, 3], "Tiers by stars")
 	var look := OfficerLook.new()
