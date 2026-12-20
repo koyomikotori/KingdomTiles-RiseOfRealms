@@ -1198,14 +1198,14 @@ M16i chia hai phần: **M16i-a** (hệ thoại, chân dung, các báo cáo) và 
 
 Mini game cho tướng luyện võ, lấy kinh nghiệm. Người chơi điều khiển **tướng của ta**; đối thủ là **một võ nhân giang hồ ngẫu nhiên** (NPC), mỗi trận chọn lại. Chỉ là luyện công: không ai bị thương hay chết.
 
-- **Đối thủ:** 5 kiểu, mỗi kiểu một sprite đi bộ riêng (màu áo cố định), chỉ gọi bằng danh xưng ngắn: Kiếm sĩ nón tre (kiếm), Võ sư cầm chùy (chùy), Lão võ sư (tay không), Nữ hiệp (kiếm), Thương Lãng Khách (thương). Kiểu đối thủ chỉ khác hình, luật và độ khó như nhau.
+- **Đối thủ:** 5 kiểu, mỗi kiểu một sprite đi bộ riêng (màu áo cố định), chỉ gọi bằng danh xưng ngắn: Kiếm sĩ nón tre (kiếm), Võ sư cầm chùy (chùy), Lão võ sư (tay không), Nữ hiệp (kiếm), Thương Lãng Khách (thương). Từ M22b mỗi kiểu đánh một cách riêng (§48b).
 
 - **Điều kiện:** tướng từ 3★, đang ở nhà (không đi thảo phạt), không bị thương, chưa đạt cấp tối đa, và đã qua **5 lượt** kể từ lần tỉ thí trước của chính tướng đó (lưu cùng ván). Nút "Tỉ thí" nằm dưới chân dung trong cửa sổ tướng; không đủ điều kiện thì nút bị khóa và ghi lý do.
 - **Một trận:** tối đa **5 hiệp**, hai bên đều 100 máu. Mỗi hiệp:
   1. **Tấn công:** kim chạy qua lại trên thanh ngang; bấm **Space** hoặc **chuột trái**. Kim vào vùng giữa (chuẩn) gây 20 sát thương, vùng hai bên (khá) 12, ngoài ra trượt. Sát thương × (1 + 4% × Võ lực của tướng, tính cả trang bị).
-  2. **Phòng thủ:** đối thủ ra đòn theo một hướng (mũi tên lên / trái / xuống / phải), một vòng tròn thu hẹp dần. Bấm đúng **W / A / S / D** (hoặc phím mũi tên) khi vòng đã thu vào trong vòng xanh thì né được; bấm sai hướng, bấm quá sớm hoặc để vòng đóng thì trúng đòn, mất 20 máu.
+  2. **Phòng thủ:** đối thủ ra đòn theo một hướng (mũi tên lên / trái / xuống / phải), một vòng tròn thu hẹp dần. Bấm đúng **W / A / S / D** (hoặc phím mũi tên) đúng lúc thì né hoặc đỡ được (luật mới ở §48b); bấm sai hướng, bấm quá sớm hoặc để vòng đóng thì trúng đòn.
 - **Thắng / thua:** ai hết máu trước thì thua. Hết 5 hiệp mà chưa ai gục thì bên còn nhiều máu hơn thắng; bằng nhau thì tính tướng thua.
-- **Độ khó theo sao của tướng** (3★ dễ → 6★ khó): kim chạy một lượt 1,4 / 1,15 / 0,95 / 0,8 giây; vùng chuẩn (đỏ) rộng ±5 / 4 / 3 / 2,5%, vùng khá (vàng) ±15 / 12 / 10 / 8%; vòng né kéo dài 1,2 / 1,05 / 0,9 / 0,8 giây, mỗi điểm Thống suất cho thêm 0,02 giây (tối đa +0,3); vòng xanh (lúc bắt đầu né được) nhỏ dần: né được trong 50 / 40 / 32 / 25% cuối của thời gian vòng.
+- **Độ khó theo sao của tướng** (3★ dễ → 6★ khó): kim chạy một lượt 1,4 / 1,15 / 0,95 / 0,8 giây; vùng chuẩn (đỏ) rộng ±5 / 4 / 3 / 2,5%, vùng khá (vàng) ±15 / 12 / 10 / 8%; vòng né kéo dài 1,2 / 1,05 / 0,9 / 0,8 giây, mỗi điểm Thống suất cho thêm 0,02 giây (tối đa +0,3). Thời gian né và đỡ: xem §48b.
 - **Thưởng:** thắng nhận kinh nghiệm bằng **40%** số cần để lên cấp hiện tại, thua **15%** (làm tròn lên). Cố vấn nói một câu ở bảng kết quả.
 
 ## 27. Đấu trí lật thẻ với mưu sĩ (M16k, đã chốt)
@@ -1919,11 +1919,23 @@ Hiệu ứng, hoạt ảnh, âm thanh và tỉ thí mới. Không đổi luật 
 - **Dân làng theo lòng dân:** An cư: trái tim. Bất bình: mặt buồn. Oán than: bỏ việc, tụ tập trước cổng thành với dấu giận đỏ. Bình thường: không hiện gì.
 - Tắt "Hiệu ứng bản đồ" trong Cài đặt thì tất cả phần này tắt theo.
 
-### 48b Tỉ thí mới (M22b) — đã chốt khung
+### 48b Tỉ thí mới (M22b) — đã làm
 
 - Phòng thủ có ba kết quả khi bấm đúng hướng: vòng còn ngoài viền là quá sớm (trúng đòn), vòng nằm trong viền là **né** (không mất máu), vòng đã lọt vào trong viền là **đỡ** (giảm 30% sát thương). Sai hướng hoặc không bấm là trúng đòn. Viền mỏng dần theo sao của tướng.
 - **Phản đòn:** né được thì đòn kế tiếp mạnh hơn 30%, không cộng dồn.
 - **Đối thủ khác nhau.** Kiếm sĩ nón tre đánh 2 lần liên tiếp: phải né hoặc đỡ cả hai rồi mới được đánh lại; né cả hai vẫn chỉ được một lần phản đòn. Nữ hiệp ra đòn nhanh, Võ sư cầm chùy chậm nhưng đau.
+
+| Đối thủ | Nét riêng | Trúng đòn | Đỡ |
+|---|---|---|---|
+| Kiếm sĩ nón tre | 2 đòn liên tiếp mỗi hiệp | 12 mỗi đòn | 8 mỗi đòn |
+| Nữ hiệp | Vòng thu nhanh hơn 15% | 16 | 11 |
+| Võ sư cầm chùy | Vòng thu chậm hơn 25% | 28 | 20 |
+| Lão võ sư | 50% số đòn là hư chiêu: mũi tên đổi hướng sau 40% quãng thời gian trước viền. Mượn lực: ta đánh trượt thì đòn kế tiếp của lão ×1,5 | 16 (mượn lực 24) | 11 (17) |
+| Thương Lãng Khách | Vùng đánh trúng đổi chỗ mỗi hiệp (trong 20–80% thanh, cách chỗ cũ ít nhất 20%). Thương đâm xuyên: đỡ không giảm sát thương | 18 | 18 |
+
+- **Cửa sổ theo sao 3★ → 6★:** né 0,30 / 0,24 / 0,18 / 0,13 giây; đỡ 0,35 / 0,30 / 0,25 / 0,20 giây. Thống suất và nhịp của đối thủ kéo dài hoặc rút ngắn cả vòng, nên hai cửa sổ này co giãn theo.
+- **Phản đòn** mất sau đòn đánh kế tiếp, kể cả khi đánh trượt. Thanh tấn công viền vàng khi đang có phản đòn.
+- **Hiệu ứng:** khựng hình 0,09 giây và rung nhẹ khi chí mạng, bóng mờ khi né. Vùng trong của vòng màu xanh lam (đỡ được) hoặc đỏ (thương xuyên qua); chấm đỏ phía trên vòng đếm số đòn liên tiếp.
 
 ### 48c Trận đánh và bản đồ Thiên hạ (M22c) — dự kiến
 
