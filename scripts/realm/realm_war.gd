@@ -192,6 +192,7 @@ static func ally_intercepts(realm: Realm, state: KingdomState) -> Array[String]:
 					power += army.soldiers
 			if group.is_empty() or power < enemy.soldiers * ALLY_INTERCEPT_RATIO:
 				continue
+			realm.note_battle(enemy.town, state, true)
 			var ally: Realm.Nation = realm.nations[ally_id]
 			var enemy_nation: Realm.Nation = realm.nations[enemy.nation]
 			var record := RealmVassals._simulate(realm, army_side(realm, state, group, "Quân %s" % ally.name),
@@ -301,6 +302,7 @@ static func spread_losses(realm: Realm, group: Array, lost: int) -> void:
 ## A fight between two nations at `town`, simulated at once: the armies of `group` against its
 ## garrison and its owner's armies there. Returns the news line.
 static func fight(realm: Realm, state: KingdomState, group: Array, town: Realm.Town) -> String:
+	realm.note_battle(town.id, state, true)
 	var attacker: Realm.Nation = realm.nations[group[0].nation]
 	var owner: Realm.Nation = realm.nations[town.owner]
 	var attackers := army_side(realm, state, group, "Quân %s" % attacker.name)

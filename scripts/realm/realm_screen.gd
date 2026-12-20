@@ -32,7 +32,8 @@ var _status_text := ""
 var _status_good := true
 
 
-func open(state: KingdomState) -> void:
+## `since`: the realm as the player last saw it; what changed is replayed on the map (M22c).
+func open(state: KingdomState, since: RealmSnapshot = null) -> void:
 	_state = state
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -79,6 +80,8 @@ func open(state: KingdomState) -> void:
 	panel_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(panel_margin)
 	_refresh()
+	if since != null:
+		_map.play_since(since)
 
 
 func close() -> void:

@@ -238,6 +238,9 @@ var forced_revolt := false
 ## The revolt waiting to be fought at the start of the turn: {"town", "rebels"} (end_turn →
 ## create_revolt / finish_revolt); saved.
 var pending_revolt := {}
+## Town id -> the turn the player sees a battle or revolt there (note_battle): the realm map shows
+## it burning that turn (M22c); saved.
+var battles: Dictionary[int, int] = {}
 var rng := RandomNumberGenerator.new()
 ## Pacts and relations between the kingdom and the nations (GDD §37, M18f-b2b).
 var diplomacy := RealmDiplomacy.new()
@@ -254,6 +257,7 @@ func start(state: KingdomState) -> void:
 	armies.clear()
 	treasury.clear()
 	pending_attacks.clear()
+	battles.clear()
 	next_army_id = 1
 	var ids: Array = RealmMap.NATIONS.map(func(data: Dictionary) -> StringName: return data.id)
 	for i in range(ids.size() - 1, 0, -1):
@@ -843,6 +847,7 @@ static func home_squads(state: KingdomState) -> Array[Army.Squad]:
 ## "loot", "destroyed" (nation id or &""), "gained": town ids handed over with a destroyed nation,
 ## "disbanded": armies that broke up, "armies": how many fought}. Won: every army moves in.
 func finish_siege(state: KingdomState, group: Array, town_id: int, record: BattleRecord) -> Dictionary:
+	note_battle(town_id, state, false)
 	var town := towns[town_id]
 	var won := record.winner == BattleRecord.ATTACKER
 	state.record_battle(record, BattleRecord.ATTACKER)
@@ -1352,6 +1357,7 @@ func end_turn(state: KingdomState) -> Dictionary:
 		var rebels := rebels_for(town, state.wars.enemy_scale)
 		if forces_at(town.id).is_empty():
 			_lose_town(state, town, rebels, true)
+			note_battle(town.id, state, true)
 			revolted.append({"town": town.id, "to": town.owner})
 		elif pending_revolt.is_empty():
 			pending_revolt = {"town": town.id, "rebels": rebels}
@@ -1362,6 +1368,11 @@ func end_turn(state: KingdomState) -> Dictionary:
 	return {"replenished": regained, "marched": marched, "news": news, "threats": war.threats,
 			"attacks": pending_attacks.duplicate(true), "revolted": revolted, "revolt": pending_revolt,
 			"broke_away": submission.broke_away, "submission": pending_submission}
+
+
+## A battle or revolt at `town`. `at_turn_end`: fought inside end_turn, so it is the coming turn's news.
+func note_battle(town: int, state: KingdomState, at_turn_end: bool) -> void:
+	battles[town] = state.turn + (1 if at_turn_end else 0)
 
 
 # --- Enemy attacks on our towns and interceptions (M18f-b1) -----------------------------------
@@ -1486,6 +1497,7 @@ func finish_intercept(state: KingdomState, group: Array, army_id: int, record: B
 	var enemy_lost := BattleOutcome.soldiers_lost(record, BattleRecord.DEFENDER)
 	var nation: StringName = army.nation if army != null else &""
 	if army != null:
+		note_battle(army.town, state, false)
 		if won:
 			remove_army(army)
 			change_loyalty(LOYALTY_WIN)
@@ -1567,6 +1579,7 @@ func finish_revolt(state: KingdomState, record: BattleRecord) -> Dictionary:
 ## "nation", "enemy_lost", "general", "lost_town", "retreated_to", "owner"}.
 func _finish_town_battle(state: KingdomState, town: Town, record: BattleRecord, attackers: int,
 		revolt: bool, to: StringName = &"") -> Dictionary:
+	note_battle(town.id, state, false)
 	var won := record.winner == BattleRecord.DEFENDER
 	state.record_battle(record, BattleRecord.DEFENDER)
 	var here := forces_at(town.id)
@@ -1702,7 +1715,10 @@ func to_save(state: KingdomState) -> Dictionary:
 	var treasury_saves := {}
 	for nation_id in treasury:
 		treasury_saves[String(nation_id)] = treasury[nation_id]
-	return {"v": SAVE_VERSION, "towns": town_saves, "nations": nation_saves, "forces": force_saves,
+	var battle_saves := {}
+	for town in battles:
+		battle_saves[str(town)] = battles[town]
+	return {"v": SAVE_VERSION, "battles": battle_saves, "towns": town_saves, "nations": nation_saves, "forces": force_saves,
 			"revolt": pending_revolt, "armies": armies.map(func(army: NationArmy) -> Dictionary: return army.to_save()),
 			"treasury": treasury_saves, "next_army": next_army_id, "attacks": pending_attacks,
 			"diplomacy": diplomacy.to_save(state), "submission": String(pending_submission)}
@@ -1725,6 +1741,7 @@ func load_save(data: Dictionary, state: KingdomState) -> void:
 	armies.clear()
 	treasury.clear()
 	pending_attacks.clear()
+	battles.clear()
 	pending_submission = &""
 	diplomacy.followers.clear()
 	next_army_id = 1
@@ -1796,6 +1813,9 @@ func load_save(data: Dictionary, state: KingdomState) -> void:
 	for nation_id: String in saved_treasury:
 		treasury[StringName(nation_id)] = float(saved_treasury[nation_id])
 	next_army_id = int(data.get("next_army", 1))
+	var saved_battles: Dictionary = data.get("battles", {})
+	for town: String in saved_battles:
+		battles[int(town)] = int(saved_battles[town])
 	for entry: Dictionary in data.get("attacks", []):
 		pending_attacks.append({"town": int(entry.town), "armies": entry.armies.map(func(id) -> int: return int(id))})
 	if int(data.get("v", 1)) < 2:

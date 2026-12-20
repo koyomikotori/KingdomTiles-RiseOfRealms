@@ -1949,11 +1949,13 @@ Hiệu ứng, hoạt ảnh, âm thanh và tỉ thí mới. Không đổi luật 
 - **Sprite tướng cưỡi ngựa** cao 40×51 (trước 40×40), nên lông vũ trên mũ và vũ khí giơ cao không bị cắt; bỏ cờ hiệu vàng của tướng vì nó đè lên mặt.
 - Bỏ qua trận thì mọi hiệu ứng này cũng được bỏ qua.
 
-**Phần 2: bản đồ Thiên hạ — đã chốt, chưa làm**
-- Cờ quân đi dần trên đường sang trấn kế tiếp, khoảng 1 giây.
-- Chiếm thành: cờ cũ hạ, cờ mới kéo lên, màu lãnh thổ loang ra từ thành.
-- Trấn đang bị đánh hoặc nổi loạn có khói lửa.
-- Đoàn buôn đi lại giữa các nước hòa bình (vùng chiến tranh thì vắng), mây trôi, màu theo mùa.
+**Phần 2: bản đồ Thiên hạ — đã làm**
+- **Một bản đồ:** khi sang giai đoạn Thiên hạ, mọi gia tộc đã về với ta hoặc không còn, nên nút "Ngoại giao" (bản đồ gia tộc) biến mất, chỉ còn bản đồ Thiên hạ.
+- **Diễn lại khi mở bản đồ:** những gì đã đổi từ lần xem trước. Cờ các đạo quân đi dọc đường (1,2 giây, cùng lúc), rồi các trấn đổi chủ hạ cờ cũ, kéo cờ mới, màu lãnh thổ loang ra từ thành (1,4 giây). Góc nhìn tự dời để thấy những chỗ đó rồi trở về. Bấm chuột để bỏ qua. Vừa tải game thì chưa có gì để diễn lại.
+- **Khói lửa:** khói xám mỏng = trấn sắp bị đánh hoặc dễ nổi loạn; lửa và khói đen = trấn vừa có trận đánh hoặc nổi loạn trong lượt này (được lưu cùng game).
+- **Đoàn buôn** (xe bò mang cờ nước xuất phát) chỉ để ngắm: 1 xe cho mỗi 3 con đường an toàn, nhiều nhất 12. Đường an toàn là đường mà cả hai đầu không có khói lửa và không giáp nước đang đánh nhau với họ.
+- **Mùa:** nền giấy nhuốm nhẹ, cây cối đổi màu (hoa xuân, lá vàng, tuyết phủ), vài cánh hoa / lá / bông tuyết bay. Mây trôi ngang bản đồ.
+- Tắt "Hiệu ứng bản đồ" thì không diễn lại, không có xe, mây; khói lửa đứng yên.
 
 ### 48d Giao diện và âm thanh (M22d) — dự kiến
 

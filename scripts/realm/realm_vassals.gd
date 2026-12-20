@@ -84,6 +84,7 @@ static func _intercept(realm: Realm, state: KingdomState, nation: Realm.Nation) 
 				power += army.soldiers
 		if group.is_empty() or power < enemy.soldiers * INTERCEPT_RATIO:
 			continue
+		realm.note_battle(enemy.town, state, true)
 		var enemy_nation: Realm.Nation = realm.nations[enemy.nation]
 		var record := _simulate(realm, RealmWar.army_side(realm, state, group, "Chư hầu %s" % nation.name),
 				RealmWar.army_side(realm, state, [enemy], "Quân %s" % enemy_nation.name))
@@ -128,6 +129,7 @@ static func _attack(realm: Realm, state: KingdomState, nation: Realm.Nation) -> 
 		if guard != null:
 			state.generals.lead_officer(defenders, guard.general, true)
 		Realm.man_walls(defenders, town)
+		realm.note_battle(town_id, state, true)
 		var record := _simulate(realm, RealmWar.army_side(realm, state, group, "Chư hầu %s" % nation.name), defenders)
 		for army: NationArmy in group:
 			army.target = -1

@@ -72,6 +72,8 @@ var _battle_screen: BattleScreen
 var _world_map: WorldMapScreen
 ## The realm map (M18f) and the top-bar button that opens it.
 var _realm_screen: RealmScreen
+## The realm as the player last saw it, for the map's replay (M22c); null after loading.
+var _realm_seen: RealmSnapshot
 ## The open "Chưa xong việc" window (EndTurnReminderWindow, M18g), if any.
 var _reminder: EndTurnReminderWindow
 var _realm_button: Button
@@ -595,6 +597,8 @@ func _end_turn_now() -> void:
 	_clear_selection()
 	# What the buildings made is counted before the turn changes them (levels, season).
 	var gains := MapFx.building_gains(state)
+	if state.realm.active and _realm_seen == null:
+		_realm_seen = RealmSnapshot.new(state.realm)
 	var report := state.end_turn()
 	_map_fx.prepare(report.completed, gains)
 	Sfx.play(&"end_turn")
@@ -897,6 +901,10 @@ func _play_expedition(index: int, after: Callable) -> void:
 
 
 func _open_world_map() -> void:
+	# The realm map takes the clans' map's place (M22c): every clan has joined or is gone.
+	if state.realm.active:
+		_open_realm_screen()
+		return
 	if _world_map != null:
 		return
 	_clear_selection()
@@ -1835,6 +1843,7 @@ func _tutorial_window_open() -> bool:
 
 func _refresh_realm_button() -> void:
 	_realm_button.visible = state.realm.active or state.can_start_realm()
+	diplomacy_button.visible = not state.realm.active
 
 
 ## The top-bar "Thiên hạ": the realm map, or the start of the phase after a victory where the
@@ -1869,10 +1878,12 @@ func _open_realm_screen(town: int = Realm.HOME_CAPITAL) -> void:
 		return
 	_realm_screen = RealmScreen.new()
 	$UI.add_child(_realm_screen)
-	_realm_screen.open(state)
+	_realm_screen.open(state, _realm_seen)
 	if town != Realm.HOME_CAPITAL:
 		_realm_screen.select_town(town)
-	_realm_screen.closed.connect(func() -> void: _realm_screen = null)
+	_realm_screen.closed.connect(func() -> void:
+		_realm_screen = null
+		_realm_seen = RealmSnapshot.new(state.realm))
 
 
 ## A siege ordered last turn (GDD §34, M18g), fought at the start of this one after the turn's
