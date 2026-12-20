@@ -153,6 +153,22 @@ static func neighbors(town: int) -> Array[int]:
 	return result
 
 
+## The shortest way between two towns along the roads, whoever owns them, both ends included.
+static func path(from: int, to: int) -> Array[int]:
+	var came := {from: from}
+	var queue: Array[int] = [from]
+	while not queue.is_empty() and not came.has(to):
+		var town: int = queue.pop_front()
+		for next in neighbors(town):
+			if not came.has(next):
+				came[next] = town
+				queue.append(next)
+	var result: Array[int] = [to]
+	while result[0] != from and came.has(result[0]):
+		result.push_front(came[result[0]])
+	return result
+
+
 static func are_neighbors(a: int, b: int) -> bool:
 	return roads().has(_pair(a, b))
 

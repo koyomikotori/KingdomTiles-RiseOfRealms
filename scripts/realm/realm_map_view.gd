@@ -13,6 +13,10 @@ extends Control
 ## M19b (GDD §44): the 3 × 3 map is bigger than the view: drag (mouse or finger) to move it, the
 ## wheel / a pinch / a trackpad gesture to zoom between the whole map (MIN_ZOOM) and MAX_ZOOM; it
 ## opens at DEFAULT_ZOOM on the kingdom's capital.
+## M22c (GDD §48c): the land changes with the season (RealmScenery, SeasonOverlay), RealmMapFx draws
+## the smoke, carts and clouds on top, and play_since replays what happened since the player last
+## looked: the armies march along their roads, then the towns that changed hands lower the old flag
+## and raise the new one while its color spreads. A press ends the replay.
 
 signal town_clicked(town: int)
 
@@ -60,6 +64,16 @@ const MAX_ZOOM := 2.2
 const DEFAULT_ZOOM := 1.5
 const WHEEL_ZOOM := 1.15
 const DRAG_SLOP := 8.0
+## The replay: seconds for the marches and for the towns changing hands, then for the view to go
+## back where it was; room left around what it shows (map units).
+const MARCH_TIME := 1.2
+const CAPTURE_TIME := 1.4
+const RETURN_TIME := 0.4
+const REPLAY_ROOM := 90.0
+const FLAG_HEIGHT := 46.0
+## The paper's color by season (Seasons.Season).
+const GROUND_TINTS: Array[Color] = [Color(0.66, 0.9, 0.5, 0.14), Color(0.62, 0.8, 0.3, 0.12),
+		Color(0.95, 0.6, 0.2, 0.05), Color(0.92, 0.96, 1.0, 0.5)]
 
 var zoom := DEFAULT_ZOOM
 ## The map point (map units) shown in the middle of the view.
@@ -79,6 +93,22 @@ var selected_town := -1
 var selected_force: Realm.Force
 ## The current turn, for the revolt chance under captured towns.
 var turn := 0
+## What the replay shows (RealmSnapshot.moves / flips) and how far it is (seconds; -1: none).
+var _moves: Dictionary[RefCounted, Array] = {}
+var _flips: Dictionary[int, StringName] = {}
+var _replay_age := -1.0
+## The view is on what the replay shows; where it goes back to, and how long that still takes.
+var _framed := false
+var _rest_center := Vector2.ZERO
+var _rest_zoom := DEFAULT_ZOOM
+var _return_left := 0.0
+## The town to show first, once the view has its size.
+var _focus := Realm.HOME_CAPITAL
+## The land without the towns changing hands, theirs in the old colors, theirs in the new ones.
+var _replay_land: Array[ImageTexture] = []
+var _season: SeasonOverlay
+## The town each territory cell belongs to (-1: none), the same in every game.
+static var _nearest := PackedInt32Array()
 var _territory: ImageTexture
 var _territory_key := ""
 var _plate: StyleBoxFlat
@@ -88,10 +118,14 @@ var _badge_box: StyleBoxFlat
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
+	add_child(RealmMapFx.new(self))
+	_season = SeasonOverlay.new()
+	add_child(_season)
 	resized.connect(func() -> void:
 		if not _placed and size.x > 0.0:
 			_placed = true
-			focus_town(Realm.HOME_CAPITAL)
+			focus_town(_focus)
+			_frame_replay()
 		_clamp_center()
 		queue_redraw())
 	var touch := get_node_or_null("/root/TouchInput")
@@ -101,14 +135,177 @@ func _ready() -> void:
 				zoom_at(at - global_position, factor))
 
 
-## Order lines move: redraw while any army has an order.
+## Order lines move: redraw while any army has an order, and during the replay.
 func _process(delta: float) -> void:
+	if realm != null and turn > 0:
+		_season.show_season(Seasons.of(turn), false)
+	if is_replaying():
+		if _framed:
+			_replay_age += delta
+			if _replay_age >= _march_time() + (CAPTURE_TIME if not _flips.is_empty() else 0.0):
+				end_replay()
+		queue_redraw()
+		return
+	if _return_left > 0.0:
+		var share := minf(1.0, delta / _return_left)
+		_return_left -= delta
+		zoom = lerpf(zoom, _rest_zoom, share)
+		center = center.lerp(_rest_center, share)
+		_clamp_center()
+		queue_redraw()
 	if realm == null or (not realm.forces.any(func(force: Realm.Force) -> bool: return force.has_order())
 			and not realm.armies.any(func(army: NationArmy) -> bool: return army.has_target())):
 		return
 	_time += delta
 	queue_redraw()
 
+
+# --- The replay (M22c) -----------------------------------------------------------------------
+
+## Shows what changed since `before` was taken; nothing when nothing did or map effects are off.
+func play_since(before: RealmSnapshot) -> void:
+	if not GameSettings.map_effects():
+		return
+	_moves = before.moves(realm)
+	_flips = before.flips(realm)
+	if _moves.is_empty() and _flips.is_empty():
+		return
+	_replay_age = 0.0
+	if not _flips.is_empty():
+		var old: Array[StringName] = []
+		for town in realm.towns:
+			old.append(_flips.get(town.id, town.owner))
+		_replay_land = [_land_texture(_owners(), false), _land_texture(old, true), _land_texture(_owners(), true)]
+	_frame_replay()
+
+
+func is_replaying() -> bool:
+	return _replay_age >= 0.0
+
+
+func end_replay() -> void:
+	if not is_replaying():
+		return
+	_replay_age = -1.0
+	_moves.clear()
+	_flips.clear()
+	_replay_land.clear()
+	if _framed:
+		_return_left = RETURN_TIME
+	_framed = false
+	queue_redraw()
+
+
+func _march_time() -> float:
+	return MARCH_TIME if not _moves.is_empty() else 0.0
+
+
+## How far the towns have changed hands, 0..1.
+func _capture_share() -> float:
+	return clampf((_replay_age - _march_time()) / CAPTURE_TIME, 0.0, 1.0)
+
+
+## Moves the view so that everything the replay shows is in it.
+func _frame_replay() -> void:
+	if not is_replaying() or not _placed or _framed:
+		return
+	_framed = true
+	_rest_center = center
+	_rest_zoom = zoom
+	var shown: Array[int] = _flips.keys()
+	for army in _moves:
+		for town: int in _moves[army]:
+			shown.append(town)
+	var area := Rect2(RealmMap.position(shown[0]), Vector2.ZERO)
+	for town in shown:
+		area = area.expand(RealmMap.position(town))
+	area = area.grow(REPLAY_ROOM)
+	zoom = clampf(minf(size.x / area.size.x, size.y / area.size.y) / _fit_scale(), MIN_ZOOM, DEFAULT_ZOOM)
+	center = area.get_center()
+	_clamp_center()
+
+
+## Where a marching army's flag stands right now.
+func _march_position(army: RefCounted) -> Vector2:
+	var path: Array = _moves[army]
+	var along := smoothstep(0.0, 1.0, _replay_age / MARCH_TIME) * (path.size() - 1)
+	var leg := mini(int(along), path.size() - 2)
+	return RealmMap.position(path[leg]).lerp(RealmMap.position(path[leg + 1]), along - leg) \
+			+ Vector2(0, -absf(sin(_replay_age * 12.0)) * 3.0)
+
+
+func _is_marching(army: RefCounted) -> bool:
+	return is_replaying() and _moves.has(army) and _replay_age < MARCH_TIME
+
+
+func _draw_marches() -> void:
+	for army in _moves:
+		if not _is_marching(army):
+			continue
+		if army is NationArmy:
+			_draw_pennant(_march_position(army), army as NationArmy)
+		else:
+			var force := army as Realm.Force
+			ArmyFlag.draw_flag(self, _march_position(army), Realm.flag_color(force), force.flag + 1)
+
+
+## The towns changing hands: the old color fades as the new one spreads from the town.
+func _draw_captured_land() -> void:
+	var share := _capture_share()
+	var whole := Rect2(Vector2.ZERO, RealmMap.MAP_SIZE)
+	draw_texture_rect(_replay_land[0], whole, false)
+	draw_texture_rect(_replay_land[1], whole, false, Color(1, 1, 1, 1.0 - share))
+	var radius := TERRITORY_REACH * smoothstep(0.3, 1.0, share)
+	if radius < 1.0:
+		return
+	var map := PackedVector2Array([whole.position, Vector2(whole.end.x, 0), whole.end, Vector2(0, whole.end.y)])
+	for town in _flips:
+		var circle := PackedVector2Array()
+		for i in 32:
+			circle.append(RealmMap.position(town) + Vector2.from_angle(i * TAU / 32) * radius)
+		for points in Geometry2D.intersect_polygons(circle, map):
+			var uvs := PackedVector2Array()
+			for point in points:
+				uvs.append(point / RealmMap.MAP_SIZE)
+			draw_colored_polygon(points, Color.WHITE, uvs, _replay_land[2])
+
+
+func _draw_capture_flags() -> void:
+	var share := _capture_share()
+	for town in _flips:
+		var foot := RealmMap.position(town) + Vector2(0, -18)
+		var top := foot - Vector2(0, FLAG_HEIGHT)
+		draw_line(foot, top, Color(0.25, 0.17, 0.1), 3.0)
+		var old := share < 0.45
+		var height := 1.0 - share / 0.45 if old else minf(1.0, (share - 0.45) / 0.4)
+		var at := foot.lerp(top, 0.3 + 0.7 * height)
+		var wave := sin(_replay_age * 9.0) * 2.0
+		var cloth := PackedVector2Array([at, at + Vector2(14, wave), at + Vector2(28, -wave), at + Vector2(28, 17 - wave),
+				at + Vector2(14, 17 + wave), at + Vector2(0, 17)])
+		draw_colored_polygon(cloth, _owner_color(_flips[town] if old else realm.towns[town].owner))
+		cloth.append(at)
+		draw_polyline(cloth, Color(0.15, 0.09, 0.05), 1.5)
+
+
+## The color a town is shown in: its owner's before until the old flag is down.
+func _shown_color(town: Realm.Town) -> Color:
+	if is_replaying() and _flips.has(town.id) and _capture_share() < 0.45:
+		return _owner_color(_flips[town.id])
+	return realm.owner_color(town, player_color)
+
+
+func _owner_color(owner: StringName) -> Color:
+	return player_color if owner == Realm.PLAYER else realm.nations[owner].color
+
+
+func _owners() -> Array[StringName]:
+	var result: Array[StringName] = []
+	for town in realm.towns:
+		result.append(town.owner)
+	return result
+
+
+# --- The view ---------------------------------------------------------------------------------
 
 static func order_color(order: StringName) -> Color:
 	match order:
@@ -135,8 +332,22 @@ func _origin() -> Vector2:
 	return size * 0.5 - center * _scale()
 
 
+## For RealmMapFx, which draws in the same map units.
+func map_scale() -> float:
+	return _scale()
+
+
+func map_origin() -> Vector2:
+	return _origin()
+
+
 ## Shows `town` in the middle of the view (as far as the map's edges allow).
 func focus_town(town: int) -> void:
+	_focus = town
+	if _framed or _return_left > 0.0:
+		# The view goes there once the replay is over.
+		_rest_center = RealmMap.position(town)
+		return
 	center = RealmMap.position(town)
 	_clamp_center()
 	queue_redraw()
@@ -146,6 +357,7 @@ func focus_town(town: int) -> void:
 func zoom_at(view_position: Vector2, factor: float) -> void:
 	if _scale() <= 0.0:
 		return
+	_return_left = 0.0
 	var point := (view_position - _origin()) / _scale()
 	zoom = clampf(zoom * factor, MIN_ZOOM, MAX_ZOOM)
 	center = point - (view_position - size * 0.5) / _scale()
@@ -156,6 +368,7 @@ func zoom_at(view_position: Vector2, factor: float) -> void:
 func pan(view_relative: Vector2) -> void:
 	if _scale() <= 0.0:
 		return
+	_return_left = 0.0
 	center -= view_relative / _scale()
 	_clamp_center()
 	queue_redraw()
@@ -203,6 +416,11 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	var press: bool = (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT) \
 			or event is InputEventScreenTouch
+	if is_replaying():
+		if press and event.pressed:
+			end_replay()
+			accept_event()
+		return
 	if press and event.pressed:
 		_pressing = true
 		_dragging = false
@@ -229,14 +447,20 @@ func _draw() -> void:
 	if realm == null or not realm.active:
 		return
 	draw_set_transform(_origin(), 0.0, Vector2.ONE * _scale())
-	draw_texture_rect(_territory_texture(), Rect2(Vector2.ZERO, RealmMap.MAP_SIZE), false)
+	_draw_scenery()
+	if is_replaying() and not _flips.is_empty():
+		_draw_captured_land()
+	else:
+		draw_texture_rect(_territory_texture(), Rect2(Vector2.ZERO, RealmMap.MAP_SIZE), false)
 	for road in RealmMap.roads():
 		_draw_road(RealmMap.position(road.x), RealmMap.position(road.y))
-	_draw_reach()
-	for force in realm.forces:
-		_draw_order(force)
-	for army in realm.armies:
-		_draw_threat(army)
+	# New orders wait until the replay is over.
+	if not is_replaying():
+		_draw_reach()
+		for force in realm.forces:
+			_draw_order(force)
+		for army in realm.armies:
+			_draw_threat(army)
 	for town in realm.towns:
 		_draw_town(town)
 	for town in realm.towns:
@@ -245,6 +469,9 @@ func _draw() -> void:
 	# Names and numbers last, so army flags never hide a town's name.
 	for town in realm.towns:
 		_draw_town_labels(town)
+	if is_replaying():
+		_draw_marches()
+		_draw_capture_flags()
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -254,7 +481,13 @@ func _territory_texture() -> ImageTexture:
 	if _territory != null and key == _territory_key:
 		return _territory
 	_territory_key = key
-	var cells := Vector2i((RealmMap.MAP_SIZE / TERRITORY_CELL).ceil())
+	_territory = _land_texture(_owners(), false)
+	return _territory
+
+
+static func _nearest_towns(cells: Vector2i) -> PackedInt32Array:
+	if not _nearest.is_empty():
+		return _nearest
 	var owner := PackedInt32Array()
 	owner.resize(cells.x * cells.y)
 	owner.fill(-1)
@@ -273,13 +506,25 @@ func _territory_texture() -> ImageTexture:
 				if distance < nearest[index]:
 					nearest[index] = distance
 					owner[index] = town
+	_nearest = owner
+	return _nearest
+
+
+## The land in the colors of `owners` (by town). During a replay the towns changing hands are left
+## out, or with `only_flips` drawn alone.
+func _land_texture(owners: Array[StringName], only_flips: bool) -> ImageTexture:
+	var cells := Vector2i((RealmMap.MAP_SIZE / TERRITORY_CELL).ceil())
+	var owner := _nearest_towns(cells)
 	var image := Image.create(cells.x, cells.y, false, Image.FORMAT_RGBA8)
 	for y in cells.y:
 		for x in cells.x:
 			var town := owner[y * cells.x + x]
 			if town < 0:
 				continue
-			var color := realm.owner_color(realm.towns[town], player_color)
+			var color := _owner_color(owners[town])
+			if _flips.has(town) != only_flips:
+				image.set_pixel(x, y, Color(color, 0.0))
+				continue
 			var point := (Vector2(x, y) + Vector2(0.5, 0.5)) * TERRITORY_CELL
 			var fade := clampf((TERRITORY_REACH - point.distance_to(RealmMap.position(town))) / TERRITORY_FADE, 0.0, 1.0)
 			var border := false
@@ -288,15 +533,24 @@ func _territory_texture() -> ImageTexture:
 				if other.x < 0 or other.y < 0 or other.x >= cells.x or other.y >= cells.y:
 					continue
 				var next := owner[other.y * cells.x + other.x]
-				if next >= 0 and realm.towns[next].owner != realm.towns[town].owner:
+				if next >= 0 and owners[next] != owners[town]:
 					border = true
 					break
 			image.set_pixel(x, y, Color(color.darkened(0.25), BORDER_ALPHA * fade) if border
 					else Color(color, TERRITORY_ALPHA * fade))
 	# Smoothed here: the view draws pixel art with nearest filtering.
 	image.resize(cells.x * TERRITORY_SMOOTH, cells.y * TERRITORY_SMOOTH, Image.INTERPOLATE_BILINEAR)
-	_territory = ImageTexture.create_from_image(image)
-	return _territory
+	return ImageTexture.create_from_image(image)
+
+
+func _draw_scenery() -> void:
+	var season := Seasons.of(turn)
+	draw_rect(Rect2(-PAD * 8.0, RealmMap.MAP_SIZE + PAD * 16.0), GROUND_TINTS[season])
+	for entry in RealmScenery.pieces():
+		var art := RealmScenery.texture(entry.piece, season)
+		if art != null:
+			var drawn := art.get_size() * ART_SCALE
+			draw_texture_rect(art, Rect2(entry.pos - Vector2(drawn.x * 0.5, drawn.y), drawn), false)
 
 
 func _draw_parchment() -> void:
@@ -381,7 +635,7 @@ func _draw_reach() -> void:
 
 func _draw_town(town: Realm.Town) -> void:
 	var center := RealmMap.position(town.id)
-	var banner := realm.owner_color(town, player_color)
+	var banner := _shown_color(town)
 	if town.id == selected_town:
 		draw_arc(center, 34.0, 0.0, TAU, 40, SELECTED_COLOR, 4.0)
 	var art_scale := CAPITAL_SCALE if town.is_capital() else ART_SCALE
@@ -400,7 +654,7 @@ func _draw_town(town: Realm.Town) -> void:
 
 func _draw_town_labels(town: Realm.Town) -> void:
 	var center := RealmMap.position(town.id)
-	var banner := realm.owner_color(town, player_color)
+	var banner := _shown_color(town)
 	var font := ThemeDB.fallback_font
 	var label := ("♛ " if town.is_capital() else "") + town.name
 	var in_bloc := town.owner != Realm.PLAYER and realm.diplomacy.in_bloc(town.owner)
@@ -447,7 +701,7 @@ func _text(font: Font, at: Vector2, text: String, font_size: int, color: Color) 
 ## light plate above the town to the right, so they stand out from the map; the selected army's flag
 ## glows, an army with an order has its flag outlined in the order's color.
 func _draw_forces(town_id: int) -> void:
-	var here := realm.forces_at(town_id)
+	var here := realm.forces_at(town_id).filter(func(force: Realm.Force) -> bool: return not _is_marching(force))
 	if here.is_empty():
 		return
 	var base := RealmMap.position(town_id) + Vector2(20, -30)
@@ -475,15 +729,17 @@ func _draw_forces(town_id: int) -> void:
 
 ## One flag per enemy army in the town, above it to the left, in its nation's color, pointing left.
 func _draw_armies(town_id: int) -> void:
-	var here := realm.armies_at(town_id)
+	var here := realm.armies_at(town_id).filter(func(army: NationArmy) -> bool: return not _is_marching(army))
 	var base := RealmMap.position(town_id) + Vector2(-18, -30)
 	for i in here.size():
-		var army: NationArmy = here[i]
-		var foot := base - Vector2(i * 14.0, 0.0)
-		var top := foot - Vector2(0, 26)
-		draw_line(foot, top, Color(0.25, 0.17, 0.1), 2.0)
-		var cloth := PackedVector2Array([top, top + Vector2(-16, 5), top + Vector2(0, 11)])
-		draw_colored_polygon(cloth, realm.nations[army.nation].color)
-		var border := ENEMY_ATTACK_COLOR if army.has_target() else Color(0.2, 0.12, 0.08)
-		draw_polyline(PackedVector2Array([top, top + Vector2(-16, 5), top + Vector2(0, 11), top]), border,
-				3.0 if army.has_target() else 1.0)
+		_draw_pennant(base - Vector2(i * 14.0, 0.0), here[i])
+
+
+func _draw_pennant(foot: Vector2, army: NationArmy) -> void:
+	var top := foot - Vector2(0, 26)
+	draw_line(foot, top, Color(0.25, 0.17, 0.1), 2.0)
+	var cloth := PackedVector2Array([top, top + Vector2(-16, 5), top + Vector2(0, 11)])
+	draw_colored_polygon(cloth, realm.nations[army.nation].color)
+	var border := ENEMY_ATTACK_COLOR if army.has_target() else Color(0.2, 0.12, 0.08)
+	draw_polyline(PackedVector2Array([top, top + Vector2(-16, 5), top + Vector2(0, 11), top]), border,
+			3.0 if army.has_target() else 1.0)

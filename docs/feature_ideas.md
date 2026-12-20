@@ -200,5 +200,5 @@ Chi tiết ở GDD §48.
 |---|---|---|
 | M22a | Pháo hoa khi xây xong, sản lượng bay lên, đặt đất nảy, dân làng theo lòng dân | xong (PR #85) |
 | M22b | Tỉ thí: né / đỡ / phản đòn, đối thủ khác nhau | xong (PR #86) |
-| M22c | Trận đánh (kỹ năng tướng, rung, cờ, nhạc dồn dập) và bản đồ Thiên hạ (cờ đi dần, chiếm thành, đoàn buôn, mùa) | phần trận đánh xong, chờ duyệt |
+| M22c | Trận đánh (kỹ năng tướng, rung, cờ, nhạc dồn dập) và bản đồ Thiên hạ (cờ đi dần, chiếm thành, đoàn buôn, mùa) | phần trận đánh đã merge (PR #87), phần bản đồ xong, chờ duyệt |
 | M22d | Giao diện mượt, âm thanh theo mùa và công trình | dự kiến |
