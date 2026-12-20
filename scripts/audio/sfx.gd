@@ -17,7 +17,7 @@ const EFFECTS: Array[StringName] = [&"click", &"open", &"error", &"place_land", 
 		&"clash_3", &"horn", &"general_fallen", &"stratagem",
 		&"firework_up", &"firework", &"collect"]
 ## Looping music, and the short pieces played once (`sting`).
-const MUSIC: Array[StringName] = [&"menu", &"kingdom", &"battle", &"expedition"]
+const MUSIC: Array[StringName] = [&"menu", &"kingdom", &"battle", &"battle_tense", &"expedition"]
 const STINGS: Array[StringName] = [&"victory", &"defeat"]
 
 

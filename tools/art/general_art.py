@@ -1,4 +1,4 @@
-"""Generals (M16g, redrawn in M18h): the mounted commander for the battlefield (40×40) and the
+"""Generals (M16g, redrawn in M18h): the mounted commander for the battlefield (40×51) and the
 general on foot for the spar mini game (32×36), OFFICER_FRAMES frames per state, by tier
 (OFFICER_TIERS: 1–2★ leather, 3–4★ iron lamellar, 5–6★ gilded) and worn weapon
 (GENERAL_WEAPONS). Called by generate.py.
@@ -15,10 +15,27 @@ from battle_art import (ACCENT, ACCENT_DARK, C, GENERAL_WEAPONS, HAIR, HAIR_DARK
 from pixel import Canvas, hex_color
 
 MOUNTED = 40
+# Extra rows above the 40×40 drawing, so feathers and raised weapons are not cut off by the
+# frame's top.
+HEADROOM = 11
 FOOT_W, FOOT_H = 32, 36
 LIPS = hex_color("c8503c")
 # The column of each weapon's shaft (general_weapon), where the hand closes.
 SHAFT = {"": 2, "dao": 1, "thuong": 2, "kiem": 2, "kich": 2, "chuy": 3}
+
+
+class RiderCanvas(Canvas):
+    """The mounted frame: drawn in 40×40 coordinates, `shift` rows lower on a taller canvas."""
+
+    def __init__(self):
+        super().__init__(MOUNTED, MOUNTED + HEADROOM)
+        self.shift = HEADROOM
+
+    def px(self, x: int, y: int, color) -> None:
+        super().px(x, y + self.shift, color)
+
+    def paste(self, other: Canvas, x: int, y: int) -> None:
+        super().paste(other, x, y + self.shift)
 
 
 def line(c: Canvas, x0: int, y0: int, x1: int, y1: int, color, width: int = 1) -> None:
@@ -343,8 +360,8 @@ def barding(c: Canvas, bob: int, tier: int) -> None:
 
 
 def general_frame(state: str, frame: int, female: bool = False, weapon_type: str = "", tier: int = 3) -> tuple:
-    """The mounted commander (40×40), frame 0..OFFICER_FRAMES-1."""
-    c = Canvas(MOUNTED, MOUNTED)
+    """The mounted commander (40×51), frame 0..OFFICER_FRAMES-1."""
+    c = RiderCanvas()
     galloping = state == "walk"
     if galloping:
         legs, bob = GALLOP[frame], (0, 1, 0, -1)[frame]
@@ -383,6 +400,7 @@ def general_frame(state: str, frame: int, female: bool = False, weapon_type: str
     line(c, x0 + 6, top + 5, 31, 14 + bob + nod, C["belt"])
     if not behind:
         arm_and_weapon(c, shoulder, hand, weapon_type, frame, turned, sleeve)
+    c.shift = 0
     return split_layers(c)
 
 
@@ -443,7 +461,7 @@ def draw_all() -> None:
             for weapon_type in GENERAL_WEAPONS:
                 suffix = f"{gender}" + (f"_{weapon_type}" if weapon_type else "") + f"_t{tier}"
                 save_sheet(f"general_{suffix}", sheet(lambda s, f, fe=female, w=weapon_type, ti=tier:
-                                                      general_frame(s, f, fe, w, ti), MOUNTED, MOUNTED,
+                                                      general_frame(s, f, fe, w, ti), MOUNTED, MOUNTED + HEADROOM,
                                                       OFFICER_FRAMES))
                 save_sheet(f"general_foot_{suffix}", sheet(lambda s, f, fe=female, w=weapon_type, ti=tier:
                                                            general_foot_frame(s, f, fe, w, ti), FOOT_W, FOOT_H,

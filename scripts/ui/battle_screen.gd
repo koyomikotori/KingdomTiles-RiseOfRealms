@@ -10,7 +10,9 @@ extends Control
 signal finished(record: BattleRecord)
 
 ## Real seconds the result banner stays before `finished` is emitted.
-const RESULT_DELAY := 1.6
+const RESULT_DELAY := 2.0
+## The music turns urgent once a side has less than this share of its soldiers still fighting (M22c).
+const TENSE_SHARE := 0.4
 ## Terrain / weather icons in the top bar (M21b).
 const FIELD_ICON_SIZE := 28
 const FIELD_GAP := 24
@@ -25,6 +27,8 @@ var _playback: BattlePlayback
 ## The battle side controlled by the player, drawn on the left.
 var _player_side := BattleRecord.DEFENDER
 var _view: BattleView
+var _cut_in: SkillCutIn
+var _tense := false
 var _info_panels: Array[BattleInfoPanel] = []
 var _time_label: Label
 var _pause_button: Button
@@ -46,7 +50,7 @@ var _flank_button: Button
 ## The general's skill (M20d), hidden when the side has none.
 var _skill_button: Button
 const SWAP_ROWS: Array = [[UnitData.Row.FRONT, UnitData.Row.MIDDLE], [UnitData.Row.MIDDLE, UnitData.Row.BACK]]
-const SWAP_TEXTS: Array[String] = ["Tiền ↔ Trung (phím Q)", "Trung ↔ Hậu (phím W)"]
+const SWAP_TEXTS: Array[String] = ["Tiền ↔ Trung (Q)", "Trung ↔ Hậu (W)"]
 const SWAP_KEYS: Array[Key] = [KEY_Q, KEY_W]
 
 
@@ -110,9 +114,18 @@ func hide_retreat() -> void:
 func _process(delta: float) -> void:
 	if _playback == null:
 		return
-	var events := _playback.advance(delta)
-	var battle_delta := 0.0 if _playback.paused else delta * _playback.speed
+	# A general's skill holds the battle for a moment.
+	var held := _cut_in.is_playing()
+	_cut_in.advance(delta, _playback.speed)
+	var events: Array[Dictionary] = []
+	if not held:
+		events = _playback.advance(delta)
+	var battle_delta := 0.0 if _playback.paused or held else delta * _playback.speed
 	_view.update_view(battle_delta, events)
+	_view.position = _view.shake_offset(delta)
+	if not _tense and not _playback.is_finished() and is_tense(_playback.simulator.record):
+		_tense = true
+		Sfx.music(&"battle_tense")
 	_play_sounds(events, delta)
 	_show_stratagems(events, battle_delta)
 	_refresh_orders()
@@ -128,6 +141,19 @@ func _process(delta: float) -> void:
 			set_process(false)
 			finished.emit(_playback.simulator.record)
 			queue_free()
+
+
+## One side is close to breaking.
+static func is_tense(record: BattleRecord) -> bool:
+	for side in record.sides:
+		var start := 0
+		var fighting := 0
+		for unit in side.units:
+			start += unit.start_soldiers
+			fighting += unit.alive() if unit.is_active() else 0
+		if fighting < start * TENSE_SHARE:
+			return true
+	return false
 
 
 ## Sounds of the battle (M14a): one per simulator event, plus steel ringing now and then while the
@@ -151,7 +177,7 @@ func _play_sounds(events: Array[Dictionary], delta: float) -> void:
 				Sfx.play(&"stratagem")
 			&"skill":
 				Sfx.play(&"charge" if event.skill == GeneralSkill.CHARGE else &"horn", -2.0)
-	if _playback.paused or _playback.is_finished() or not _playback.simulator.is_melee_started():
+	if _playback.paused or _cut_in.is_playing() or _playback.is_finished() or not _playback.simulator.is_melee_started():
 		return
 	_clash_timer -= delta * sqrt(_playback.speed)
 	if _clash_timer <= 0.0:
@@ -238,11 +264,19 @@ func _build_middle(simulator: BattleSimulator) -> Control:
 		_info_panels.append(panel)
 	row.add_child(_info_column(_info_panels[0]))
 	_view = BattleView.new()
-	_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_view.size_flags_stretch_ratio = 8.0
+	# In a plain holder: a container would put a shaken view back in place.
+	var holder := Control.new()
+	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	holder.size_flags_stretch_ratio = 8.0
+	holder.clip_contents = true
 	_view.clip_contents = true
+	_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_view.setup(simulator, _player_side)
-	row.add_child(_view)
+	holder.add_child(_view)
+	row.add_child(holder)
+	_cut_in = SkillCutIn.new()
+	_cut_in.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_view.add_child(_cut_in)
 	row.add_child(_info_column(_info_panels[1]))
 	_result_label = Label.new()
 	_result_label.add_theme_font_size_override("font_size", 48)
@@ -269,8 +303,7 @@ func _build_middle(simulator: BattleSimulator) -> Control:
 func _show_stratagems(events: Array[Dictionary], battle_delta: float) -> void:
 	for event in events:
 		if event.type == &"skill":
-			var skill_side := _playback.simulator.record.sides[event.side]
-			_add_battle_line("Tướng %s dùng %s!" % [skill_side.general_name, GeneralSkill.skill_name(event.skill)])
+			_cut_in.show_skill(_playback.simulator.record.sides[event.side], event.side == _player_side)
 			continue
 		if event.type != &"stratagem":
 			continue
@@ -326,7 +359,7 @@ func _build_controls() -> Control:
 		var swap := _button(Touch.keys(SWAP_TEXTS[i]), _order_swap.bind(i))
 		_order_buttons.append(swap)
 		row.add_child(swap)
-	_flank_button = _button(Touch.keys("Đánh vòng (phím E)"), _order_flank)
+	_flank_button = _button(Touch.keys("Đánh vòng (E)"), _order_flank)
 	row.add_child(_flank_button)
 	_skill_button = _button("", _order_skill)
 	row.add_child(_skill_button)
@@ -408,14 +441,14 @@ func _refresh_orders() -> void:
 		button.text = Touch.keys(SWAP_TEXTS[i]) if wait <= 0.0 else "%s (%ds)" % [Touch.strip_key_hint(SWAP_TEXTS[i]), ceili(wait)]
 	var riders := simulator.flankers(_player_side).size()
 	_flank_button.disabled = locked or riders == 0
-	_flank_button.text = Touch.keys("Đánh vòng (phím E)") if riders == 0 else Touch.keys("Đánh vòng ×%d (phím E)" % riders)
+	_flank_button.text = Touch.keys("Đánh vòng (E)") if riders == 0 else Touch.keys("Đánh vòng ×%d (E)" % riders)
 	var skill := simulator.skill_of(_player_side)
 	var side := simulator.record.sides[_player_side]
 	_skill_button.visible = skill != &""
 	_skill_button.disabled = locked or not simulator.can_use_skill(_player_side)
-	_skill_button.text = Touch.keys("%s (phím R)" % GeneralSkill.skill_name(skill))
+	_skill_button.text = Touch.keys("%s (R)" % GeneralSkill.skill_name(skill))
 	if side.skill_uses > 1 and side.skill_count > 0 and not side.skill_used:
-		_skill_button.text = Touch.keys("%s (còn %d, phím R)" % [GeneralSkill.skill_name(skill), side.skill_uses - side.skill_count])
+		_skill_button.text = Touch.keys("%s ×%d (R)" % [GeneralSkill.skill_name(skill), side.skill_uses - side.skill_count])
 	if side.skill_used:
 		_skill_button.text = "%s (đã dùng)" % GeneralSkill.skill_name(skill)
 
@@ -426,6 +459,7 @@ func _on_skip() -> void:
 	_playback.simulator.skills_off = _player_side
 	_playback.simulator.player_side = BattleRecord.NO_SIDE
 	_playback.skip()
+	_cut_in.clear()
 	_view.snap_to_end()
 
 

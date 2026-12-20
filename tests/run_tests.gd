@@ -71,6 +71,7 @@ const TEST_FILES := [
 	"res://tests/test_m21f_loyalty.gd",
 	"res://tests/test_m21g_population.gd",
 	"res://tests/test_m22a_map_fx.gd",
+	"res://tests/test_m22c_battle_fx.gd",
 ]
 
 

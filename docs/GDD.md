@@ -1937,9 +1937,23 @@ Hiệu ứng, hoạt ảnh, âm thanh và tỉ thí mới. Không đổi luật 
 - **Phản đòn** mất sau đòn đánh kế tiếp, kể cả khi đánh trượt. Thanh tấn công viền vàng khi đang có phản đòn.
 - **Hiệu ứng:** khựng hình 0,09 giây và rung nhẹ khi chí mạng, bóng mờ khi né. Vùng trong của vòng màu xanh lam (đỡ được) hoặc đỏ (thương xuyên qua); chấm đỏ phía trên vòng đếm số đòn liên tiếp.
 
-### 48c Trận đánh và bản đồ Thiên hạ (M22c) — dự kiến
+### 48c Trận đánh và bản đồ Thiên hạ (M22c)
 
-- Chân dung tướng lướt qua khi dùng kỹ năng, rung nhẹ khi pháo nổ hoặc xung kích (tắt được trong Cài đặt), cờ quân đi dần trên đường, hiệu ứng khi chiếm thành.
+**Phần 1: trận đánh — đã làm**
+- **Vị trí chờ:** tướng đứng trước hàng đầu 45 px và luôn cách giữa sân ít nhất 80 px, nên hai tướng không còn lẫn sang quân địch lúc vào trận. Khi lao vào, tướng dừng ở giữa sân chờ địch tới.
+- **Dùng kỹ năng:** dải màu của phe quét ngang sân, có chân dung, tên kỹ năng và tên tướng, trận đánh khựng lại 1 giây (x2: 0,8; x4: 0,6). Cả tướng địch cũng vậy.
+- **Rung nhẹ** khi pháo nổ, kỵ binh xung kích, tướng ngã. Cài đặt "Rung màn hình" tắt được, tắt luôn phần rung ở tỉ thí.
+- **Cờ:** đội vỡ trận vứt cờ bỏ chạy, cờ nằm lại trên sân. Hết trận, bên thua chạy hết, bên thắng giương cờ reo hò.
+- **Đội Tinh nhuệ** mang cờ viền vàng suốt trận.
+- **Nhạc dồn dập** khi một bên còn dưới 40% quân đang chiến đấu.
+- **Sprite tướng cưỡi ngựa** cao 40×51 (trước 40×40), nên lông vũ trên mũ và vũ khí giơ cao không bị cắt; bỏ cờ hiệu vàng của tướng vì nó đè lên mặt.
+- Bỏ qua trận thì mọi hiệu ứng này cũng được bỏ qua.
+
+**Phần 2: bản đồ Thiên hạ — đã chốt, chưa làm**
+- Cờ quân đi dần trên đường sang trấn kế tiếp, khoảng 1 giây.
+- Chiếm thành: cờ cũ hạ, cờ mới kéo lên, màu lãnh thổ loang ra từ thành.
+- Trấn đang bị đánh hoặc nổi loạn có khói lửa.
+- Đoàn buôn đi lại giữa các nước hòa bình (vùng chiến tranh thì vắng), mây trôi, màu theo mùa.
 
 ### 48d Giao diện và âm thanh (M22d) — dự kiến
 

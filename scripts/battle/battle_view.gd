@@ -28,8 +28,13 @@ const FLANK_LANE_SPEED := 160.0
 const CHARGE_LEAD := 1.2
 ## Distance between the clash line and each unit's front figure.
 const CLASH_GAP := 22.0
+## Two generals fighting each other keep this far apart, so their horses do not overlap.
+const GUARD_DUEL_GAP := 92.0
 ## Before the charge, the front row stands this much further forward than the row behind it.
-const FRONT_ROW_LEAD := 130.0
+const FRONT_ROW_LEAD := 110.0
+## Before the charge nobody stands closer to the middle of the field than this, so the armies (and
+## the generals ahead of them) face each other across open ground.
+const HOME_GAP := 80.0
 ## How far each further rank stands behind the one in front.
 const RANK_GAP := 110.0
 const GRAVITY := 900.0
@@ -58,7 +63,7 @@ const LANE_SPEED := 70.0
 ## Screen-left side, screen-right side.
 const SIDE_COLORS: Array[Color] = [Color(0.4, 0.6, 1.0), Color(0.95, 0.4, 0.35)]
 ## How far ahead of the front row the commander's guard stands.
-const GENERAL_LEAD := 60.0
+const GENERAL_LEAD := 45.0
 ## The commander rides freely: lanes per battle-second while switching to an enemy's lane, and
 ## how close (in lanes' height) an enemy must be to count as straight ahead.
 const GUARD_LANE_SPEED := 180.0
@@ -116,6 +121,16 @@ const DUEL_GAP_SWING := 2.1
 const DUEL_LUNGE_SPEED := 1.6
 const DUEL_STRIKE_GAP := 2.8
 const DUEL_MOVE_SPEED := 320.0
+## M22c (GDD §48c). Screen shake: pixels for a cannon, a cavalry charge and a fallen general, dying
+## down over SHAKE_TIME real seconds.
+const SHAKE_CANNON := 5.0
+const SHAKE_CHARGE := 4.0
+const SHAKE_FALL := 8.0
+const SHAKE_TIME := 0.35
+## Flags dropped by broken units fall over in this long, and stay on the ground.
+const FLAG_FALL_TIME := 0.5
+const FLAG_HEIGHT := 18.0
+const ELITE_GOLD := Color(1.0, 0.82, 0.25)
 const GENERAL_KIND: StringName = &"general"
 const ADVISOR_KIND: StringName = &"advisor"
 
@@ -205,6 +220,12 @@ var _effects: Array[Effect] = []
 var _dust: Array[Dust] = []
 var _rings: Array[Burst] = []
 var _texts: Array[Burst] = []
+## Flags lying on the field: {"pos", "color", "facing", "age"} (M22c).
+var _fallen_flags: Array[Dictionary] = []
+var _shake := 0.0
+var _shake_left := 0.0
+## The battle is over and the losers have been sent running.
+var _ended := false
 var _clock := 0.0
 var _rng := RandomNumberGenerator.new()
 ## Lanes depend on this control's size, which is only known once it is laid out.
@@ -245,6 +266,12 @@ func update_view(battle_delta: float, new_events: Array[Dictionary]) -> void:
 	_clock += battle_delta
 	for event in new_events:
 		_spawn_effects(event)
+		_shake_for(event)
+	if _simulator.finished and not _ended:
+		_ended = true
+		_rout_losers()
+	for flag in _fallen_flags:
+		flag.age += battle_delta
 	for s in 2:
 		for view: UnitView in _views[s]:
 			if view.unit.is_general_guard:
@@ -289,6 +316,100 @@ func snap_to_end() -> void:
 					if figure.state == Figure.State.STAND:
 						figure.state = Figure.State.GONE
 	queue_redraw()
+
+
+# --- Shake, flags and the end (M22c) --------------------------------------------------------
+
+func _shake_for(event: Dictionary) -> void:
+	match event.type:
+		&"gun_volley":
+			if event.get("all_rows", false):
+				shake(SHAKE_CANNON)
+		&"charge":
+			var unit: BattleSide.Unit = _simulator.record.sides[event.side].units[event.unit]
+			if unit.data.is_cavalry or unit.is_flanking():
+				shake(SHAKE_CHARGE)
+		&"general_fallen":
+			shake(SHAKE_FALL)
+
+
+func shake(amount: float) -> void:
+	if GameSettings.screen_shake():
+		_shake = maxf(_shake if _shake_left > 0.0 else 0.0, amount)
+		_shake_left = SHAKE_TIME
+
+
+## How far the view is shaken right now; the battle screen moves the view by it.
+func shake_offset(real_delta: float) -> Vector2:
+	_shake_left = maxf(0.0, _shake_left - real_delta)
+	if _shake_left <= 0.0:
+		return Vector2.ZERO
+	var strength := _shake * _shake_left / SHAKE_TIME
+	return Vector2(sin(_shake_left * 95.0), cos(_shake_left * 75.0)) * strength
+
+
+## Whoever of the losing side still stands (a retreat, the time running out) drops everything too.
+func _rout_losers() -> void:
+	for view: UnitView in _views[1 - _simulator.record.winner]:
+		_flee(view)
+
+
+## Every figure still standing runs for its own edge, the unit's flag left behind.
+func _flee(view: UnitView) -> void:
+	var back := -_facing(view.screen_side)
+	var dropped := false
+	for figure in view.figures:
+		if figure.state != Figure.State.STAND:
+			continue
+		figure.state = Figure.State.FLEE
+		figure.pos = view.pos + figure.offset
+		figure.velocity = Vector2(back * _rng.randf_range(160, 220), 0)
+		if not dropped and not _is_duelist(view.unit):
+			dropped = true
+			_fallen_flags.append({"pos": figure.pos, "color": _clothes_color(view), "facing": -back, "age": 0.0})
+
+
+func _draw_fallen_flags() -> void:
+	for flag in _fallen_flags:
+		var t := minf(1.0, flag.age / FLAG_FALL_TIME)
+		draw_set_transform(flag.pos, float(flag.facing) * PI * 0.47 * t * t, Vector2.ONE)
+		draw_line(Vector2.ZERO, Vector2(0, -46), Color(0.25, 0.17, 0.1), 3.0)
+		_draw_pennant(Vector2(0, -46), float(flag.facing), flag.color, 0.0, false)
+	draw_set_transform(Vector2.ZERO)
+
+
+## A flag flying from `top` of its pole, waving by `wave` pixels; with a gold border for elites.
+func _draw_pennant(top: Vector2, facing: float, color: Color, wave: float, elite: bool) -> void:
+	var length := (26.0 if elite else 20.0) * facing
+	var flag := PackedVector2Array([top, top + Vector2(length * 0.5, wave), top + Vector2(length, -wave),
+			top + Vector2(length * (0.72 if elite else 1.0), 7.0 - wave * 0.5), top + Vector2(length, 14.0 - wave),
+			top + Vector2(length * 0.5, 14.0 + wave), top + Vector2(0, 14.0)])
+	draw_colored_polygon(flag, color)
+	flag.append(flag[0])
+	draw_polyline(flag, ELITE_GOLD if elite else Color(0.17, 0.11, 0.07), 2.5 if elite else 1.0)
+	if elite:
+		draw_circle(top + Vector2(0, -2), 3.0, ELITE_GOLD)
+
+
+## The unit's own flag: gold-bordered for elite squads all battle long, and raised by every unit of
+## the winners at the end.
+func _draw_unit_flag(view: UnitView, facing: float, cheering: bool) -> void:
+	var elite := is_elite(view.unit)
+	if not (elite or cheering) or view.unit.is_general_guard or _is_duelist(view.unit):
+		return
+	for figure in view.figures:
+		if figure.state != Figure.State.STAND:
+			continue
+		var foot := view.pos + figure.offset
+		var raise := absf(sin(_clock * 6.0 + figure.phase)) * 8.0 if cheering else 0.0
+		var top := Vector2(foot.x - 3.0 * SPRITE_SCALE * facing, foot.y - 18.0 * SPRITE_SCALE - FLAG_HEIGHT - raise)
+		draw_line(Vector2(top.x, foot.y - 8.0 * SPRITE_SCALE - raise), top, Color(0.25, 0.17, 0.1), 2.5)
+		_draw_pennant(top, facing, _clothes_color(view), sin(_clock * (7.0 if cheering else 4.0) + figure.phase) * 2.5, elite)
+		return
+
+
+static func is_elite(unit: BattleSide.Unit) -> bool:
+	return unit.level >= Experience.ELITE_LEVEL
 
 
 # --- Layout -------------------------------------------------------------------------------
@@ -362,9 +483,11 @@ func _home_x(view: UnitView) -> float:
 	if _is_in_side_zone(view.unit) or _is_duelist(view.unit):
 		x = zone * 0.5 + FIGURE_SPACING.x * (FIGURES_PER_ROW - 1) * 0.5
 	else:
-		x = zone + (FIGURES_PER_ROW * FIGURE_SPACING.x + (FRONT_ROW_LEAD if view.unit.shown_row() == UnitData.Row.FRONT else 0.0))
+		# The general's place is fixed first, HOME_GAP from the middle; the rows stand behind it.
+		var front := minf(zone + FIGURES_PER_ROW * FIGURE_SPACING.x + FRONT_ROW_LEAD, size.x * 0.5 - HOME_GAP - GENERAL_LEAD)
+		x = front if view.unit.shown_row() == UnitData.Row.FRONT else front - FRONT_ROW_LEAD
 		if view.unit.is_general_guard:
-			x += GENERAL_LEAD
+			x = front + GENERAL_LEAD
 	return x if view.screen_side == 0 else size.x - x
 
 
@@ -377,7 +500,13 @@ func _target_x(view: UnitView) -> float:
 		var center := size.x * 0.5 + (sin(_clock * DUEL_SWAY_SPEED) * DUEL_SWAY if _duelling() else 0.0)
 		return center - _facing(view.screen_side) * (_duel_gap() if _duelling() else CLASH_GAP)
 	if view.unit.is_general_guard and view.guard_target != null:
-		return view.guard_target.pos.x - _facing(view.screen_side) * CLASH_GAP * 2.0
+		if view.guard_target.guard_target == view:
+			return size.x * 0.5 - _facing(view.screen_side) * GUARD_DUEL_GAP * 0.5
+		var at := view.guard_target.pos.x - _facing(view.screen_side) * CLASH_GAP * 2.0
+		# Still running in: wait for the enemy at the middle instead of riding into their army.
+		if _simulator.time < BattleSimulator.CONTACT_TIME:
+			at = minf(at, size.x * 0.5 - CLASH_GAP) if view.screen_side == 0 else maxf(at, size.x * 0.5 + CLASH_GAP)
+		return at
 	if view.unit.is_flanking():
 		# Behind the enemy's rear, facing back at it.
 		var rear_x := zone_x_of(1 - view.screen_side)
@@ -486,11 +615,7 @@ func _update_figures(view: UnitView, delta: float) -> void:
 		standing[i].slot = _figure_offset(i - fallen, view.screen_side)
 	# Broken unit: everyone left runs for their own edge.
 	if view.unit.broken:
-		for figure in view.figures:
-			if figure.state == Figure.State.STAND:
-				figure.state = Figure.State.FLEE
-				figure.pos = view.pos + figure.offset
-				figure.velocity = Vector2(back * _rng.randf_range(160, 220), 0)
+		_flee(view)
 	for figure in view.figures:
 		match figure.state:
 			Figure.State.STAND:
@@ -726,6 +851,7 @@ func _draw() -> void:
 		draw_line(Vector2(x, _ground_top()), Vector2(x, size.y), ZONE_LINE_COLOR, 2.0)
 	if _simulator == null:
 		return
+	_draw_fallen_flags()
 	for s in 2:
 		_draw_advisor(s)
 	for s in 2:
@@ -937,10 +1063,9 @@ func _draw_unit(view: UnitView) -> void:
 			Figure.State.FLEE:
 				_draw_sprite(sprite_id, figure.pos, 0.0, -facing, &"walk", _frame(&"walk", figure.phase, sprite_id), 0.35,
 						figure_tints)
-	if view.unit.ally != null:
-		_draw_banner(view, facing, view.unit.ally.color, 18.0)
-	if leader != null:
-		_draw_banner(view, facing, Color(1.0, 0.82, 0.25), 44.0)
+	_draw_unit_flag(view, facing, cheering)
+	if view.unit.ally != null and not cheering:
+		_draw_banner(view, facing, view.unit.ally.color)
 
 
 ## The side's strategist (Advisors.assist) stands behind its army: fan raised while casting,
@@ -984,14 +1109,13 @@ func _draw_sprite(sprite_id: StringName, foot: Vector2, rotation: float, facing:
 			tints, darken)
 
 
-## A pennant on a pole above the unit's first standing figure: the lending clan's color for allies,
-## gold (and taller) for the commander's bodyguard.
-func _draw_banner(view: UnitView, facing: float, color: Color, height: float) -> void:
+## A pennant on a pole above the unit's first standing figure, in the lending clan's color.
+func _draw_banner(view: UnitView, facing: float, color: Color) -> void:
 	for figure in view.figures:
 		if figure.state != Figure.State.STAND:
 			continue
 		var foot := view.pos + figure.offset
-		var top := foot.y - 20.0 * SPRITE_SCALE - height
+		var top := foot.y - 20.0 * SPRITE_SCALE - 18.0
 		var pole_x := foot.x - 3.0 * SPRITE_SCALE * facing
 		draw_line(Vector2(pole_x, foot.y - 15.0 * SPRITE_SCALE), Vector2(pole_x, top), Color(0.25, 0.17, 0.1), 2.0)
 		var flag := PackedVector2Array([Vector2(pole_x, top), Vector2(pole_x + 16.0 * facing, top + 5.0),

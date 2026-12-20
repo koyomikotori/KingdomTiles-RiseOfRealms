@@ -52,6 +52,7 @@ func test_key_hints_drop_in_touch_mode() -> void:
 	check_eq(Touch.strip_key_hint("Đóng (Esc)"), "Đóng", "Esc hint dropped")
 	check_eq(Touch.strip_key_hint("Kết thúc lượt (Enter)"), "Kết thúc lượt", "Enter hint dropped")
 	check_eq(Touch.strip_key_hint("Xem người khác (phím ← →)"), "Xem người khác", "Arrow hint dropped")
+	check_eq(Touch.strip_key_hint("Đánh vòng ×2 (E)"), "Đánh vòng ×2", "Letter hint dropped")
 	check_eq(Touch.strip_key_hint("Làm mới (còn 3 lần)"), "Làm mới (còn 3 lần)", "Other brackets kept")
 	var was := Touch.active
 	Touch.active = false

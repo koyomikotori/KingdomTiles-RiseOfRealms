@@ -136,6 +136,8 @@ var units: Array[Unit] = []
 ## stars pick its tier and the 5–6★ aura, M16g).
 var general_name := ""
 var general_look: OfficerLook
+## The general in person, for the portrait (M22c).
+var general_officer: General
 var general_stars := 1
 ## Set by the simulator when the commander's bodyguard broke or died.
 var general_fallen := false

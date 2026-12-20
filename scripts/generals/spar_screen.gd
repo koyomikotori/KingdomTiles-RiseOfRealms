@@ -245,7 +245,7 @@ func _strike() -> void:
 		_rival_shift = Vector2(-KNOCK_SHIFT * (2.0 if grade == Spar.Grade.PERFECT else 1.0), 0)
 		if grade == Spar.Grade.PERFECT:
 			_stop = HIT_STOP
-			_shake = SHAKE_TIME
+			_shake = SHAKE_TIME if GameSettings.screen_shake() else 0.0
 		if hit.counter:
 			_popup("Phản đòn!", COUNTER_COLOR, _rival_foot() + Vector2(0, -ART_SCALE * 40 - 34))
 		_popup("%s −%d" % [Spar.GRADE_NAMES[grade], hit.damage], PERFECT_COLOR if grade == Spar.Grade.PERFECT else GOOD_COLOR,
