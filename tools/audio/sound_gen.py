@@ -205,6 +205,9 @@ def effects() -> dict:
     roll = [(drum(0.3, 110, 50, 12), 0.05 * k, 0.25 + 0.035 * k) for k in range(14)]
     chord = [(tone("square", n, 1.6, 2.2, 0.3), 0.75 + 0.03 * i, 0.4) for i, n in enumerate((62, 69, 74, 78, 81))]
     s["reveal"] = mix(*roll, (drum(0.7, 120, 40, 5), 0.75, 1.0), (metal(1.8, 1300, 2.5), 0.75, 0.35), *chord)
+    # M23b: land that matches its neighbors, one note higher each time (pentatonic).
+    for k, n in enumerate((74, 76, 79, 81, 83, 86)):
+        s[f"match_{k + 1}"] = pluck(n, 0.45, 7.0)
     s["star"] = mix((metal(0.5, 1900, 9), 0, 0.7), (tone("triangle", 93, 0.35, 9), 0, 0.6))
     fanfare = ((0, 0.16, 74), (0.16, 0.16, 78), (0.32, 0.16, 81), (0.5, 1.0, 86))
     s["rank_up"] = mix((metal(2.0, 200, 2.0), 0, 0.7), *[(tone("square", n, l + 0.2, 4, 0.3), t, 0.6) for t, l, n in fanfare],

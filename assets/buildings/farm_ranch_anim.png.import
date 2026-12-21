@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://23nbn476u88e"
-path="res://.godot/imported/steppe.png-d1aced4017d374081ec18fe2ee1b19b8.ctex"
+uid="uid://qjjwyb2kvaek"
+path="res://.godot/imported/farm_ranch_anim.png-23a5464a0f9c0122846984fa015e5bc9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/tiles/steppe.png"
-dest_files=["res://.godot/imported/steppe.png-d1aced4017d374081ec18fe2ee1b19b8.ctex"]
+source_file="res://assets/buildings/farm_ranch_anim.png"
+dest_files=["res://.godot/imported/farm_ranch_anim.png-23a5464a0f9c0122846984fa015e5bc9.ctex"]
 
 [params]
 

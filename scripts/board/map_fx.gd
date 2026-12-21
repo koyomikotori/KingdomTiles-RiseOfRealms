@@ -29,6 +29,11 @@ const GAIN_TIME := 1.7
 const GAIN_STAGGER := 0.06
 const GAIN_RISE := 30.0
 
+## Land matches (M23b) come up once the land has fallen, one after the other, on rising notes.
+const MATCH_DELAY := 0.25
+const MATCH_STAGGER := 0.11
+const MATCH_NOTES := 6
+
 const DROP_TIME := 0.2
 const DROP_STAGGER := 0.04
 const DROP_HEIGHT := 16.0
@@ -81,6 +86,8 @@ class Gain:
 	var amount := 0
 	## Rows above the building (a farm by a lake makes two things).
 	var row := 0
+	## Which note it plays as it appears (land matches, 1 up); 0 = none.
+	var note := 0
 	var age := 0.0
 
 
@@ -203,6 +210,41 @@ func show_gains(board: BoardData, entries: Array[Dictionary]) -> void:
 		sounds.append(&"collect")
 
 
+## What a land piece paid at once: +N over each cell with matching edges, then the region's sum in
+## its middle, with fireworks when the region is a new one.
+func show_match(reward: LandMatch.Reward) -> void:
+	var per_cell: Dictionary[Vector2i, int] = {}
+	for edge in reward.edges:
+		per_cell[edge.cell] = per_cell.get(edge.cell, 0) + LandMatch.EDGE_AMOUNT
+	var note := 0
+	for coord in per_cell:
+		note += 1
+		_match_gain(coord, reward.resource_at(coord), per_cell[coord], note)
+	for terrain_id in reward.regions:
+		var cells: Array = reward.regions[terrain_id]
+		note += 1
+		var middle: Vector2i = LandMatch.middle_of(cells)
+		var gain := _match_gain(middle, LandMatch.RESOURCES[terrain_id], cells.size() * LandMatch.REGION_CELL_AMOUNT, note)
+		if cells.size() >= Economy.REGION_SIZE * Economy.REGION_SIZE:
+			var show := Show.new()
+			# Over the region's top edge: the sum floats in its middle.
+			show.origin = Vector2i(middle.x, cells.reduce(func(top: int, coord: Vector2i) -> int: return mini(top, coord.y), middle.y))
+			show.text = "%s!" % Economy.REGION_NAMES[terrain_id]
+			show.age = gain.age
+			shows.append(show)
+
+
+func _match_gain(coord: Vector2i, resource_id: StringName, amount: int, note: int) -> Gain:
+	var gain := Gain.new()
+	gain.origin = coord
+	gain.resource_id = resource_id
+	gain.amount = amount
+	gain.note = note
+	gain.age = -MATCH_DELAY - (note - 1) * MATCH_STAGGER
+	gains.append(gain)
+	return gain
+
+
 ## Land just placed at `coords` falls into place (lakes and mountains were there before).
 func drop(board: BoardData, coords: Array[Vector2i]) -> void:
 	for coord in coords:
@@ -286,6 +328,8 @@ func update(delta: float) -> void:
 		spark.pos += spark.velocity * delta
 	sparks = sparks.filter(func(spark: Spark) -> bool: return spark.age < spark.life)
 	for gain in gains:
+		if gain.note > 0 and gain.age < 0.0 and gain.age + delta >= 0.0:
+			sounds.append(StringName("match_%d" % mini(gain.note, MATCH_NOTES)))
 		gain.age += delta
 	gains = gains.filter(func(gain: Gain) -> bool: return gain.age < GAIN_TIME)
 	for piece in drops:

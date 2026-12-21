@@ -419,6 +419,7 @@ func expand(direction: Vector2i, amount: int) -> void:
 		cell.building_upgrading = old.building_upgrading
 		cell.occupied = old.occupied
 		cell.disabled_turns = old.disabled_turns
+		cell.region_paid = old.region_paid
 	resized.emit(shift)
 
 
@@ -432,8 +433,13 @@ func to_save() -> Dictionary:
 			cells.append({"x": cell.coord.x, "y": cell.coord.y, "terrain": String(cell.terrain_id), "owned": cell.owned,
 					"key": cell.is_key, "building": String(cell.building_id),
 					"origin": [cell.building_origin.x, cell.building_origin.y], "level": cell.building_level,
-					"turns": cell.building_turns, "upgrading": cell.building_upgrading, "disabled": cell.disabled_turns})
+					"turns": cell.building_turns, "upgrading": cell.building_upgrading, "disabled": cell.disabled_turns,
+					"region_paid": cell.region_paid})
 	return {"width": width, "height": height, "cells": cells, "feature_seed": feature_seed}
+
+
+## Horse ranches of saves from before M23a: a farm of the same level now.
+const OLD_RANCH: StringName = &"horse_ranch"
 
 
 static func from_save(data: Dictionary) -> BoardData:
@@ -442,16 +448,20 @@ static func from_save(data: Dictionary) -> BoardData:
 		var cell := board.get_cell(Vector2i(int(entry.x), int(entry.y)))
 		if cell == null:
 			continue
-		cell.terrain_id = StringName(entry.terrain)
+		cell.terrain_id = TerrainData.saved_id(StringName(entry.terrain), bool(entry.key))
 		cell.owned = bool(entry.owned)
 		cell.is_key = bool(entry.key)
 		cell.building_id = StringName(entry.building)
+		if cell.building_id == OLD_RANCH:
+			cell.building_id = &"farm"
+			cell.terrain_id = &"farmland"
 		cell.building_origin = Vector2i(int(entry.origin[0]), int(entry.origin[1]))
 		cell.building_level = int(entry.level)
 		# Saves from before M12d have no construction: everything there is finished.
 		cell.building_turns = int(entry.get("turns", 0))
 		cell.building_upgrading = bool(entry.get("upgrading", false))
 		cell.disabled_turns = int(entry.get("disabled", 0))
+		cell.region_paid = bool(entry.get("region_paid", false))
 	board.feature_seed = int(data.get("feature_seed", 0))
 	return board
 

@@ -61,5 +61,5 @@ static func from_save(data: Dictionary) -> LandPiece:
 		cells.append(Vector2i(int(cell[0]), int(cell[1])))
 	var terrain_ids: Array[StringName] = []
 	for terrain_name: String in data.terrains:
-		terrain_ids.append(StringName(terrain_name))
+		terrain_ids.append(TerrainData.saved_id(StringName(terrain_name), terrain_ids.size() == int(data.key)))
 	return LandPiece.new(StringName(data.shape), cells, terrain_ids, int(data.key))

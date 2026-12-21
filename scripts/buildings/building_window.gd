@@ -164,7 +164,12 @@ func _upgrade_pause() -> String:
 func _title() -> String:
 	if _is_castle:
 		return "Thành chính cấp %d" % _state.castle_level
-	return _building.display_name if _building != null else "Công trình"
+	return _name() if _building != null else "Công trình"
+
+
+## What it is called at its present level.
+func _name() -> String:
+	return _building.name_at(_state.board.get_building_level(_origin))
 
 
 ## Where the tab titled `title` sits on screen (empty if there is none), for the tutorial (M18a).
@@ -271,6 +276,8 @@ func _fill_building_effects(view: RequirementView, cell: CellData, level: int, n
 			or not unlocked.is_empty() or waiting > 0
 	if has_effects:
 		view.header("Cấp %d nhận được" % level if next else "Tác dụng")
+	if next and level == _building.grown_level:
+		view.gain("Trở thành %s" % _building.grown_name)
 	if not produced.is_empty():
 		view.amounts("Mỗi lượt:", produced, true)
 		if not next and _building.field_resource != &"":
@@ -413,7 +420,7 @@ func _ask(action: Action) -> void:
 						"Nâng cấp", _do.bind(action))
 			else:
 				var cell := _state.board.get_cell(_origin)
-				ConfirmWindow.ask(self, "Nâng cấp", "Nâng %s lên cấp %d?" % [_building.display_name, cell.building_level + 1],
+				ConfirmWindow.ask(self, "Nâng cấp", "Nâng %s lên cấp %d?" % [_name(), cell.building_level + 1],
 						func(view: RequirementView) -> void:
 							view.costs(_state.building_upgrade_cost(_origin), _state.stockpile, "Chi phí:")
 							view.line(&"time", "Xong sau %d lượt%s" % [_state.building_upgrade_turns(_origin), _upgrade_pause()])
@@ -430,7 +437,7 @@ func _ask(action: Action) -> void:
 					"Hủy nâng cấp", _do.bind(action), true)
 		Action.DEMOLISH:
 			var refund := _state.demolish_refund(_building.building_id)
-			ConfirmWindow.ask(self, "Phá hủy", "Phá hủy %s?" % (_building.display_name + (" đang xây" if _turns_left() > 0 else "")),
+			ConfirmWindow.ask(self, "Phá hủy", "Phá hủy %s?" % (_name() + (" đang xây" if _turns_left() > 0 else "")),
 					func(view: RequirementView) -> void:
 						view.amounts("Hoàn lại:", refund, true)
 						view.requirement("Không thể hoàn tác", false),
@@ -447,21 +454,21 @@ func _do(action: Action) -> void:
 				close()
 			elif not _is_castle and _state.upgrade_building(_origin) == KingdomState.UpgradeResult.OK:
 				Sfx.play(&"build")
-				construction_started.emit("Bắt đầu nâng %s lên cấp %d, xong sau %d lượt." % [_building.display_name,
+				construction_started.emit("Bắt đầu nâng %s lên cấp %d, xong sau %d lượt." % [_name(),
 						_state.board.get_building_level(_origin) + 1, _turns_left()])
 				close()
 			else:
 				_refresh()
 		Action.CANCEL_UPGRADE:
 			var refund := _state.cancel_castle_upgrade() if _is_castle else _state.cancel_upgrade(_origin)
-			demolished.emit("Đã hủy nâng cấp %s" % ("thành chính" if _is_castle else _building.display_name), refund)
+			demolished.emit("Đã hủy nâng cấp %s" % ("thành chính" if _is_castle else _name()), refund)
 			close()
 		Action.MOVE:
 			move_requested.emit(_origin)
 			close()
 		Action.DEMOLISH:
 			Sfx.play(&"demolish")
-			demolished.emit("Đã phá hủy %s" % _building.display_name, _state.demolish(_origin))
+			demolished.emit("Đã phá hủy %s" % _name(), _state.demolish(_origin))
 			close()
 
 

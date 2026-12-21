@@ -27,13 +27,14 @@ const PAGES := [
 	]],
 	["Đất đai", [
 		"# Mảnh đất",
-		"Mỗi lượt bạn nhận 3 mảnh đất hình khối (kiểu Tetris). Mảnh không xoay được; mảnh chưa đặt sẽ bị bỏ khi hết lượt.",
-		"Mỗi mùa 3 lượt (Xuân, Hạ, Thu, Đông) đổi loại đất hay ra trong mảnh và sản lượng nông trại (thu +25%, đông −25%). Lấp kín 3×3 ô cùng loại ruộng / rừng / đồi thành một Vùng: công trình khai thác trong vùng +25%. Hồ (Bến cá, nông trại cạnh hồ thêm lương thực) và núi (mỏ cạnh núi thêm khoáng sản) có sẵn trên bản đồ; thảo nguyên nuôi ngựa ở Trại ngựa.",
+		"Mỗi lượt bạn nhận 3 mảnh đất hình khối (kiểu Tetris). Mảnh không xoay được; mảnh chưa đặt sẽ đổi ra tài nguyên khi hết lượt (mỗi ô ruộng, rừng, đồi được 1).",
+		"Mỗi cạnh của mảnh chạm đất cùng loại cho ngay 1 tài nguyên loại đó. Lấp kín 3×3 ô cùng loại thì mỗi ô của vùng cho thêm 2, một lần duy nhất.",
+		"Mỗi mùa 3 lượt (Xuân, Hạ, Thu, Đông) đổi loại đất hay ra trong mảnh và sản lượng nông trại (thu +25%, đông −25%). Lấp kín 3×3 ô cùng loại ruộng / rừng / đồi thành một Vùng: công trình khai thác trong vùng +25%. Hồ (Bến cá, nông trại cạnh hồ thêm lương thực) và núi (mỏ cạnh núi thêm khoáng sản) có sẵn trên bản đồ.",
 		"Thành chính cấp 2 cho xem trước 1 mảnh của lượt sau, cấp 3 xem 2 mảnh, cấp 4 xem cả 3 mảnh và mở ô Giữ (phím H: cất một mảnh sang lượt sau, giữ bao lâu cũng được).",
 		"Mảnh phải chạm cạnh lãnh thổ của bạn, hoặc đặt đè lên đất cũ. Đặt đè sẽ thay địa hình ô đó, nhưng không đè được lên thành chính và công trình.",
 		"# Địa hình",
 		"Cỏ: đất trống để xây. Ruộng: lương thực. Rừng: gỗ. Đồi đá: đá.",
-		"Đất tự nó không cho tài nguyên: xây Nông trại trên ruộng, Xưởng gỗ trên rừng, Mỏ trên đồi đá. Mỗi ô cùng loại đất còn trống kề bên công trình cho thêm tài nguyên, nên hãy gom đất cùng loại quanh công trình.",
+		"Đất tự nó không cho tài nguyên: xây Nông trại trên ruộng (cấp 3 thành Trang trại, nuôi thêm ngựa), Xưởng gỗ trên rừng, Mỏ trên đồi đá. Mỗi ô cùng loại đất còn trống kề bên công trình cho thêm tài nguyên, nên hãy gom đất cùng loại quanh công trình.",
 		"Ô có dấu ◆ là ô quý: công trình trên đó làm ra gấp đôi, ô ◆ kề bên cho thêm nhiều hơn. Đặt đè lên sẽ mất nó.",
 	]],
 	["Xây dựng", [

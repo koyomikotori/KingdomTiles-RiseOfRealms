@@ -12,7 +12,7 @@ const BIRD_DB := -12.0
 ## Building id -> what is heard near it.
 const NEAR: Dictionary[StringName, StringName] = {&"forge": &"near_forge", &"arsenal": &"near_forge",
 		&"lumber_mill": &"near_mill", &"market": &"near_market", &"temple": &"near_temple",
-		&"grand_temple": &"near_temple", &"horse_ranch": &"near_horse", &"war_stable": &"near_horse",
+		&"grand_temple": &"near_temple", &"war_stable": &"near_horse",
 		&"mine": &"near_mine", &"fishing_dock": &"near_water"}
 const NEAR_GAP := Vector2(1.8, 4.5)
 ## The same sound is not heard again for this many seconds: longer for blows and bells, which tire.
@@ -89,6 +89,8 @@ static func sounds_in_sight(board: BoardData, to_screen: Transform2D, screen: Ve
 			id = &"hammer"
 		elif not cell.is_idle():
 			id = NEAR.get(cell.building_id, &"")
+			if cell.building_id == &"farm" and cell.building_level >= MapLife.HORSE_FARM_LEVEL:
+				id = &"near_horse"
 		if id == &"":
 			continue
 		var at := to_screen * (BoardView.cell_to_local(cell.coord) + Vector2.ONE * BoardView.TILE_SIZE * 0.5)

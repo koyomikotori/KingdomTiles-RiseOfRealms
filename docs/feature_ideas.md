@@ -201,4 +201,25 @@ Chi tiết ở GDD §48.
 | M22a | Pháo hoa khi xây xong, sản lượng bay lên, đặt đất nảy, dân làng theo lòng dân | xong (PR #85) |
 | M22b | Tỉ thí: né / đỡ / phản đòn, đối thủ khác nhau | xong (PR #86) |
 | M22c | Trận đánh (kỹ năng tướng, rung, cờ, nhạc dồn dập) và bản đồ Thiên hạ (cờ đi dần, chiếm thành, đoàn buôn, mùa) | xong (PR #87, #88) |
-| M22d | Giao diện mượt, chuyển cảnh, màn ra mắt 5–6★, thăng tước vị, âm thanh nền và nhạc theo mùa | xong, chờ duyệt |
+| M22d | Giao diện mượt, chuyển cảnh, màn ra mắt 5–6★, thăng tước vị, âm thanh nền và nhạc theo mùa | xong (PR #89) |
+
+## Đợt 7 (21/12/2026): giữ chân người chơi ở đầu ván
+
+Ưu tiên của người chơi: đầu ván trước, quân đội cuối ván và Phân chia thiên hạ để sau.
+
+Đo bằng máy chơi thử (6 ván × 15 lượt, đặt mọi mảnh lên đất trống, xây công trình sản xuất ngay khi đủ, không tuyển quân, không tính kết quả trận): lượt 12–14 bản đồ 12×12 gần kín, 9 công trình sản xuất đủ giới hạn ở lượt 10, tài nguyên cơ bản dư 130–380. Sau đó phải chờ thôn tính gia tộc đầu tiên.
+
+| Milestone | Nội dung | Ghi chú |
+|---|---|---|
+| M23a | Bỏ thảo nguyên, nông trại cấp 3 thành Trang trại | xong, đã duyệt (GDD §49a) |
+| M23b | Đặt đất vui hơn: mỗi cạnh chạm đất cùng loại +1 tài nguyên ngay, đủ vùng 3×3 thưởng lớn; mảnh thừa đổi ra tài nguyên | xong, đã duyệt (GDD §49b) |
+| M23c | Chuyện trên bản đồ: đất hoang có điểm khám phá; đất của ta sau vài lượt có thể hiện dấu chấm than sự kiện, ô kho báu, hầm ngục (ý của người chơi) | đã chốt (GDD §49c) |
+| M23d | Mở khóa dần cho người mới, hướng dẫn còn khoảng 6 bước, có nút mở hết | đã chốt (GDD §49d) |
+
+### Để dành: quân đội cuối ván và Phân chia thiên hạ
+
+Người chơi thấy: quản lý quân chưa đủ tầm về cuối ván; chư hầu và ngoại giao ở Phân chia thiên hạ chưa tới. Tham khảo Sengoku Rance và các game cùng kiểu (cần tìm hiểu kỹ trước khi thiết kế), các hướng để bàn:
+- Quân gắn với tướng (mỗi tướng một đội, nâng quân số của tướng) thay cho quản lý từng đơn vị lẻ.
+- Mỗi lượt có số hành động giới hạn, phải chọn đánh, chiêu mộ, ngoại giao hay phát triển.
+- Bắt và chiêu hàng tướng địch; mỗi nước có tướng và chuyện riêng.
+- Chư hầu và ngoại giao có việc để làm mỗi lượt, có hậu quả thấy rõ.

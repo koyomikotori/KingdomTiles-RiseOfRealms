@@ -129,6 +129,9 @@ static var edicts_on := true
 ## Squads take people and the people matter (GDD §47g); tests that are about something else turn
 ## this off (run_tests.gd).
 static var population_on := true
+## Matching land and leftover pieces pay resources (LandMatch, GDD §49b); tests that are about
+## something else turn this off (run_tests.gd).
+static var land_rewards_on := true
 var population := Population.new()
 ## Rolls the battles' weather and unknown terrain, apart from `rng` so the other rolls stay as they were.
 var field_rng := RandomNumberGenerator.new()
@@ -573,10 +576,28 @@ func save_summary() -> Dictionary:
 
 
 ## Places the hand piece at `index`. The piece is used up only when placement succeeds.
+## What placing `piece` at `origin` would pay at once.
+func land_reward(piece: LandPiece, origin: Vector2i) -> LandMatch.Reward:
+	return LandMatch.of(board, piece, origin) if land_rewards_on else LandMatch.Reward.new()
+
+
+## What the pieces in hand turn into if the turn ends now.
+func leftover_yield() -> Dictionary[StringName, int]:
+	if not land_rewards_on:
+		return {}
+	return LandMatch.leftovers(hand.pieces)
+
+
 func place_piece(index: int, origin: Vector2i) -> PlacementRules.Result:
 	var piece := hand.pieces[index]
+	var reward := land_reward(piece, origin)
 	var result := PlacementRules.apply(board, piece, origin)
 	if result == PlacementRules.Result.OK:
+		if not reward.amounts.is_empty():
+			stockpile.add(reward.amounts)
+		for cells: Array in reward.regions.values():
+			for coord: Vector2i in cells:
+				board.get_cell(coord).region_paid = true
 		hand.take(index)
 		game_stats.add("pieces_placed")
 		note_deed(&"pieces")
@@ -699,7 +720,7 @@ func _advance_construction() -> Array[Dictionary]:
 		if upgrading:
 			board.set_building_level(origin, cell.building_level + 1)
 		var data: BuildingData = buildings.get(cell.building_id)
-		finished.append({"name": data.display_name if data != null else String(cell.building_id),
+		finished.append({"name": data.name_at(cell.building_level) if data != null else String(cell.building_id),
 				"level": cell.building_level, "upgrade": upgrading, "origin": origin})
 		_note_built(cell.building_id, upgrading)
 	for made in Housing.merge(board, buildings):
@@ -1396,7 +1417,7 @@ func get_net_income() -> Dictionary[StringName, int]:
 ## 4. trade agreements exchange goods (Diplomacy.run_agreements);
 ##    squads below full strength regain soldiers for free and squads train up to Veteran (both
 ##    need a barracks); clan relations drift;
-## 5. advance the turn and deal a fresh hand (unplaced pieces are discarded);
+## 5. advance the turn and deal a fresh hand (unplaced pieces turned into leftover_yield);
 ## 6. bandits may raid at the start of the new turn.
 ## 4b. every construction gets one turn closer; finished buildings work from the next turn;
 ## Returns {"collected", "upkeep", "deserted", "buildings_supplied", "replenished", "agreements",
@@ -1411,6 +1432,9 @@ func get_net_income() -> Dictionary[StringName, int]:
 func end_turn() -> Dictionary:
 	var collected := get_turn_yield()
 	stockpile.add(collected)
+	var leftovers := leftover_yield()
+	if not leftovers.is_empty():
+		stockpile.add(leftovers)
 	var deserted: Dictionary[StringName, int] = {}  # unit_id -> soldiers
 	while army.count_squads() > 0 and not stockpile.can_afford(get_army_upkeep()):
 		var squad: Army.Squad = army.squads.back()

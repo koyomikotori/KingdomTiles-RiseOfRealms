@@ -9,13 +9,13 @@ enum Season { SPRING, SUMMER, AUTUMN, WINTER }
 const TURNS_PER_SEASON := 3
 const NAMES: Array[String] = ["Xuân", "Hạ", "Thu", "Đông"]
 ## Spawn weight multipliers of land-piece terrains, by season.
-const PIECE_SCALE: Array[Dictionary] = [{&"farmland": 2.0}, {&"hill": 2.0, &"steppe": 2.0}, {}, {&"forest": 2.0}]
+const PIECE_SCALE: Array[Dictionary] = [{&"farmland": 2.0}, {&"hill": 2.0}, {}, {&"forest": 2.0}]
 ## What farms make of their food, by season (harvest in autumn, little in winter).
 const FARM_FOOD: Array[float] = [1.0, 1.0, 1.25, 0.75]
 const FARM_ID: StringName = &"farm"
 const DESCRIPTIONS: Array[String] = [
 	"Mùa xuân: mảnh đất mới có nhiều ruộng hơn.",
-	"Mùa hạ: mảnh đất mới có nhiều đồi đá và thảo nguyên hơn.",
+	"Mùa hạ: mảnh đất mới có nhiều đồi đá hơn.",
 	"Mùa thu: mùa gặt, nông trại +25% lương thực.",
 	"Mùa đông: mảnh đất mới có nhiều rừng hơn, nông trại −25% lương thực.",
 ]

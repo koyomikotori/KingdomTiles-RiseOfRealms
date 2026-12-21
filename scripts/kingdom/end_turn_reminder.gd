@@ -17,7 +17,7 @@ static func items(state: KingdomState) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var pieces := state.hand.pieces.size()
 	if pieces > 0:
-		result.append({"key": PIECES, "text": "Còn %d mảnh đất chưa đặt (hết lượt sẽ mất)." % pieces})
+		result.append({"key": PIECES, "text": "Còn %d mảnh đất chưa đặt." % pieces})
 	var free := state.builder_limit() - state.builders_busy()
 	if free > 0:
 		result.append({"key": BUILDERS, "text": "Còn %d đội thợ đang rảnh." % free})

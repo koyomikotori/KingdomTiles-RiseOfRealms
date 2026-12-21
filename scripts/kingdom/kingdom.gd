@@ -17,7 +17,7 @@ const HAND_HINT_TOUCH := "Chọn một mảnh rồi chạm lên bản đồ và 
 const HOLD_CELL := 14
 const UPCOMING_CELL := 12
 const HOLD_EMPTY_TEXT := "Trống"
-const HOLD_TOOLTIP := "Ô Giữ: chọn một mảnh rồi bấm vào đây (phím H) để giữ nó sang lượt sau (mảnh trên tay mất khi hết lượt).\nBấm khi không chọn mảnh nào để lấy mảnh đang giữ ra dùng."
+const HOLD_TOOLTIP := "Ô Giữ: chọn một mảnh rồi bấm vào đây (phím H) để giữ nó sang lượt sau (mảnh trên tay đổi ra tài nguyên khi hết lượt).\nBấm khi không chọn mảnh nào để lấy mảnh đang giữ ra dùng."
 const TOUCH_TEXT_WIDTH := 300.0
 const TOUCH_BUTTON_SIZE := Vector2(110, 48)
 ## Short titles: four tabs of equal width share the 340 px side panel (_build_tab_buttons).
@@ -60,6 +60,8 @@ var _touch_valid := false
 var _touch_bar: PanelContainer
 var _touch_text: Label
 var _touch_ok: Button
+## What the pieces still in hand turn into at the end of the turn (M23b).
+var _leftover_view: RequirementView
 ## The cell info panel shows only its first line.
 var _info_collapsed := false
 ## The resource breakdown opened by clicking a resource (it stays open, unlike the tooltip).
@@ -413,7 +415,7 @@ func _open_building(origin: Vector2i, start_tab: String = "") -> BuildingWindow:
 				_tutorial_event(&"hire_tab"))
 	window.move_requested.connect(func(from: Vector2i) -> void:
 		_moving_from = from
-		placement_status.text = "Chọn ô mới cho %s. Esc: hủy." % _moving_building().display_name)
+		placement_status.text = "Chọn ô mới cho %s. Esc: hủy." % _moving_name())
 	window.demolished.connect(func(what: String, refund: Dictionary) -> void:
 		var amounts: Dictionary[StringName, int] = {}
 		amounts.assign(refund)
@@ -430,8 +432,13 @@ func _moving_building() -> BuildingData:
 	return _buildings[state.board.get_cell(_moving_from).building_id]
 
 
+func _moving_name() -> String:
+	return _moving_building().name_at(state.board.get_building_level(_moving_from))
+
+
 func _move_building_to(coord: Vector2i) -> void:
 	var building := _moving_building()
+	var building_name := _moving_name()
 	var result := state.move_building(_moving_from, coord - _building_anchor(building))
 	if result != BuildRules.Result.OK:
 		placement_status.text = BuildRules.describe(result)
@@ -440,13 +447,14 @@ func _move_building_to(coord: Vector2i) -> void:
 	Sfx.play(&"place_land")
 	_moving_from = NO_MOVE
 	board_view.hide_ghost()
-	placement_status.text = "Đã di chuyển %s." % building.display_name
+	placement_status.text = "Đã di chuyển %s." % building_name
 	_refresh_economy()
 
 
 func _place_selected_piece(coord: Vector2i) -> void:
 	var piece := state.hand.pieces[_selected]
 	var landing := piece.get_board_coords(coord - piece.get_anchor())
+	var reward := state.land_reward(piece, coord - piece.get_anchor())
 	var result := state.place_piece(_selected, coord - piece.get_anchor())
 	if result != PlacementRules.Result.OK:
 		placement_status.text = PlacementRules.describe(result)
@@ -454,9 +462,11 @@ func _place_selected_piece(coord: Vector2i) -> void:
 		return
 	Sfx.play(&"place_land")
 	_map_fx.drop_land(landing)
+	_map_fx.show_match(reward)
 	_select(NO_SELECTION)
 	_refresh_economy()
-	placement_status.text = "Đã đặt mảnh đất."
+	placement_status.text = "Đã đặt mảnh đất." if reward.amounts.is_empty() \
+			else "Đã đặt mảnh đất, nhận %s." % UiFormat.amounts(reward.amounts, _resource_types, true)
 	_tutorial_event(&"piece_placed")
 	_on_cell_hovered(coord)
 
@@ -1224,6 +1234,8 @@ func _ensure_hold_section() -> void:
 		return
 	# One row: the hold slot on the left, the next turn's pieces on the right.
 	var tab := $UI/SidePanel/Margin/VBox/Tabs/PiecesTab
+	_leftover_view = RequirementView.new()
+	tab.add_child(_leftover_view)
 	_hold_box = HBoxContainer.new()
 	_hold_box.add_theme_constant_override("separation", 10)
 	tab.add_child(_hold_box)
@@ -1307,6 +1319,8 @@ func _shape_name(piece: LandPiece) -> String:
 
 func _rebuild_piece_cards() -> void:
 	_rebuild_hold_section()
+	_leftover_view.clear()
+	_leftover_view.amounts("Không đặt thì đổi thành:", state.leftover_yield(), true)
 	for child in piece_list.get_children():
 		piece_list.remove_child(child)
 		child.queue_free()
@@ -1343,8 +1357,9 @@ func _show_ghost(coord: Vector2i) -> bool:
 		var moving := _moving_building()
 		var target := coord - _building_anchor(moving)
 		var check := BuildRules.check_move(state.board, moving, _moving_from, target)
-		board_view.show_building_ghost(moving, target, check == BuildRules.Result.OK)
-		placement_status.text = "Di chuyển %s: %s Esc: hủy." % [moving.display_name,
+		board_view.show_building_ghost(moving, target, check == BuildRules.Result.OK,
+				state.board.get_building_level(_moving_from))
+		placement_status.text = "Di chuyển %s: %s Esc: hủy." % [_moving_name(),
 				"bấm để đặt ở đây." if check == BuildRules.Result.OK else BuildRules.describe(check)]
 		return check == BuildRules.Result.OK
 	if _selected_building != NO_BUILDING:
@@ -1358,17 +1373,19 @@ func _show_ghost(coord: Vector2i) -> bool:
 	var piece := state.hand.pieces[_selected]
 	var piece_origin := coord - piece.get_anchor()
 	var placement := PlacementRules.check(state.board, piece, piece_origin)
-	board_view.show_ghost(piece, piece_origin, placement == PlacementRules.Result.OK)
+	var reward := state.land_reward(piece, piece_origin)
+	board_view.show_ghost(piece, piece_origin, placement == PlacementRules.Result.OK, reward)
 	if placement != PlacementRules.Result.OK:
 		placement_status.text = PlacementRules.describe(placement)
 		return false
 	var delta := UiFormat.amounts(Economy.placement_delta(state.board, piece, piece_origin, _terrains, _buildings),
 			_resource_types, true)
 	# Land alone yields nothing (M14d); the how-to-play pages explain it, so no hint here (M16g).
-	if delta.is_empty():
-		placement_status.text = "Có thể đặt."
-	else:
-		placement_status.text = "Có thể đặt. Sản lượng mỗi lượt: %s." % delta
+	placement_status.text = "Có thể đặt."
+	if not reward.amounts.is_empty():
+		placement_status.text += " Nhận ngay: %s." % UiFormat.amounts(reward.amounts, _resource_types, true)
+	if not delta.is_empty():
+		placement_status.text += " Sản lượng mỗi lượt: %s." % delta
 	return true
 
 
@@ -1751,7 +1768,7 @@ func _describe_cell(cell: CellData) -> String:
 		building = "Thành chính" + (" (đang nâng cấp, còn %d lượt)" % state.castle_turns if state.castle_turns > 0 else "")
 	elif cell.has_building():
 		var data: BuildingData = _buildings.get(cell.building_id)
-		building = data.display_name if data != null else String(cell.building_id)
+		building = data.name_at(cell.building_level) if data != null else String(cell.building_id)
 		if cell.is_constructing():
 			building += " (%s, còn %d lượt)" % ["đang nâng cấp" if cell.building_upgrading else "đang xây", cell.building_turns]
 		elif cell.disabled_turns > 0:

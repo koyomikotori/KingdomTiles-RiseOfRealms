@@ -1629,7 +1629,7 @@ Mục tiêu: làm sâu vòng chơi chính (đặt đất và trận đánh), kh�
 - **Hồ và núi thấy được trên bản đồ đều là đất đã khai hoang của ta** (lãnh thổ mở rộng tới đâu thì có hồ, núi tới đó): có viền lãnh thổ, nông trại / mỏ bên cạnh nhận ngay, xây Bến cá được, và mảnh đất đặt chạm vào chúng là hợp lệ. Chúng không tính là ô đất (số ô đất, thống kê), không bao giờ bị mất khi thua xâm lược và quân nổi loạn không chiếm. Mảnh đất vẫn đặt đè lên hồ / núi được nhưng phần đè lên không có tác dụng gì: ô vẫn là hồ / núi (2 ô đồi đè lên hồ thì mỏ bên cạnh không nhận, không xây mỏ ở đó được, không có ô ◆), và không công trình nào xây lên hồ / núi được ngoài Bến cá trên hồ.
 - **Sông hồ:** chỉ xây Bến cá (lương thực 4 → 14 theo cấp, mỗi ô hồ trống kề bên +2 lương thực, tối đa 2). Nông trại: mỗi ô hồ kề bên +2 lương thực.
 - **Núi:** không xây được; mỏ: mỗi ô núi kề bên +3 khoáng sản (như ô đồi cho đá, nhưng nhiều hơn).
-- **Thảo nguyên:** địa hình thường trong mảnh (như cỏ, tỉ lệ 1). Trại ngựa (thành cấp 2, tối đa 2, duy trì 2 lương thực): ngựa 2 → 7 theo cấp, mỗi ô thảo nguyên trống kề bên +1 ngựa. Nông trại không ra ngựa nữa (bù lương thực: cấp 3–6 là 12 / 15 / 17 / 21).
+- *(M23a bỏ thảo nguyên và Trại ngựa, xem §49a)* **Thảo nguyên:** địa hình thường trong mảnh (như cỏ, tỉ lệ 1). Trại ngựa (thành cấp 2, tối đa 2, duy trì 2 lương thực): ngựa 2 → 7 theo cấp, mỗi ô thảo nguyên trống kề bên +1 ngựa. Nông trại không ra ngựa nữa (bù lương thực: cấp 3–6 là 12 / 15 / 17 / 21).
 - **Ô ◆ không bao giờ rơi vào ô Cỏ** (cỏ không sản xuất gì).
 - **Mùa:** 4 mùa, mỗi mùa 3 lượt, bắt đầu từ Xuân. Xuân: mảnh nhiều ruộng (×2). Hạ: nhiều đồi đá và thảo nguyên (×2). Thu: nông trại +25% lương thực. Đông: mảnh nhiều rừng (×2), nông trại −25% lương thực. Thanh trên ghi "Lượt N · Mùa" kèm icon mùa (hoa anh đào / mặt trời / hoa dã quỳ / bông tuyết), rê chuột xem tác dụng và số lượt còn lại. Mảnh lượt sau rút theo mùa của lượt sau.
 - **Hình ảnh mùa (chỉ để nhìn):** cả mùa, bản đồ phủ một lớp màu nhẹ (xuân hồng sáng, hạ nắng vàng có ánh nắng góc trên phải, thu cam, đông trắng lạnh) và có cánh hoa / tuyết rơi lác đác (anh đào, hoa phượng đỏ, dã quỳ vàng, bông tuyết; tắt cùng "Hiệu ứng bản đồ" trong Cài đặt). Khi sang mùa: chớp màu mùa mới, icon lớn và chữ "Mùa …" giữa màn hình vài giây, hoa / tuyết rơi dày một lúc. Mở ván đã lưu thì không chạy màn chuyển mùa.
@@ -1965,6 +1965,34 @@ Hiệu ứng, hoạt ảnh, âm thanh và tỉ thí mới. Không đổi luật 
 - **Thăng tước vị:** dải lụa đỏ giữa màn hình với tên tước vị mới và số ô Quốc sách, 2,8 giây, thay cho thông báo nhỏ ở góc.
 - **Âm thanh nền** có thanh âm lượng riêng trong Cài đặt (mặc định 60%), không phụ thuộc "Hiệu ứng bản đồ":
   - Theo mùa: xuân gió nhẹ và suối, chim hót nhiều; hạ ve kêu; thu gió và lá khô; đông gió lạnh, không có chim.
-  - Công trình đang thấy trên màn hình: lò rèn và xưởng khí giới, xưởng gỗ, chợ, đền, trại ngựa và chuồng ngựa chiến, mỏ, bến cá. Phóng gần và ở giữa màn hình thì to, xa thì nhỏ. Mỗi 2–4,5 giây một tiếng, tiếng gõ và chuông thưa hơn (búa xây 12, mỏ 14, lò rèn 16, chuông đền 20 giây mới lặp lại). Công trình đang xây: một tiếng gõ gỗ trầm.
+  - Công trình đang thấy trên màn hình: lò rèn và xưởng khí giới, xưởng gỗ, chợ, đền, trang trại và chuồng ngựa chiến, mỏ, bến cá. Phóng gần và ở giữa màn hình thì to, xa thì nhỏ. Mỗi 2–4,5 giây một tiếng, tiếng gõ và chuông thưa hơn (búa xây 12, mỏ 14, lò rèn 16, chuông đền 20 giây mới lặp lại). Công trình đang xây: một tiếng gõ gỗ trầm.
   - Tắt hẳn trong trận đánh và mini game; trên bản đồ gia tộc và Thiên hạ chỉ còn tiếng mùa.
 - **Nhạc vương quốc theo mùa:** cùng một giai điệu. Xuân: sáo trúc, nhanh hơn. Hạ: bản cũ. Thu: thang âm buồn, chậm. Đông: chuông nhỏ, thưa, không trống. Ai đã thay `kingdom` bằng nhạc riêng thì vẫn nghe bản đó quanh năm.
+
+## 49. Đợt 7: gameplay lõi
+
+### 49a. Bỏ thảo nguyên, nông trại thành Trang trại (M23a) — đã duyệt
+
+- Lý do: nhiều loại đất khó quản lý, về cuối ván cần nhiều ô cỏ (nhà dân, công trình) mà thảo nguyên giành chỗ trong mảnh.
+- Bỏ địa hình Thảo nguyên và Trại ngựa. Phần tỉ lệ của thảo nguyên dồn cho Cỏ (1 → 2), tỉ lệ ruộng / rừng / đồi giữ nguyên. Mùa hạ chỉ còn tăng đồi đá.
+- Nông trại lên cấp 3 thành **Trang trại** (tên và hình riêng). Cấp 1–6: 5 / 8 / 11 / 13 / 15 / 18 lương thực; ngựa từ cấp 3: 1 / 2 / 3 / 4 (ô ◆ gấp đôi).
+- Ván cũ: ô thảo nguyên thành cỏ (ô ◆ thành ruộng), Trại ngựa thành nông trại cùng cấp trên ruộng.
+
+### 49b. Thưởng khớp đất và đổi mảnh thừa (M23b) — đã duyệt
+
+- **Khớp cạnh:** mỗi cạnh của mảnh vừa đặt chạm ô đất của ta cùng loại cho ngay 1 tài nguyên: ruộng → lương thực, rừng → gỗ, đồi → đá. Cỏ không cho gì. Các ô trong cùng một mảnh không tự khớp nhau. Đặt lại đúng loại đất đang có thì không tính.
+- **Đủ vùng 3×3:** mỗi ô lần đầu nằm trong vùng cho thêm 2 (vùng mới 3×3 = 18). Mỗi ô chỉ trả một lần cả ván, phá đi lấp lại không được nữa.
+- **Mảnh thừa:** hết lượt, mỗi ô ruộng / rừng / đồi trong mảnh chưa đặt đổi thành 1 tài nguyên. Mảnh đang giữ không đổi.
+- Xem trước: cạnh khớp sáng vàng, ô sắp thành vùng được tô vàng, dòng trạng thái ghi "Nhận ngay". Đặt xong số thưởng bay lên từng ô với nốt nhạc cao dần, vùng mới có pháo hoa.
+- Đo bằng máy (4 ván × 12 lượt): đặt đại được khoảng 1–3,5 mỗi lượt, chọn chỗ có thưởng cao nhất được khoảng 1–5 mỗi lượt. Máy không nhìn xa nên không lần nào lấp đủ vùng.
+
+### 49c. Chuyện trên bản đồ (M23c) — đã chốt, chưa làm
+
+- Đất hoang có điểm khám phá: kho báu, làng nhỏ, miếu cổ, hang cướp; mở đất tới nơi thì gặp.
+- Đất của ta: sau vài lượt có thể hiện dấu chấm than sự kiện, ô kho báu, hầm ngục. Khoảng 4 lượt một cái.
+- Hầm ngục: cử một tướng và vài đội, đi từng tầng; sau mỗi tầng chọn đi sâu hơn (thưởng lớn hơn, nguy hiểm hơn) hay mang đồ về. Trận tự diễn lại như thảo phạt.
+- Bỏ qua: dấu chấm than và kho báu tự mất. Hầm ngục để quá lâu thì cướp tràn ra thành vùng đạo tặc, kể cả ở giai đoạn Phân chia thiên hạ.
+
+### 49d. Mở khóa dần (M23d) — đã chốt, chưa làm
+
+- Lượt 1 chỉ có đất, xây dựng, quân đội; tướng sĩ, ngoại giao và phần còn lại mở dần trong khoảng 10 lượt, mỗi thứ một lời giới thiệu ngắn. Hướng dẫn còn khoảng 6 bước. Có nút mở hết cho người đã quen.

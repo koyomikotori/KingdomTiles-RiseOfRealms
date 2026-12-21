@@ -1,5 +1,5 @@
-"""M20b terrain and buildings (GDD §45b): lake, mountain and steppe tiles, the fishing dock and the
-horse ranch. Run from the project folder:  python tools/art/land_art.py  (only writes these files)."""
+"""M20b terrain and buildings (GDD §45b): lake and mountain tiles, the fishing dock and the
+farm grown into a ranch (M23a). Run from the project folder:  python tools/art/land_art.py  (only writes these files)."""
 
 import math
 import random
@@ -10,7 +10,7 @@ from generate import TILE, anim_strip, rock
 W = {"water": hex_color("4f8fc0"), "water_dark": hex_color("3a6f9e"), "water_light": hex_color("8cc4e6"),
      "shore": hex_color("c9b27a"), "snow": hex_color("f4f6f8"), "snow_shade": hex_color("cfd6de"),
      "cliff": hex_color("8a8178"), "cliff_dark": hex_color("5f5750"), "cliff_light": hex_color("b3aa9c"),
-     "steppe": hex_color("c6c06a"), "steppe_dark": hex_color("a39d4e"), "steppe_light": hex_color("e0d98c")}
+     }
 
 
 def tile_lake() -> Canvas:
@@ -46,19 +46,6 @@ def tile_mountain() -> Canvas:
     return c
 
 
-def tile_steppe() -> Canvas:
-    """Dry yellow grassland with tall tufts."""
-    rng = random.Random(17)
-    c = Canvas(TILE, TILE, W["steppe"])
-    speckle(c, rng, [W["steppe_dark"], W["steppe_light"]], 46)
-    for _ in range(9):
-        x, y = rng.randrange(1, TILE - 2), rng.randrange(3, TILE)
-        c.vline(x, y - 2, y, W["steppe_dark"])
-        c.px(x - 1, y - 1, W["steppe_dark"])
-        c.px(x + 1, y - 2, W["steppe_light"])
-    return c
-
-
 def fishing_dock(frame: int = 0) -> Canvas:
     """A plank pier with a small hut and a boat bobbing beside it."""
     c = Canvas(16, 16)
@@ -80,24 +67,37 @@ def fishing_dock(frame: int = 0) -> Canvas:
     return c
 
 
-def horse_ranch(frame: int = 0) -> Canvas:
-    """A fenced paddock with a horse grazing and a feed trough."""
+def farm_ranch(frame: int = 0) -> Canvas:
+    """The farm from level 3 on: its thatched house at the back, a horse grazing in front of it."""
     c = Canvas(16, 16)
-    for y in (7, 13):
-        c.hline(1, 14, y, P["wood"])
-    for x in (1, 5, 10, 14):
-        c.vline(x, 6, 14, P["wood_dark"])
-    step = frame % 2  # the horse shifts as it grazes
-    hx = 5 + step
-    c.rect(hx, 9, 5, 2, P["horse"])  # body
-    c.vline(hx, 11, 12, P["horse_dark"])
-    c.vline(hx + 4, 11, 12, P["horse_dark"])
-    head_y = 10 if frame in (1, 2) else 8  # head down to graze
-    c.rect(hx + 5, head_y, 2, 2, P["horse"])
-    c.px(hx + 4, 8, P["mane"])
-    c.px(hx - 1, 10, P["mane"])  # tail
-    c.rect(2, 11, 2, 2, P["thatch"])  # trough of hay
+    c.rect(1, 4, 7, 4, P["wall"])
+    c.rect(2, 5, 2, 3, P["door"])
+    for row in range(3):
+        c.hline(2 - row, 6 + row, 1 + row, P["thatch"] if row % 2 == 0 else P["thatch_dark"])
+    c.rect(1, 12, 2, 2, P["thatch"])  # hay to eat
     c.outline()
+    horse = Canvas(16, 16)
+    hx = 6 + frame % 2  # it shifts as it grazes
+    horse.rect(hx, 8, 6, 3, P["horse"])
+    for x in (hx, hx + 5):
+        horse.vline(x, 11, 13, P["horse_dark"])
+    if frame in (1, 2):  # head down
+        horse.rect(hx + 6, 9, 1, 3, P["horse"])
+        horse.px(hx + 7, 11, P["horse"])
+        horse.px(hx + 5, 7, P["mane"])
+    else:
+        horse.rect(hx + 5, 5, 2, 3, P["horse"])
+        horse.px(hx + 7, 6, P["horse"])
+        horse.vline(hx + 4, 5, 7, P["mane"])
+    horse.vline(hx - 1, 8, 10, P["mane"])  # tail
+    horse.outline()
+    for y in range(16):
+        for x in range(16):
+            if horse.get(x, y)[3]:
+                c.px(x, y, horse.get(x, y))
+    c.hline(0, 15, 15, P["wood"])  # the rail in front
+    for x in (0, 5, 10, 15):
+        c.px(x, 14, P["wood"])
     return c
 
 
@@ -183,8 +183,7 @@ def main() -> None:
         draw().save(f"icons/season_{name}.png", UI_SCALE)
     tile_lake().save("tiles/lake.png")
     tile_mountain().save("tiles/mountain.png")
-    tile_steppe().save("tiles/steppe.png")
-    for name, draw in (("fishing_dock", fishing_dock), ("horse_ranch", horse_ranch)):
+    for name, draw in (("fishing_dock", fishing_dock), ("farm_ranch", farm_ranch)):
         draw().save(f"buildings/{name}.png")
         anim_strip(draw).save(f"buildings/{name}_anim.png")
 

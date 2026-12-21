@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://j13jgbb4dkvi"
-path="res://.godot/imported/horse_ranch.png-63f422fede1941df57b94e193da83cff.ctex"
+uid="uid://dv4prvxp1r6dq"
+path="res://.godot/imported/farm_ranch.png-569f8f2c85bf8cf511b73ab6f9368ac7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/buildings/horse_ranch.png"
-dest_files=["res://.godot/imported/horse_ranch.png-63f422fede1941df57b94e193da83cff.ctex"]
+source_file="res://assets/buildings/farm_ranch.png"
+dest_files=["res://.godot/imported/farm_ranch.png-569f8f2c85bf8cf511b73ab6f9368ac7.ctex"]
 
 [params]
 

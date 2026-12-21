@@ -17,6 +17,7 @@ const TEXT_SCALE := Vector2(0.45, 1.4)
 const LAUNCH_DB := -16.0
 const BURST_DB := -9.0
 const COLLECT_DB := -8.0
+const MATCH_DB := -7.0
 ## Many rockets at once still make only one bang per this many seconds.
 const BANG_GAP := 0.14
 
@@ -61,6 +62,11 @@ func drop_land(coords: Array[Vector2i]) -> void:
 		fx.drop(_state.board, coords)
 
 
+func show_match(reward: LandMatch.Reward) -> void:
+	if visible:
+		fx.show_match(reward)
+
+
 func _on_resized(shift: Vector2i) -> void:
 	fx.shift(shift)
 	for entry in _gains:
@@ -92,6 +98,8 @@ func _process(delta: float) -> void:
 	for id in fx.sounds:
 		if id == &"collect":
 			Sfx.play(id, COLLECT_DB)
+		elif id.begins_with("match_"):
+			Sfx.play(id, MATCH_DB, 0.0)
 		elif id == &"firework_up":
 			Sfx.play(id, LAUNCH_DB, 0.15)
 		elif _bang_wait <= 0.0:
