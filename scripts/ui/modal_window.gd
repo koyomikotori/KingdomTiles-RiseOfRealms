@@ -66,6 +66,7 @@ func build_frame(title_text: String, accent: Color, width_share: float = WIDTH_S
 		_keep_on_screen(panel)
 		ScreenFit.shrink_to_fit(panel, get_viewport_rect().size))
 	_pin_top.call_deferred(panel)
+	WindowPop.play(self, panel)
 	var margin := MarginContainer.new()
 	for edge in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + edge, 20)

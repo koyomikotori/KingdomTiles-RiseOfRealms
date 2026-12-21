@@ -1,6 +1,8 @@
 extends SceneTree
 ## Headless test runner. From the project folder:
 ##   <godot> --headless --path . -s res://tests/run_tests.gd
+## TEST_ONLY=<part of a file name> runs just those files; TEST_PART=1/4 every fourth file (each part
+## run at the same time needs its own APPDATA folder, or they share the test files in user://).
 ## Exits with code 0 when every test passes, 1 otherwise.
 
 const TEST_FILES := [
@@ -73,6 +75,7 @@ const TEST_FILES := [
 	"res://tests/test_m22a_map_fx.gd",
 	"res://tests/test_m22c_battle_fx.gd",
 	"res://tests/test_m22c_realm_fx.gd",
+	"res://tests/test_m22d_ui_sound.gd",
 ]
 
 
@@ -91,8 +94,12 @@ func _initialize() -> void:
 	var failed := 0
 	# TEST_ONLY=<part of a file name> runs just the matching files.
 	var only := OS.get_environment("TEST_ONLY")
-	for path in TEST_FILES:
+	var part := OS.get_environment("TEST_PART").split("/")
+	for index in TEST_FILES.size():
+		var path: String = TEST_FILES[index]
 		if only != "" and not path.contains(only):
+			continue
+		if part.size() == 2 and index % int(part[1]) != int(part[0]) - 1:
 			continue
 		var suite_script: GDScript = load(path)
 		# A test file that fails to compile must fail the run, not silently contribute 0 tests.

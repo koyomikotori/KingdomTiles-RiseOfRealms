@@ -1957,6 +1957,14 @@ Hiệu ứng, hoạt ảnh, âm thanh và tỉ thí mới. Không đổi luật 
 - **Mùa:** nền giấy nhuốm nhẹ, cây cối đổi màu (hoa xuân, lá vàng, tuyết phủ), vài cánh hoa / lá / bông tuyết bay. Mây trôi ngang bản đồ.
 - Tắt "Hiệu ứng bản đồ" thì không diễn lại, không có xe, mây; khói lửa đứng yên.
 
-### 48d Giao diện và âm thanh (M22d) — dự kiến
+### 48d Giao diện và âm thanh (M22d) — đã làm, chờ duyệt
 
-- Cửa sổ mở mượt, số tài nguyên chạy dần, màn ra mắt tướng 5–6★, âm thanh nền theo mùa và theo công trình.
+- **Cửa sổ** hiện dần và lớn nhẹ lên trong 0,12 giây, bấm được ngay. **Số tài nguyên** chạy tới số mới trong 0,5 giây, xanh khi tăng, đỏ khi giảm.
+- **Chuyển cảnh:** vào và ra trận đánh, thảo phạt, tỉ thí, đấu trí, bản đồ gia tộc, bản đồ Thiên hạ, menu chính thì màn hình tối đi rồi sáng lại (0,13 + 0,18 giây).
+- **Màn ra mắt:** tướng hoặc mưu sĩ 5–6★ về với ta bằng bất cứ cách nào (chiêu hiền, sự kiện, đầu hàng): tia sáng theo màu cấp sao, chân dung lớn, sao hiện từng ngôi, tên và nội tại, 3,4 giây. Bấm để bỏ qua. 1–4★ không có.
+- **Thăng tước vị:** dải lụa đỏ giữa màn hình với tên tước vị mới và số ô Quốc sách, 2,8 giây, thay cho thông báo nhỏ ở góc.
+- **Âm thanh nền** có thanh âm lượng riêng trong Cài đặt (mặc định 60%), không phụ thuộc "Hiệu ứng bản đồ":
+  - Theo mùa: xuân gió nhẹ và suối, chim hót nhiều; hạ ve kêu; thu gió và lá khô; đông gió lạnh, không có chim.
+  - Công trình đang thấy trên màn hình: lò rèn và xưởng khí giới, xưởng gỗ, chợ, đền, trại ngựa và chuồng ngựa chiến, mỏ, bến cá. Phóng gần và ở giữa màn hình thì to, xa thì nhỏ. Mỗi 2–4,5 giây một tiếng, tiếng gõ và chuông thưa hơn (búa xây 12, mỏ 14, lò rèn 16, chuông đền 20 giây mới lặp lại). Công trình đang xây: một tiếng gõ gỗ trầm.
+  - Tắt hẳn trong trận đánh và mini game; trên bản đồ gia tộc và Thiên hạ chỉ còn tiếng mùa.
+- **Nhạc vương quốc theo mùa:** cùng một giai điệu. Xuân: sáo trúc, nhanh hơn. Hạ: bản cũ. Thu: thang âm buồn, chậm. Đông: chuông nhỏ, thưa, không trống. Ai đã thay `kingdom` bằng nhạc riêng thì vẫn nghe bản đó quanh năm.

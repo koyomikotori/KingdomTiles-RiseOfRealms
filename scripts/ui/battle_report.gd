@@ -47,6 +47,7 @@ func show_battle(title_text: String, won: bool, intro: String, record: BattleRec
 	panel.anchor_bottom = 1.0 - PANEL_MARGIN.y
 	# The paper panel comes from the project theme (GDD §13).
 	add_child(panel)
+	WindowPop.play(self, panel)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 20)
