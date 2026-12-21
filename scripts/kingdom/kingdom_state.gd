@@ -66,6 +66,8 @@ var uprising := Uprising.new()
 ## Finds in the wild and marks on our land (M23c, GDD §49c); `dungeon` is the trip going on now (all
 ## within the player's turn, so never saved).
 var finds := MapFinds.new()
+## Gradual opening for new players (M23d); off = everything open.
+var unlocks := Unlocks.new()
 var dungeon: Dungeon
 var expedition: Expedition
 var rebels := Generals.new()
@@ -458,6 +460,8 @@ func setup_new_game(settings: Dictionary) -> void:
 	# Every new game opens with the tutorial (M18a); "Bỏ qua hướng dẫn" ends it at once.
 	if bool(settings.get("tutorial", true)):
 		tutorial.start(self)
+	if bool(settings.get("gradual", false)):
+		unlocks.start()
 	# A new map every game (GDD §31), from its own rolls so the game's other rolls stay the same.
 	if shuffle_clans:
 		var layout_rng := RandomNumberGenerator.new()
@@ -476,7 +480,7 @@ func to_save() -> Dictionary:
 			"hand": hand.to_save(), "hand_extra": hand.extra_to_save(), "land_features": true, "stockpile": stockpile.to_save(), "army": army.to_save(),
 			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(), "renown": renown.to_save(), "edicts": edicts.to_save(), "policies": policies.to_save(), "research": research.to_save(), "population": population.to_save(),
 			"events": events.to_save(), "generals": generals.to_save(), "advisors": advisors.to_save(),
-			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "clan_wars": clan_wars.to_save(), "finds": finds.to_save(),
+			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "clan_wars": clan_wars.to_save(), "finds": finds.to_save(), "unlocks": unlocks.to_save(),
 			"difficulty": difficulty, "kingdom_name": kingdom_name, "player_color": player_color.to_html(false), "ruler": ruler.to_save(), "counselor": counselor,
 			"tutorial": tutorial.to_save(), "clan_layout": clan_layout, "scrolls": scrolls, "black_market": black_market.to_save(), "morale_effects": morale_effects.to_save(), "raid_pressure": raid_pressure.to_save(), "uprising": uprising.to_save(), "realm": realm.to_save(self), "expedition": expedition.to_save(self) if expedition != null else {}}
 
@@ -486,6 +490,7 @@ func to_save() -> Dictionary:
 func load_save(data: Dictionary) -> void:
 	turn = int(data.turn)
 	buildings_supplied = bool(data.buildings_supplied)
+	unlocks.load_save(data.get("unlocks", {}))
 	# Saves from before M14h: Normal, the default name and color.
 	difficulty = clampi(int(data.get("difficulty", Difficulty.Level.NORMAL)), 0, Difficulty.NAMES.size() - 1)
 	kingdom_name = String(data.get("kingdom_name", DEFAULT_KINGDOM_NAME))
@@ -1478,6 +1483,7 @@ func end_turn() -> Dictionary:
 	diplomacy.threat = get_threat()
 	diplomacy.end_turn()
 	var treaties := alliances.end_turn()
+	wars.calm = not unlocks.is_open(Unlocks.DIPLOMACY)
 	var declared := wars.end_turn(rng, turn)
 	var clan_war_news := clan_wars.end_turn(self, turn) if not realm.active else {}
 	var expedition_report := _advance_expedition()
@@ -1499,6 +1505,7 @@ func end_turn() -> Dictionary:
 	morale_effects.end_turn()
 	raid_pressure.end_turn()
 	turn += 1
+	unlocks.update(self)
 	Loyalty.end_turn(self)
 	_on_officers_changed()
 	var healing := roundi(building_effect(&"wound_healing"))

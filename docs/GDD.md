@@ -1234,7 +1234,7 @@ Hai sự kiện ngẫu nhiên (nhóm "Trong vương quốc"), mỗi sự kiện 
 
 - **Luôn bật ở mọi ván mới** (sau chơi thử: bỏ ô chọn ở màn Ván mới): người chơi đã quen thì bấm "Bỏ qua hướng dẫn" (bấm hai lần) ngay bước đầu. Bảng chào "Khởi nghiệp" được thay bằng bước đầu của hướng dẫn. Lớp phủ tự giải phóng cùng CanvasLayer của nó khi hướng dẫn kết thúc.
 - **Từng bước, phải làm:** cố vấn đã chọn nói một câu (thoại riêng cho Linh Nhi / Tử Uyên trong `data/counsel/tutorial.json`), một khung vàng nhấp nháy và mũi tên chỉ vào đúng chỗ. Bước cần hành động chỉ qua khi người chơi làm xong; bước chỉ để đọc có nút **Tiếp**. Các nút khác vẫn dùng được, không bị khóa. **Bỏ qua hướng dẫn** (bấm 2 lần) lúc nào cũng được.
-- **19 bước (đầy đủ):** chào và mục tiêu thống nhất · chọn mảnh đất · đặt mảnh · mở bảng xây dựng · xây nông trại trên ô Ruộng · kết thúc lượt · thanh tài nguyên · tuyển thêm một đơn vị · mở Thành chính · tab Chiêu hiền (tự qua nếu thành đang nâng cấp) · tab Tướng sĩ (chỉ số, trang bị, xưởng rèn, đột phá) · tỉ thí / đấu trí · mở Ngoại giao · chọn một gia tộc · chiến tranh, sáp nhập, cấp thành cần gia tộc thống nhất · cột Thông báo · nổi loạn và thảo phạt · đặc vụ, chợ đen, sự kiện · lời chúc (nút Hoàn tất).
+- *(M23d: còn 6 bước, ô chọn ở màn Ván mới trở lại, xem §49d.)* **19 bước lúc đầu:** chào và mục tiêu thống nhất · chọn mảnh đất · đặt mảnh · mở bảng xây dựng · xây nông trại trên ô Ruộng · kết thúc lượt · thanh tài nguyên · tuyển thêm một đơn vị · mở Thành chính · tab Chiêu hiền (tự qua nếu thành đang nâng cấp) · tab Tướng sĩ (chỉ số, trang bị, xưởng rèn, đột phá) · tỉ thí / đấu trí · mở Ngoại giao · chọn một gia tộc · chiến tranh, sáp nhập, cấp thành cần gia tộc thống nhất · cột Thông báo · nổi loạn và thảo phạt · đặc vụ, chợ đen, sự kiện · lời chúc (nút Hoàn tất).
 - Bước "đếm" (nông trại, lượt, đơn vị) tính từ lúc bước bắt đầu, nên việc làm trước đó không làm bước tự qua.
 - Hộp cố vấn ở góc dưới trái (trên cột Thông báo); nếu che chỗ đang chỉ thì chuyển xuống giữa hoặc lên dưới thanh trên cùng. Ẩn khi đang mở trận đánh, báo cáo, sự kiện, chợ đen…; vẫn hiện trong bảng xây dựng, tuyển lính, cửa sổ công trình, tướng sĩ và bản đồ thế giới.
 - Tiến độ lưu theo ván (bản lưu cũ: không có hướng dẫn).
@@ -2004,6 +2004,22 @@ Hiệu ứng, hoạt ảnh, âm thanh và tỉ thí mới. Không đổi luật 
 - Trận trong hầm có cảnh nền riêng (tường đá, đuốc, cột); càng sâu càng tối, tầng cuối ánh lửa đỏ. Không tính địa hình và thời tiết.
 - Đo bằng máy (luôn đi tiếp): 3 đội nông dân không tướng ở thành 1 qua được tầng 1 và thua ở tầng 2; đội đủ 5 đơn vị có tướng ở thành 1–2 đa số dọn sạch; thành 3 khoảng một nửa; thành 4–6 thường dừng ở tầng cuối.
 
-### 49d. Mở khóa dần (M23d) — đã chốt, chưa làm
+### 49d. Mở khóa dần (M23d)
 
-- Lượt 1 chỉ có đất, xây dựng, quân đội; tướng sĩ, ngoại giao và phần còn lại mở dần trong khoảng 10 lượt, mỗi thứ một lời giới thiệu ngắn. Hướng dẫn còn khoảng 6 bước. Có nút mở hết cho người đã quen.
+- Ván "Mở dần" bắt đầu chỉ với đất, xây dựng, quân đội. Mỗi phần mở theo lượt, hoặc sớm hơn khi đạt mốc:
+
+| Phần | Lượt | Mở sớm khi |
+|---|---|---|
+| Tướng sĩ, Chiêu hiền | 3 | có 4 đơn vị lính |
+| Sự kiện | 4 | thành cấp 2 |
+| Ngoại giao | 5 | có 5 đơn vị lính hoặc thành cấp 2 |
+| Dân số, lòng dân, thuế | 6 | có Nhà dân, hoặc dân sắp nổi dậy |
+| Tỉ thí, Đấu trí | 7 | có 3 tướng sĩ |
+| Quốc sách | 8 | lên tước vị đầu tiên |
+
+- Chiếu chỉ (từ lượt 3), dấu trên bản đồ (từ lượt 4), đạo tặc nổi loạn (từ lượt 8), chợ đen (lượt 8) giữ mốc sẵn có; xưởng rèn, nghiên cứu, kỳ quan vẫn theo cấp thành.
+- Phần chưa mở thì **ẩn hẳn** nút và tab. Việc liên quan cũng chưa xảy ra: không sự kiện gia tộc hay tâm nguyện tướng sĩ, không chiếu chỉ đòi việc chưa mở, gia tộc chưa tự tuyên chiến, bảng nhắc cuối lượt và cột thông báo không nói tới.
+- Khi mở: nút mới nhấp nháy vài giây, cố vấn nói **một câu** kèm khung vàng chỉ chỗ, không tặng quà. Tự tới chỗ đó thì câu ấy coi như đã nghe. Chiếu chỉ và dấu trên bản đồ cũng có một câu ở lần đầu xuất hiện.
+- **Ô "Mở dần cho người mới"** ở màn Ván mới (cạnh cố vấn): bật ở ván đầu; khi một ván đã mở hết thì ván sau mặc định tắt; người chơi đổi thì nhớ lựa chọn. Tắt ô này là không có cả hướng dẫn. Trong ván có nút "Mở hết tính năng" ở Menu.
+- **Hướng dẫn còn 6 bước:** chào, đặt mảnh đất, xây nông trại, kết thúc lượt, tuyển lính, chúc lên đường.
+- Bản lưu cũ: mở hết.

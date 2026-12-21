@@ -1,11 +1,12 @@
 class_name Tutorial
 extends RefCounted
-## The first-game tutorial (GDD §29, M18a): the counselor leads the player through STEPS one at a
+## The first-game tutorial (GDD §29, M18a; cut to the first turn or two in M23d, the rest of the
+## game is introduced as it opens: Unlocks): the counselor leads the player through STEPS one at a
 ## time. Pure progress logic, owned and saved by KingdomState; TutorialOverlay shows it.
 ##
 ## A step ends in one of three ways (`need`):
 ## - NEXT: the player reads it and presses "Tiếp".
-## - EVENT: the kingdom scene reports something the player did (`notify`), e.g. &"piece_selected".
+## - EVENT: the kingdom scene reports something the player did (`notify`), e.g. &"piece_placed".
 ## - STATE: the game state moved past the value it had when the step began (`update`), e.g. one
 ##   more farm or a later turn. Counting from the step's start means work done earlier never
 ##   skips a step by itself.
@@ -20,23 +21,10 @@ const OFF := -1
 ## (TutorialOverlay asks the kingdom scene for it); &"" points at nothing.
 const STEPS: Array[Dictionary] = [
 	{"id": &"welcome", "need": Need.NEXT, "target": &""},
-	{"id": &"select_piece", "need": Need.EVENT, "event": &"piece_selected", "target": &"hand"},
-	{"id": &"place_piece", "need": Need.EVENT, "event": &"piece_placed", "target": &""},
-	{"id": &"open_build", "need": Need.EVENT, "event": &"build_window", "target": &"build_button"},
+	{"id": &"place_piece", "need": Need.EVENT, "event": &"piece_placed", "target": &"hand"},
 	{"id": &"build_farm", "need": Need.STATE, "check": &"farms", "target": &"farm_entry"},
 	{"id": &"end_turn", "need": Need.STATE, "check": &"turn", "target": &"end_turn"},
-	{"id": &"resources", "need": Need.NEXT, "target": &"resources"},
 	{"id": &"recruit", "need": Need.STATE, "check": &"squads", "target": &"recruit_button"},
-	{"id": &"castle", "need": Need.EVENT, "event": &"castle_opened", "target": &"castle"},
-	{"id": &"hire", "need": Need.EVENT, "event": &"hire_tab", "target": &"hire_tab"},
-	{"id": &"officers", "need": Need.NEXT, "target": &"officers_tab"},
-	{"id": &"mini_games", "need": Need.NEXT, "target": &"officers_tab"},
-	{"id": &"diplomacy", "need": Need.EVENT, "event": &"world_map", "target": &"diplomacy"},
-	{"id": &"clan", "need": Need.EVENT, "event": &"clan_selected", "target": &""},
-	{"id": &"war", "need": Need.NEXT, "target": &""},
-	{"id": &"notices", "need": Need.NEXT, "target": &"notices"},
-	{"id": &"rebels", "need": Need.NEXT, "target": &""},
-	{"id": &"agents_market", "need": Need.NEXT, "target": &""},
 	{"id": &"goal", "need": Need.NEXT, "target": &""},
 ]
 
@@ -79,19 +67,12 @@ func notify(event: StringName, state: KingdomState) -> bool:
 	return true
 
 
-## Checks a STATE step (and the castle's hiring step, which cannot happen while the castle is
-## being upgraded: Chiêu hiền is closed then); true when it ended the step.
+## Checks a STATE step; true when it ended the step.
 func update(state: KingdomState) -> bool:
-	if not is_active():
+	if not is_active() or current().need != Need.STATE or measure(current().check, state) <= baseline:
 		return false
-	var done := false
-	if current().need == Need.STATE:
-		done = measure(current().check, state) > baseline
-	elif current_id() == &"hire":
-		done = state.castle_turns > 0
-	if done:
-		_advance(state)
-	return done
+	_advance(state)
+	return true
 
 
 func skip() -> void:

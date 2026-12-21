@@ -382,6 +382,10 @@ func clan_declares_war(clan_id: StringName) -> bool:
 	return true
 
 
+## No clan declares war on us while the player has not been shown diplomacy yet (Unlocks, M23d).
+var calm := false
+
+
 ## End of turn (`turn` is the turn that ends): armies grow stronger and regrow, truces count
 ## down, wars keep relations hostile, and hostile neighbours may declare war. Returns the clans
 ## that declared war this turn.
@@ -405,7 +409,7 @@ func end_turn(rng: RandomNumberGenerator, turn: int = 1) -> Array[StringName]:
 		if front.at_war:
 			if clan.relation > DECLARE_RELATION:
 				_diplomacy.change_relation(clan_id, DECLARE_RELATION - clan.relation, Diplomacy.MEMORY_WAR)
-		elif is_neighbor(clan_id) and check_declare(clan_id) == DeclareResult.OK and _declare_chance(clan_id) > 0.0 \
+		elif not calm and is_neighbor(clan_id) and check_declare(clan_id) == DeclareResult.OK and _declare_chance(clan_id) > 0.0 \
 				and rng.randf() < _declare_chance(clan_id):
 			_start_war(clan_id)
 			declared.append(clan_id)

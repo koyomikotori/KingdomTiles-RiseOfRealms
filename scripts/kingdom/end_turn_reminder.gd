@@ -22,7 +22,7 @@ static func items(state: KingdomState) -> Array[Dictionary]:
 	if free > 0:
 		result.append({"key": BUILDERS, "text": "Còn %d đội thợ đang rảnh." % free})
 	var officer := officer_with_points(state)
-	if officer != null:
+	if officer != null and state.unlocks.is_open(Unlocks.OFFICERS):
 		result.append({"key": POINTS, "officer": officer,
 				"text": "%s còn %d điểm chưa cộng." % [officer.name, officer.points]})
 	if can_recruit(state):
@@ -32,7 +32,7 @@ static func items(state: KingdomState) -> Array[Dictionary]:
 			return state.research.check(state, id) == Research.Result.OK):
 		result.append({"key": RESEARCH, "text": "Học quán chưa nghiên cứu gì."})
 	# The castle's policy tab is closed while the castle is being upgraded.
-	if state.castle_turns == 0 and Policies.LIST.keys().any(func(id: StringName) -> bool:
+	if state.unlocks.is_open(Unlocks.POLICIES) and state.castle_turns == 0 and Policies.LIST.keys().any(func(id: StringName) -> bool:
 			return state.policies.check_enact(state, id) == Policies.Result.OK):
 		result.append({"key": POLICIES, "text": "Còn %d ô Quốc sách trống." % state.policies.free_slots(state)})
 	if state.realm.active:

@@ -3,7 +3,7 @@ extends RefCounted
 ## Player preferences kept on this computer (user://settings.cfg), apart from the saves: map effects
 ## (building animations and walkers, M13c), music and sound volumes and full screen (M14a), the
 ## notice column's folded items and whether the column is open (M14b), the UI scale (M15a), the
-## last battle speed and the end-turn reminder (M18g).
+## last battle speed and the end-turn reminder (M18g), the new game screen's "Mở dần" box (M23d).
 ## Changed in SettingsWindow; `changed` lets open scenes apply them at once.
 
 const PATH := "user://settings.cfg"
@@ -30,6 +30,7 @@ static var _notices_open := true
 static var _legendary_unlocked := false
 static var _battle_speed := 0
 static var _end_turn_reminder := true
+static var _gradual_unlock := true
 ## Emitted after any setting changed (a static signal: listeners connect to `GameSettings.notifier.changed`).
 static var notifier := Notifier.new()
 
@@ -131,6 +132,21 @@ static func set_end_turn_reminder(on: bool) -> void:
 	_store("game", "end_turn_reminder", on)
 
 
+## Whether a new game opens its parts one by one (Unlocks, M23d): on until a game has opened them
+## all, then whatever the player last chose.
+static func gradual_unlock() -> bool:
+	_load()
+	return _gradual_unlock
+
+
+static func set_gradual_unlock(on: bool) -> void:
+	_load()
+	if on == _gradual_unlock:
+		return
+	_gradual_unlock = on
+	_store("game", "gradual_unlock", on)
+
+
 ## Legendary difficulty opens after a game won on Normal or Hard (GDD §15 M14h).
 static func legendary_unlocked() -> bool:
 	_load()
@@ -224,3 +240,4 @@ static func _load() -> void:
 	_legendary_unlocked = bool(file.get_value("progress", "legendary_unlocked", false))
 	_battle_speed = maxi(0, int(file.get_value("game", "battle_speed", 0)))
 	_end_turn_reminder = bool(file.get_value("game", "end_turn_reminder", true))
+	_gradual_unlock = bool(file.get_value("game", "gradual_unlock", true))

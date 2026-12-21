@@ -138,7 +138,7 @@ func cost_of(choice: EventChoiceData) -> Dictionary[StringName, int]:
 
 ## Whether the event's conditions hold right now (its clan is checked by pick_clan).
 func can_happen(state: KingdomState, event: EventData) -> bool:
-	if event.scripted:
+	if event.scripted or not state.unlocks.allows_event(event):
 		return false
 	if state.turn < event.min_turn or state.turn - last_turn.get(event.event_id, -1000) < event.cooldown:
 		return false

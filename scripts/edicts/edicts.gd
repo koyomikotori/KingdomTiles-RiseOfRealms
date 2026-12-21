@@ -154,6 +154,8 @@ static func amount_for(state: KingdomState, entry: Dictionary) -> int:
 static func can_give(state: KingdomState, entry: Dictionary) -> bool:
 	if entry.phase != "any" and (entry.phase == "realm") != state.realm.active:
 		return false
+	if not state.unlocks.allows_deed(entry.measure):
+		return false
 	var amount := amount_for(state, entry)
 	match String(entry.measure):
 		"built":

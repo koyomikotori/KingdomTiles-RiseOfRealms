@@ -35,11 +35,11 @@ func test_on_for_new_games() -> void:
 func test_next_only_moves_reading_steps() -> void:
 	var state := _state()
 	check(state.tutorial.next(state), "Tiếp moves the welcome on")
-	check_eq(state.tutorial.current_id(), &"select_piece", "Then pick a piece")
+	check_eq(state.tutorial.current_id(), &"place_piece", "Then place a piece")
 	check(not state.tutorial.next(state), "A step that needs an action ignores Tiếp")
-	check(not state.tutorial.notify(&"piece_placed", state), "The wrong action does nothing")
-	check(state.tutorial.notify(&"piece_selected", state), "The right action moves on")
-	check_eq(state.tutorial.current_id(), &"place_piece", "Then place it")
+	check(not state.tutorial.notify(&"something_else", state), "The wrong action does nothing")
+	check(state.tutorial.notify(&"piece_placed", state), "The right action moves on")
+	check_eq(state.tutorial.current_id(), &"build_farm", "Then a farm")
 
 
 func test_state_steps_count_from_their_start() -> void:
@@ -52,14 +52,6 @@ func test_state_steps_count_from_their_start() -> void:
 	check(not state.tutorial.update(state), "The starting squads do not count")
 	state.army.add_squad(&"swordsman", 10)
 	check(state.tutorial.update(state), "One more squad ends it")
-
-
-func test_hire_step_passes_while_castle_upgrades() -> void:
-	var state := _state()
-	_go_to(state, &"hire")
-	check(not state.tutorial.update(state), "Waits for the Chiêu hiền tab")
-	state.castle_turns = 2
-	check(state.tutorial.update(state), "Chiêu hiền is closed during an upgrade: skip it")
 
 
 func test_finishing_and_skipping_end_it() -> void:

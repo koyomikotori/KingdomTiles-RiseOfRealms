@@ -6,7 +6,7 @@ extends ModalWindow
 ## demolish). While it is being built or upgraded (M12d) it only shows the turns left and
 ## "Phá hủy" / "Hủy nâng cấp". Every action first explains what it will do and waits for "Xác nhận".
 
-## A tab was opened (its title), for the tutorial (M18a).
+## A tab was opened (its title), for the counselor's introductions (M23d).
 signal tab_shown(title: String)
 ## The player confirmed moving the building at `origin`; the kingdom scene lets them pick the spot.
 signal move_requested(origin: Vector2i)
@@ -97,6 +97,9 @@ func open(state: KingdomState, origin: Vector2i, start_tab: String = "") -> void
 		state.advisors.changed.connect(_refresh)
 		_policy_box = _tab_box(POLICY_TAB)
 		state.policies.changed.connect(_refresh)
+		# Tabs that have not opened yet (Unlocks, M23d).
+		_tabs.set_tab_hidden(_tabs.get_tab_count() - 2, not state.unlocks.is_open(Unlocks.OFFICERS))
+		_tabs.set_tab_hidden(_tabs.get_tab_count() - 1, not state.unlocks.is_open(Unlocks.POLICIES))
 	_tabs.tab_changed.connect(func(tab: int) -> void: tab_shown.emit(_tabs.get_tab_title(tab)))
 	for i in _tabs.get_tab_count():
 		if _tabs.get_tab_title(i) == start_tab:
@@ -172,16 +175,6 @@ func _name() -> String:
 	return _building.name_at(_state.board.get_building_level(_origin))
 
 
-## Where the tab titled `title` sits on screen (empty if there is none), for the tutorial (M18a).
-func tab_rect(title: String) -> Rect2:
-	var bar := _tabs.get_tab_bar()
-	for i in _tabs.get_tab_count():
-		if _tabs.get_tab_title(i) == title:
-			var local := bar.get_tab_rect(i)
-			return Rect2(bar.get_global_rect().position + local.position, local.size)
-	return Rect2()
-
-
 ## A tab page that scrolls inside the fixed area (long lists: three advisors with their stratagems).
 func _tab_box(title: String, separation: int = 8) -> VBoxContainer:
 	var margin := MarginContainer.new()
@@ -222,10 +215,11 @@ func _refresh() -> void:
 		lines.append("Trung tâm của vương quốc. Không thể phá hủy hay di chuyển; mất hết đất xung quanh mà thua thêm một trận xâm lược thì thành thất thủ.")
 		_info_view.header("Hiện có")
 		_info_view.gain("Chỗ cho đơn vị lính: %d (gồm doanh trại và cấp thành)" % _state.get_squad_capacity())
-		_info_view.gain("Tướng và mưu sĩ tuyển được: tới %d sao" % _state.castle_level)
-		var commander := _state.generals.commander
-		_info_view.gain("Tổng tướng: %s" % ("%s %s" % [commander.name, commander.star_text()]
-				if commander != null else "chưa có"))
+		if _state.unlocks.is_open(Unlocks.OFFICERS):
+			_info_view.gain("Tướng và mưu sĩ tuyển được: tới %d sao" % _state.castle_level)
+			var commander := _state.generals.commander
+			_info_view.gain("Tổng tướng: %s" % ("%s %s" % [commander.name, commander.star_text()]
+					if commander != null else "chưa có"))
 	elif _building != null:
 		lines.append(_building.description)
 		var place := "Ô (%d, %d), %s%s" % [_origin.x, _origin.y, terrain.display_name if terrain != null else "đất hoang",

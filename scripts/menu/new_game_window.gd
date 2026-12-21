@@ -2,11 +2,11 @@ class_name NewGameWindow
 extends ModalWindow
 ## Starting a new game (GDD §15, M14h): a picture of the kingdom at its greatest (the level-6
 ## castle and its soldiers) in the chosen color, the ruler ("Thay đổi" opens RulerWindow, M16h),
-## the leading counselor (M16i), the kingdom's name, its color and, near the bottom, the difficulty; "Bắt đầu chơi" or back to
+## the leading counselor (M16i) with the "Mở dần" box (gradual opening and tutorial, M23d), the kingdom's name, its color and, near the bottom, the difficulty; "Bắt đầu chơi" or back to
 ## the main menu. Legendary stays locked until a
 ## game was won on Normal or Hard (GameSettings.legendary_unlocked).
 
-## The choices are made: {"difficulty", "name", "color", "ruler_preset", "ruler_name", "counselor"} for
+## The choices are made: {"difficulty", "name", "color", "ruler_preset", "ruler_name", "counselor", "tutorial", "gradual"} for
 ## KingdomState.setup_new_game.
 signal start_requested(settings: Dictionary)
 
@@ -35,6 +35,7 @@ var _counselor_row: HBoxContainer
 var _color_row: HFlowContainer
 var _difficulty_row: HBoxContainer
 var _description: Label
+var _gradual: CheckBox
 
 
 func open() -> void:
@@ -45,7 +46,19 @@ func open() -> void:
 	body.add_child(_row([_ruler_label, _button("Thay đổi", _open_ruler)]))
 	_counselor_row = HBoxContainer.new()
 	_counselor_row.add_theme_constant_override("separation", 8)
-	body.add_child(_counselor_row)
+	_counselor_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Next to the counselor, who gives the tutorial and the introductions (M23d).
+	_gradual = CheckBox.new()
+	_gradual.text = "Mở dần cho người mới"
+	_gradual.focus_mode = Control.FOCUS_NONE
+	# Plain ink on the paper: the theme's button frame hides the text of a ticked box.
+	for style in ["normal", "hover", "pressed", "hover_pressed"]:
+		_gradual.add_theme_stylebox_override(style, StyleBoxEmpty.new())
+	for part in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		_gradual.add_theme_color_override(part, UiPalette.TEXT)
+	_gradual.add_theme_constant_override("outline_size", 0)
+	_gradual.button_pressed = GameSettings.gradual_unlock()
+	body.add_child(_row([_counselor_row, _gradual]))
 	body.add_child(_label("Tên gia tộc của bạn:", 15, false))
 	_name_edit = LineEdit.new()
 	_name_edit.placeholder_text = KingdomState.DEFAULT_KINGDOM_NAME
@@ -194,7 +207,9 @@ func _open_ruler() -> void:
 
 
 func _start() -> void:
-	start_requested.emit({"difficulty": _difficulty, "name": _name_edit.text, "color": _color,
+	GameSettings.set_gradual_unlock(_gradual.button_pressed)
+	start_requested.emit({"tutorial": _gradual.button_pressed, "gradual": _gradual.button_pressed,
+			"difficulty": _difficulty, "name": _name_edit.text, "color": _color,
 			"ruler_preset": _ruler.preset, "ruler_name": _ruler.name, "ruler_honor": _ruler.honor,
 			"ruler_frame": _ruler.frame, "counselor": _counselor})
 

@@ -75,9 +75,16 @@ func refresh(state: KingdomState) -> void:
 		strategist = "Mưu sĩ Quân sự: %s %s · Mưu lược %d · %d mưu kế%s" % [advisor.name, advisor.star_text(),
 				advisor.strategy, advisor.stratagems.size(),
 				"" if advisor.is_ready() else " · " + advisor.away_text() if advisor.away else " · bị thương, còn %d lượt" % advisor.wounded_turns]
-	_summary_label.text = "Đơn vị: %d/%d · %d lính · Nuôi quân, tướng, mưu sĩ: %s/lượt\n%s\n%s\n%s" % [
+	var lines: Array[String] = [replenish]
+	# Officers are not open yet (Unlocks, M23d): only name the ones the kingdom has.
+	var officers_open := state.unlocks.is_open(Unlocks.OFFICERS)
+	if officers_open or commander != null:
+		lines.append(leader)
+	if officers_open or advisor != null:
+		lines.append(strategist)
+	_summary_label.text = "Đơn vị: %d/%d · %d lính · Nuôi quân%s: %s/lượt\n%s" % [
 			state.army.count_squads(), state.get_squad_capacity(), state.army.count_soldiers(),
-			upkeep if not upkeep.is_empty() else "0", replenish, leader, strategist]
+			", tướng, mưu sĩ" if officers_open else "", upkeep if not upkeep.is_empty() else "0", "\n".join(lines)]
 	_rebuild()
 
 

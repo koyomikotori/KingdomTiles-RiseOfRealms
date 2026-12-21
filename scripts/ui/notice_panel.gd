@@ -108,6 +108,11 @@ func show_edict(edicts: Edicts, turn: int) -> void:
 	_apply_open()
 
 
+## The edict on show, for the counselor's introduction (M23d); null when there is none.
+func edict_card() -> Control:
+	return _edict_slot.get_child(0) if _has_edict else null
+
+
 func _edict_card(edicts: Edicts, turn: int) -> Control:
 	var edict := edicts.active
 	var status := int(edict.status)

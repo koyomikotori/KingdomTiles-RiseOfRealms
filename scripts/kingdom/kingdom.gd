@@ -20,6 +20,10 @@ const HOLD_EMPTY_TEXT := "Trống"
 const HOLD_TOOLTIP := "Ô Giữ: chọn một mảnh rồi bấm vào đây (phím H) để giữ nó sang lượt sau (mảnh trên tay đổi ra tài nguyên khi hết lượt).\nBấm khi không chọn mảnh nào để lấy mảnh đang giữ ra dùng."
 const TOUCH_TEXT_WIDTH := 300.0
 const TOUCH_BUTTON_SIZE := Vector2(110, 48)
+## A newly opened button (M23d).
+const BLINKS := 8
+const BLINK_TIME := 0.3
+const BLINK_COLOR := Color(1.9, 1.7, 0.9)
 ## Short titles: four tabs of equal width share the 340 px side panel (_build_tab_buttons).
 const TAB_TITLES: Array[String] = ["Đất", "Xây dựng", "Quân đội", "Tướng sĩ"]
 
@@ -242,6 +246,7 @@ func _ready() -> void:
 	var uprising_view := UprisingView.new()
 	board_view.add_child(uprising_view)
 	uprising_view.setup(state)
+	state.unlocks.opened.connect(_on_part_opened)
 	_apply_settings()
 	GameSettings.notifier.changed.connect(_apply_settings)
 	Sfx.season = Seasons.of(state.turn)
@@ -265,7 +270,7 @@ func _ready() -> void:
 	_realm_button.tooltip_text = "Phân Chia Thiên Hạ: bản đồ các quốc gia, đạo quân, trấn."
 	diplomacy_button.add_sibling(_realm_button)
 	_realm_button.pressed.connect(_open_realm)
-	_refresh_realm_button()
+	_apply_unlocks()
 	game_menu_button.pressed.connect(_open_game_menu)
 	if game.is_empty():
 		state.give_starting_resources()
@@ -282,6 +287,8 @@ func _ready() -> void:
 		# The tutorial's welcome replaces the counselors' intro window.
 		_intro_pending = false
 		_start_tutorial()
+	if state.unlocks.active:
+		_start_unlock_overlay()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -414,10 +421,11 @@ func _open_building(origin: Vector2i, start_tab: String = "") -> BuildingWindow:
 	$UI.add_child(window)
 	window.open(state, origin, start_tab)
 	if state.board.get_cell(origin).building_id == BoardData.CASTLE_ID:
-		_tutorial_event(&"castle_opened")
 		window.tab_shown.connect(func(title: String) -> void:
 			if title == "Chiêu hiền":
-				_tutorial_event(&"hire_tab"))
+				state.unlocks.introduced(Unlocks.OFFICERS)
+			elif title == BuildingWindow.POLICY_TAB:
+				state.unlocks.introduced(Unlocks.POLICIES))
 	window.move_requested.connect(func(from: Vector2i) -> void:
 		_moving_from = from
 		placement_status.text = "Chọn ô mới cho %s. Esc: hủy." % _moving_name())
@@ -515,7 +523,6 @@ func _open_build_window() -> void:
 	var window := BuildWindow.new()
 	$UI.add_child(window)
 	window.open(state)
-	_tutorial_event(&"build_window")
 	window.building_chosen.connect(func(building_id: StringName) -> void:
 		tabs.current_tab = 1
 		_toggle_building(building_id))
@@ -942,6 +949,7 @@ func _show_uncovered(found: Array[MapFinds.Mark]) -> void:
 ## A mark on the map was tapped (GDD §49c): the treasure, the event or the dungeon behind it.
 func _open_find(mark: MapFinds.Mark) -> void:
 	_clear_selection()
+	state.unlocks.introduced(Unlocks.FINDS)
 	match mark.kind:
 		MapFinds.TREASURE:
 			var found := state.take_treasure(mark)
@@ -1038,8 +1046,7 @@ func _open_world_map() -> void:
 		_ambience.in_sight = true
 		_world_map = null)
 	_world_map.attack_requested.connect(_attack_clan)
-	_world_map.clan_shown.connect(func(_clan_id: StringName) -> void: _tutorial_event(&"clan_selected"))
-	_tutorial_event(&"world_map")
+	state.unlocks.introduced(Unlocks.DIPLOMACY)
 
 
 func _on_battle_report_closed() -> void:
@@ -1289,8 +1296,6 @@ func _select(index: int) -> void:
 	for i in piece_list.get_child_count():
 		(piece_list.get_child(i) as PieceCard).set_pressed_no_signal(i == _selected)
 	placement_status.text = "" if _selected == NO_SELECTION else "Bấm lên bản đồ để đặt. Esc: bỏ chọn."
-	if _selected != NO_SELECTION:
-		_tutorial_event(&"piece_selected")
 	_update_ghost()
 
 
@@ -1611,6 +1616,7 @@ func _build_officers_tab() -> void:
 
 
 func _open_officer(officer: Officer) -> void:
+	state.unlocks.introduced(Unlocks.GAMES)
 	var window := OfficerWindow.new()
 	$UI.add_child(window)
 	window.open(state, officer)
@@ -1732,6 +1738,7 @@ func _build_people_button() -> void:
 
 func _open_people() -> void:
 	_clear_selection()
+	state.unlocks.introduced(Unlocks.PEOPLE)
 	var window := PeopleWindow.new()
 	$UI.add_child(window)
 	window.open(state)
@@ -1748,6 +1755,7 @@ func _refresh_people() -> void:
 
 
 func _refresh_economy() -> void:
+	state.unlocks.update(state)
 	_refresh_people()
 	_refresh_notices()
 	_check_achievements()
@@ -1891,6 +1899,53 @@ func _start_tutorial() -> void:
 	overlay.setup(state)
 
 
+# --- Gradual opening (Unlocks, M23d) ---
+
+func _start_unlock_overlay() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = TUTORIAL_LAYER
+	add_child(layer)
+	var overlay := UnlockOverlay.new()
+	overlay.target_rect = _tutorial_target
+	overlay.is_busy = func() -> bool: return _tutorial_busy() or _tutorial_window_open() or _has_selection()
+	overlay.shown.connect(_blink_new_button)
+	layer.add_child(overlay)
+	overlay.setup(state)
+
+
+func _on_part_opened(_part: StringName) -> void:
+	_apply_unlocks()
+	# The next new game starts with everything open, unless the player asks for it again. Previews
+	# (autosave off) leave the player's settings alone.
+	if autosave and state.unlocks.all_open():
+		GameSettings.set_gradual_unlock(false)
+	_queue_economy_refresh()
+
+
+## Hides the buttons of the parts that have not opened yet.
+func _apply_unlocks() -> void:
+	_refresh_realm_button()
+	_people_button.visible = state.unlocks.is_open(Unlocks.PEOPLE)
+	_tab_buttons[3].visible = state.unlocks.is_open(Unlocks.OFFICERS)
+
+
+## The button `part` brought glows on and off for a few seconds.
+func _blink_new_button(part: StringName) -> void:
+	var button: Control = null
+	match part:
+		Unlocks.OFFICERS, Unlocks.GAMES:
+			button = _tab_buttons[3]
+		Unlocks.DIPLOMACY:
+			button = diplomacy_button
+		Unlocks.PEOPLE:
+			button = _people_button
+	if button == null:
+		return
+	var tween := button.create_tween().set_loops(BLINKS)
+	tween.tween_property(button, "modulate", BLINK_COLOR, BLINK_TIME)
+	tween.tween_property(button, "modulate", Color.WHITE, BLINK_TIME)
+
+
 func _tutorial_event(event: StringName) -> void:
 	state.tutorial.notify(event, state)
 
@@ -1908,33 +1963,33 @@ func _tutorial_target(id: StringName) -> Rect2:
 			if _selected_building != NO_BUILDING:
 				return Rect2()
 			id = &"build_button"
-		&"hire_tab":
-			for child in $UI.get_children():
-				if child is BuildingWindow and not child.is_queued_for_deletion():
-					return (child as BuildingWindow).tab_rect("Chiêu hiền")
-			return _castle_screen_rect()
 	if _tutorial_window_open():
 		return Rect2()
 	var control: Control = null
 	match id:
 		&"hand":
+			if _has_selection():
+				return Rect2()
 			control = piece_list if tabs.current_tab == 0 else _tab_buttons[0]
 		&"build_button":
 			control = build_panel.open_button if tabs.current_tab == 1 else _tab_buttons[1]
 		&"recruit_button":
 			control = army_panel.open_button if tabs.current_tab == 2 else _tab_buttons[2]
-		&"officers_tab":
-			control = _tab_buttons[3]
 		&"end_turn":
 			control = end_turn_button
-		&"resources":
-			control = resource_bar
-		&"diplomacy":
+		Unlocks.DIPLOMACY:
 			control = diplomacy_button
-		&"notices":
-			control = _notices
-		&"castle":
+		Unlocks.PEOPLE:
+			control = _people_button
+		Unlocks.GAMES:
+			control = _tab_buttons[3]
+		Unlocks.EDICTS:
+			control = _notices.edict_card()
+		Unlocks.OFFICERS, Unlocks.POLICIES:
 			return _castle_screen_rect()
+		Unlocks.FINDS:
+			if not state.finds.marks.is_empty():
+				return _cell_screen_rect(state.finds.marks[0].coord)
 	if control == null or not control.is_visible_in_tree():
 		return Rect2()
 	return control.get_global_rect()
@@ -1947,6 +2002,11 @@ func _button_rect(root: Node, prefix: String) -> Rect2:
 		if button.is_visible_in_tree() and button.text.begins_with(prefix):
 			return button.get_global_rect()
 	return Rect2()
+
+
+func _cell_screen_rect(coord: Vector2i) -> Rect2:
+	return board_view.get_global_transform_with_canvas() \
+			* Rect2(BoardView.cell_to_local(coord), Vector2.ONE * BoardView.TILE_SIZE)
 
 
 func _castle_screen_rect() -> Rect2:
@@ -1982,7 +2042,7 @@ func _tutorial_window_open() -> bool:
 
 func _refresh_realm_button() -> void:
 	_realm_button.visible = state.realm.active or state.can_start_realm()
-	diplomacy_button.visible = not state.realm.active
+	diplomacy_button.visible = not state.realm.active and state.unlocks.is_open(Unlocks.DIPLOMACY)
 
 
 ## The top-bar "Thiên hạ": the realm map, or the start of the phase after a victory where the

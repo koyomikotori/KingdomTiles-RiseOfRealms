@@ -29,7 +29,7 @@ var _words: VBoxContainer
 var _next_button: Button
 var _skip_button: Button
 var _skip_armed := false
-var _shown_step := Tutorial.OFF
+var _shown_key := &""
 var _time := 0.0
 var _check := 0.0
 
@@ -86,16 +86,36 @@ func _process(delta: float) -> void:
 	_check += delta
 	if _check >= CHECK_INTERVAL:
 		_check = 0.0
-		_state.tutorial.update(_state)
-	if not _state.tutorial.is_active():
+		_poll()
+	if not _is_running():
 		_close()
 		return
-	if _state.tutorial.step != _shown_step:
+	if _key() != _shown_key:
 		_refresh()
-	visible = not (is_busy.is_valid() and is_busy.call())
+	visible = _shown_key != &"" and not (is_busy.is_valid() and is_busy.call())
 	if visible:
 		_place_box()
 		queue_redraw()
+
+
+# What the box is about; UnlockOverlay (M23d) replaces these.
+
+func _poll() -> void:
+	_state.tutorial.update(_state)
+
+
+## False: nothing more to show, the overlay goes away.
+func _is_running() -> bool:
+	return _state.tutorial.is_active()
+
+
+## Changes when the box needs new words; &"" = nothing to show now.
+func _key() -> StringName:
+	return _state.tutorial.current_id()
+
+
+func _target_id() -> StringName:
+	return _state.tutorial.current().get("target", &"")
 
 
 ## Frees the overlay with the CanvasLayer the kingdom scene made for it (one free, no signal from a
@@ -110,25 +130,34 @@ func _close() -> void:
 
 
 func _refresh() -> void:
-	_shown_step = _state.tutorial.step
+	_shown_key = _key()
 	_skip_armed = false
 	_skip_button.text = "Bỏ qua hướng dẫn"
-	if not _state.tutorial.is_active():
+	if _shown_key == &"":
 		return
+	_fill()
+	_box.reset_size()
+	Sfx.play(&"click")
+
+
+func _fill() -> void:
 	var step := _state.tutorial.current()
 	_title.text = "Hướng dẫn %d/%d" % [_state.tutorial.step + 1, Tutorial.STEPS.size()]
-	for child in _words.get_children():
-		_words.remove_child(child)
-		child.queue_free()
-	var counsel := CounselBox.new()
-	counsel.setup(Counsel.tutorial_lines(step.id, _state.counselor, Counsel.context(_state)), BOX_WIDTH - 28.0)
-	_words.add_child(counsel)
+	_say(step.id)
 	var last := _state.tutorial.step == Tutorial.STEPS.size() - 1
 	_next_button.visible = step.need == Tutorial.Need.NEXT
 	_next_button.text = "Hoàn tất" if last else "Tiếp"
 	_skip_button.visible = not last
-	_box.reset_size()
-	Sfx.play(&"click")
+
+
+## The counselor's words for `line_id` (Counsel.tutorial_lines).
+func _say(line_id: StringName) -> void:
+	for child in _words.get_children():
+		_words.remove_child(child)
+		child.queue_free()
+	var counsel := CounselBox.new()
+	counsel.setup(Counsel.tutorial_lines(line_id, _state.counselor, Counsel.context(_state)), BOX_WIDTH - 28.0)
+	_words.add_child(counsel)
 
 
 func _on_next() -> void:
@@ -165,7 +194,7 @@ func _place_box() -> void:
 
 
 func _target() -> Rect2:
-	var id: StringName = _state.tutorial.current().get("target", &"")
+	var id: StringName = _target_id()
 	if id == &"" or not target_rect.is_valid():
 		return Rect2()
 	return target_rect.call(id)

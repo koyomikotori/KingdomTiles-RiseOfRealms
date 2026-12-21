@@ -8,7 +8,7 @@ const PAGES := [
 		"Thống nhất vùng đất: mọi gia tộc trên bản đồ chiến dịch hoặc đã bị bạn thôn tính, hoặc đang là đồng minh của bạn.",
 		"Bạn thua khi thành chính thất thủ: thua một trận xâm lược lúc không còn ô đất nào ngoài thành.",
 		"# Ván mới",
-		"Đặt tên vương quốc, chọn màu quân, độ khó, chúa công (6 mẫu, đặt tên riêng) và một trong hai cố vấn: Linh Nhi vui tươi hay Tử Uyên điềm tĩnh. Cố vấn sẽ kể sự kiện, báo cáo trận đánh và nhận xét kết quả suốt ván. Mỗi ván mới, cố vấn dẫn từng bước trong mấy lượt đầu (bấm \"Bỏ qua hướng dẫn\" lúc nào cũng được).",
+		"Đặt tên vương quốc, chọn màu quân, độ khó, chúa công (6 mẫu, đặt tên riêng) và một trong hai cố vấn: Linh Nhi vui tươi hay Tử Uyên điềm tĩnh. Cố vấn sẽ kể sự kiện, báo cáo trận đánh và nhận xét kết quả suốt ván. Bật ô \"Mở dần cho người mới\" thì cố vấn dẫn từng bước ở lượt đầu, còn tướng sĩ, ngoại giao, thuế, quốc sách… mở dần tới lượt 8 (làm tốt thì sớm hơn); muốn có hết ngay thì bấm \"Mở hết tính năng\" trong Menu.",
 		"Trang phục của chúa công quyết định xuất thân: long bào là Thiên tử (tướng sĩ lên cấp nhanh, ngoại giao dễ hơn, thêm tài nguyên đầu ván), giáp trụ là Võ tướng (có sẵn tướng 3★, lính lên cấp nhanh, tuyển lính rẻ), Nho phục là Mưu sĩ (có sẵn mưu sĩ 3★, công trình làm ra nhiều hơn, quân ăn ít lương hơn).",
 		"Mỗi ván, các gia tộc được xáo lại: vị trí, tính cách, hàng dư / thiếu, sức mạnh và bạn bè đều khác. Gia tộc gần thành vẫn yếu, càng xa càng mạnh.",
 		"# Thành tựu",
