@@ -1,5 +1,5 @@
 extends "res://tests/test_suite.gd"
-## M20b (GDD §45b): regions, lakes and mountains, steppe and the horse ranch, seasons.
+## M20b (GDD §45b): regions, lakes and mountains, the farm that becomes a ranch (M23a), seasons.
 
 var terrains := TerrainLibrary.load_all()
 var buildings := BuildingData.load_all()
@@ -35,7 +35,7 @@ func test_farms_harvest_in_autumn_and_starve_in_winter() -> void:
 	for season in [-1, Seasons.Season.AUTUMN, Seasons.Season.WINTER]:
 		board.season = season
 		food.append(Economy.production(board, buildings[&"farm"], cell).get(&"food", 0))
-	check_eq(food, [20, 25, 15], "+25% in autumn, −25% in winter")
+	check_eq(food, [17, 21, 13], "+25% in autumn, −25% in winter")
 	board.season = Seasons.Season.WINTER
 	check_eq(Economy.production(board, buildings[&"lumber_mill"], cell).get(&"wood", 0),
 			buildings[&"lumber_mill"].yields_at(6)[&"wood"] - Economy.OWN_CELL_PENALTY, "Only farms")
@@ -126,13 +126,45 @@ func test_only_a_fishing_dock_stands_on_water() -> void:
 					"%s not on lakes or mountains" % id)
 
 
-func test_horses_come_from_the_ranch_not_the_farm() -> void:
+func test_a_farm_becomes_a_ranch_with_horses_at_level_3() -> void:
+	var farm: BuildingData = buildings[&"farm"]
 	for level in range(1, 7):
-		check(not buildings[&"farm"].yields_at(level).has(&"horses"), "Farm level %d: no horses" % level)
-	var board := _board(&"steppe", Vector2i(3, 1))
-	var ranch := _build(board, &"horse_ranch", Vector2i(2, 1))
-	# 2 own (−1) + 2 steppe fields × 1.
-	check_eq(Economy.production(board, buildings[&"horse_ranch"], ranch)[&"horses"], 3, "Horses from the ranch")
+		check_eq(farm.yields_at(level).get(&"horses", 0), maxi(0, level - 2), "Horses at level %d" % level)
+	check_eq([farm.name_at(2), farm.sprite_at(2)], ["Nông trại", &"farm"], "A farm up to level 2")
+	check_eq([farm.name_at(3), farm.sprite_at(3)], ["Trang trại", &"farm_ranch"], "Then a ranch")
+	check(GameArt.building(&"farm_ranch") != null and GameArt.building_anim(&"farm_ranch") != null, "With its own picture")
+	check(not terrains.has(&"steppe") and not buildings.has(&"horse_ranch"), "Steppe and its ranch are gone")
+	check_eq(MapAmbience.sounds_in_sight(_ranch_board(), Transform2D.IDENTITY, Vector2(2000, 2000)).keys(),
+			[&"near_horse"], "Horses are heard there")
+
+
+func _ranch_board() -> BoardData:
+	var board := _board(&"farmland", Vector2i(3, 1))
+	var ranch := _build(board, &"farm", Vector2i(2, 1))
+	board.set_building_level(ranch.coord, 3)
+	return board
+
+
+func test_old_saves_lose_the_steppe() -> void:
+	var board := _board(&"farmland", Vector2i(3, 1))
+	var origin := _build(board, &"farm", Vector2i(2, 1)).coord
+	board.set_building_level(origin, 4)
+	var data: Dictionary = JSON.parse_string(JSON.stringify(board.to_save()))
+	var turned := 0
+	for cell: Dictionary in data.cells:
+		if cell.terrain == "farmland":
+			cell.terrain = "steppe"
+			turned += 1
+		if cell.building == "farm":
+			cell.building = "horse_ranch"
+	check(turned > 1, "Some steppe to lose")
+	var loaded := BoardData.from_save(data)
+	check_eq([loaded.get_cell(origin).building_id, loaded.get_cell(origin).terrain_id, loaded.get_building_level(origin)],
+			[&"farm", &"farmland", 4], "The ranch is a farm of the same level")
+	for cell in loaded.get_all_cells():
+		check(cell.terrain_id != &"steppe", "No steppe left at %s" % cell.coord)
+	var piece := LandPiece.from_save({"shape": "x", "offsets": [[0, 0], [1, 0]], "terrains": ["steppe", "steppe"], "key": 1})
+	check_eq(piece.terrains, [&"grass", &"farmland"] as Array[StringName], "Pieces in hand too; a key cell stays useful")
 
 
 func test_the_world_has_clustered_lakes_and_mountains_away_from_the_castle() -> void:
@@ -200,14 +232,14 @@ func test_the_season_shapes_new_pieces_and_grass_has_no_key_cell() -> void:
 	for scale: Dictionary in [{}, Seasons.PIECE_SCALE[Seasons.Season.SUMMER]]:
 		var gen := PieceGenerator.new(PieceShapeLibrary.load_all(), terrains, 5)
 		gen.set_terrain_scale(scale)
-		var steppe := 0
+		var hills := 0
 		for i in 400:
 			var piece := gen.generate()
-			steppe += piece.terrains.count(&"steppe")
+			hills += piece.terrains.count(&"hill")
 			if piece.key_index != LandPiece.NO_KEY:
 				check(piece.terrains[piece.key_index] != &"grass", "No key cell on grass")
-		counts.append(steppe)
-	check(counts[1] > counts[0] * 1.25, "More steppe in summer (%s)" % [counts])
+		counts.append(hills)
+	check(counts[1] > counts[0] * 1.25, "More hills in summer (%s)" % [counts])
 
 
 func test_the_kingdom_follows_the_season() -> void:

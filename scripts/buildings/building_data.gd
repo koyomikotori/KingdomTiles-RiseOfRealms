@@ -64,6 +64,11 @@ const WONDER_IDS: Array[StringName] = [&"great_dike", &"great_wall", &"arsenal",
 ## doubled on a key cell (GDD §8, economy v2). The number of entries is the building's max level.
 ## Each entry maps resource_id -> amount.
 @export var level_yields: Array[Dictionary] = []
+## From `grown_level` on it goes by another name and picture (the farm becomes a ranch at level 3,
+## GDD §49a). 0 = never. The id stays the same.
+@export var grown_level: int = 0
+@export var grown_name: String = ""
+@export var grown_sprite: StringName = &""
 ## Castle level needed to build it.
 @export var required_castle_level: int = 1
 ## Techniques (Research) that must be known first.
@@ -150,6 +155,19 @@ func effect_at(effect_id: StringName, level: int) -> float:
 	if not table.is_empty():
 		amount += float(table[clampi(level, 1, table.size()) - 1])
 	return amount
+
+
+func is_grown(level: int) -> bool:
+	return grown_level > 0 and level >= grown_level
+
+
+func name_at(level: int) -> String:
+	return grown_name if is_grown(level) else display_name
+
+
+## The picture's file name (GameArt.building) at `level`.
+func sprite_at(level: int) -> StringName:
+	return grown_sprite if is_grown(level) else building_id
 
 
 func people_at(level: int) -> int:

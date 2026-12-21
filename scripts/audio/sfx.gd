@@ -17,7 +17,8 @@ const EFFECTS: Array[StringName] = [&"click", &"open", &"error", &"place_land", 
 		&"hammer", &"battle_start", &"bow", &"crossbow", &"gun", &"cannon", &"charge", &"clash_1", &"clash_2",
 		&"clash_3", &"horn", &"general_fallen", &"stratagem",
 		&"firework_up", &"firework", &"collect", &"reveal", &"star", &"rank_up", &"near_forge", &"near_mill",
-		&"near_market", &"near_temple", &"near_horse", &"near_mine", &"near_water"]
+		&"near_market", &"near_temple", &"near_horse", &"near_mine", &"near_water", &"match_1", &"match_2", &"match_3", &"match_4",
+		&"match_5", &"match_6"]
 ## Looping music, and the short pieces played once (`sting`).
 const MUSIC: Array[StringName] = [&"menu", &"kingdom", &"kingdom_spring", &"kingdom_autumn", &"kingdom_winter",
 		&"battle", &"battle_tense", &"expedition"]

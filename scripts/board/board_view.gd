@@ -49,6 +49,7 @@ const BOARD_EDGE_COLOR := Color(0.93, 0.85, 0.64, 0.7)
 const COORD_TEXT_COLOR := Color(1, 1, 1, 0.75)
 const COORD_FONT_SIZE := 8
 const KEY_MARKER_COLOR := Color(1.0, 0.85, 0.2)
+const MATCH_COLOR := Color(1.0, 0.86, 0.3)
 const GHOST_ALPHA := 0.75
 const GHOST_VALID_COLOR := Color(0.45, 1.0, 0.45)
 const GHOST_INVALID_COLOR := Color(1.0, 0.3, 0.3)
@@ -99,6 +100,8 @@ var _ghost_piece: LandPiece
 var _ghost_origin := Vector2i.ZERO
 var _ghost_valid := false
 var _ghost_building: BuildingData
+var _ghost_level := 1
+var _ghost_reward: LandMatch.Reward
 var _buildings: Dictionary[StringName, BuildingData] = {}
 ## Buildings play their idle loops (the map effects setting, M13c).
 var animate := true:
@@ -207,7 +210,9 @@ func get_terrain(terrain_id: StringName) -> TerrainData:
 
 
 ## Shows a translucent preview of `piece` placed at `origin`, outlined green or red.
-func show_ghost(piece: LandPiece, origin: Vector2i, valid: bool) -> void:
+## `reward`: what it would pay there; its matching edges light up.
+func show_ghost(piece: LandPiece, origin: Vector2i, valid: bool, reward: LandMatch.Reward = null) -> void:
+	_ghost_reward = reward
 	_ghost_piece = piece
 	_ghost_building = null
 	_ghost_origin = origin
@@ -216,7 +221,9 @@ func show_ghost(piece: LandPiece, origin: Vector2i, valid: bool) -> void:
 
 
 ## Shows a translucent preview of `building` with its top-left cell at `origin`.
-func show_building_ghost(building: BuildingData, origin: Vector2i, valid: bool) -> void:
+## `level`: of a building being moved, for its picture.
+func show_building_ghost(building: BuildingData, origin: Vector2i, valid: bool, level: int = 1) -> void:
+	_ghost_level = level
 	_ghost_building = building
 	_ghost_piece = null
 	_ghost_origin = origin
@@ -397,11 +404,26 @@ func _draw_ghost() -> void:
 			draw_key_marker(self, rect)
 			_draw_key_frame(rect)
 		draw_rect(rect.grow(-1), outline, false, 2.0)
+	if _ghost_valid and _ghost_reward != null:
+		_draw_matches()
+
+
+## Gold bars on the edges that match, and the cells that would complete a region.
+func _draw_matches() -> void:
+	for cells: Array in _ghost_reward.regions.values():
+		for coord: Vector2i in cells:
+			draw_rect(_cell_rect(coord), Color(MATCH_COLOR, 0.28))
+	for edge in _ghost_reward.edges:
+		var side := Vector2(edge.side)
+		var middle := _cell_rect(edge.cell).get_center() + side * TILE_SIZE * 0.5
+		var half := side.orthogonal() * TILE_SIZE * 0.4
+		draw_line(middle - half, middle + half, Color(0.2, 0.1, 0.03), 9.0)
+		draw_line(middle - half, middle + half, MATCH_COLOR, 5.0)
 
 
 func _draw_building_ghost() -> void:
 	var rect := Rect2(cell_to_local(_ghost_origin), Vector2(_ghost_building.size * TILE_SIZE))
-	var texture := GameArt.building(_ghost_building.building_id)
+	var texture := GameArt.building(_ghost_building.sprite_at(_ghost_level))
 	if texture != null:
 		draw_texture_rect(texture, art_rect(_ghost_origin, _ghost_building.size, texture.get_size()), false,
 				Color(1, 1, 1, GHOST_ALPHA))
@@ -520,8 +542,9 @@ func _draw_buildings() -> void:
 		for covered in _board.get_building_cells(cell.building_origin):
 			bounds = bounds.merge(_cell_rect(covered.coord))
 		var is_castle := cell.building_id == BoardData.CASTLE_ID
-		var texture := GameArt.castle(castle_level, team_color) if is_castle else GameArt.building(cell.building_id)
 		var building: BuildingData = _buildings.get(cell.building_id)
+		var sprite := building.sprite_at(cell.building_level) if building != null else cell.building_id
+		var texture := GameArt.castle(castle_level, team_color) if is_castle else GameArt.building(sprite)
 		var turns := castle_turns if is_castle else cell.building_turns
 		var new_building := turns > 0 and not is_castle and not cell.building_upgrading
 		var cells := Vector2i((bounds.size / TILE_SIZE).round())
@@ -536,7 +559,7 @@ func _draw_buildings() -> void:
 				tint = DISABLED_TINT
 			var anim: Texture2D = null
 			if animate and turns == 0 and cell.disabled_turns == 0:
-				anim = GameArt.castle_anim(castle_level, team_color) if is_castle else GameArt.building_anim(cell.building_id)
+				anim = GameArt.castle_anim(castle_level, team_color) if is_castle else GameArt.building_anim(sprite)
 			if anim != null:
 				_draw_frame(anim, rect, _anim_frame, tint)
 			else:

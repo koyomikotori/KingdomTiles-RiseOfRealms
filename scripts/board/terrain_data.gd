@@ -10,3 +10,11 @@ extends Resource
 @export var spawn_weight: float = 1.0
 ## Resources one owned cell of this terrain produces each turn, e.g. {&"food": 1}.
 @export var yields: Dictionary[StringName, int] = {}
+
+
+## The terrain of a saved cell. Steppe (M20b) is gone since M23a: grass now, or farmland under a
+## key mark, which would do nothing on grass.
+static func saved_id(id: StringName, is_key: bool) -> StringName:
+	if id != &"steppe":
+		return id
+	return &"farmland" if is_key else &"grass"

@@ -27,6 +27,8 @@ var building_upgrading := false
 var occupied := false
 ## Turns the building here still stands idle after a war event (M16b); saved with the board.
 var disabled_turns := 0
+## This cell already paid for being in a region (LandMatch, M23b); saved with the board.
+var region_paid := false
 
 func _init(p_coord: Vector2i) -> void:
 	coord = p_coord
