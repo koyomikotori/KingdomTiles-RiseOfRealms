@@ -281,7 +281,8 @@ func _fill_side() -> void:
 	var role := _label(role_text(_state, _officer), 14)
 	role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_side.add_child(role)
-	_add_spar()
+	if _state.unlocks.is_open(Unlocks.GAMES):
+		_add_spar()
 	_add_reward()
 	_side.add_child(HSeparator.new())
 	_side.add_child(_section("Giao việc"))

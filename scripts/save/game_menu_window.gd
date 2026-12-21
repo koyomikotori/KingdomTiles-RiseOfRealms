@@ -26,6 +26,11 @@ func open(state: KingdomState, system: SaveSystem, host: Node) -> void:
 		var window := SettingsWindow.new()
 		_host.add_child(window)
 		window.open()))
+	# Gradual opening (M23d): for players who already know the game.
+	if state.unlocks.active and not state.unlocks.all_open():
+		body.add_child(_menu_button("Mở hết tính năng", func() -> void:
+			_state.unlocks.open_all()
+			close()))
 	_to_menu_button = _menu_button(TO_MENU_TEXT, _on_to_menu_pressed)
 	_to_menu_button.add_theme_color_override("font_color", UiPalette.WARNING_ON_WOOD)
 	body.add_child(_to_menu_button)

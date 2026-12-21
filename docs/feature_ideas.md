@@ -214,7 +214,7 @@ Chi tiết ở GDD §48.
 | M23a | Bỏ thảo nguyên, nông trại cấp 3 thành Trang trại | xong, đã duyệt (GDD §49a) |
 | M23b | Đặt đất vui hơn: mỗi cạnh chạm đất cùng loại +1 tài nguyên ngay, đủ vùng 3×3 thưởng lớn; mảnh thừa đổi ra tài nguyên | xong, đã duyệt (GDD §49b) |
 | M23c | Chuyện trên bản đồ: đất hoang có điểm khám phá; đất của ta sau vài lượt có thể hiện dấu chấm than sự kiện, ô kho báu, hầm ngục (ý của người chơi) | xong (GDD §49c) |
-| M23d | Mở khóa dần cho người mới, hướng dẫn còn khoảng 6 bước, có nút mở hết | đã chốt (GDD §49d) |
+| M23d | Mở khóa dần cho người mới, hướng dẫn còn khoảng 6 bước, có nút mở hết | xong, đã duyệt (GDD §49d) |
 
 ### Để dành: quân đội cuối ván và Phân chia thiên hạ
 

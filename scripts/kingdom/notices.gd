@@ -20,6 +20,8 @@ const SECTION_TITLES: Dictionary[StringName, String] = {
 static func build(state: KingdomState, report: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for section_id in SECTIONS:
+		if section_id in [&"diplomacy", &"clan_wars"] and not state.unlocks.is_open(Unlocks.DIPLOMACY):
+			continue
 		var items: Array[Dictionary] = []
 		match section_id:
 			&"realm":
@@ -229,7 +231,8 @@ static func _army_items(state: KingdomState, report: Dictionary) -> Array[Dictio
 		for officer: Officer in report.get(key_name, []):
 			healed.append("%s đã lành vết thương" % officer.name)
 	var candidates: Array[String] = []
-	if state.generals.candidates_turn == state.turn and not report.is_empty():
+	if state.generals.candidates_turn == state.turn and not report.is_empty() \
+			and state.unlocks.is_open(Unlocks.OFFICERS):
 		candidates.append("Có ứng viên mới (thành chính, tab Chiêu hiền)")
 	# The uprising and the expedition (GDD §15 M14i).
 	var uprising: Array[String] = []
