@@ -63,6 +63,10 @@ var clan_wars := ClanWars.new()
 ## The bandit and rebel zone and the expedition against it (GDD §15 M14i); `rebels` makes and
 ## leads the rebel generals met at the end of a stage.
 var uprising := Uprising.new()
+## Finds in the wild and marks on our land (M23c, GDD §49c); `dungeon` is the trip going on now (all
+## within the player's turn, so never saved).
+var finds := MapFinds.new()
+var dungeon: Dungeon
 var expedition: Expedition
 var rebels := Generals.new()
 ## The realm phase after the clans are united (Phân Chia Thiên Hạ, GDD §33, M18f); inactive until
@@ -132,6 +136,8 @@ static var population_on := true
 ## Matching land and leftover pieces pay resources (LandMatch, GDD §49b); tests that are about
 ## something else turn this off (run_tests.gd).
 static var land_rewards_on := true
+## Finds and marks appear on the map (MapFinds, GDD §49c); off in run_tests.gd like the above.
+static var finds_on := true
 var population := Population.new()
 ## Rolls the battles' weather and unknown terrain, apart from `rng` so the other rolls stay as they were.
 var field_rng := RandomNumberGenerator.new()
@@ -166,6 +172,7 @@ func _init(p_board: BoardData, p_hand: PieceHand, p_terrains: Dictionary[StringN
 	clan_wars.rng.seed = seed_value + 12
 	field_rng.seed = seed_value + 13
 	edicts.rng.seed = seed_value + 14
+	finds.rng.seed = seed_value + 15
 	policies.changed.connect(_apply_origin)
 	research.changed.connect(_apply_origin)
 	diplomacy.dealt.connect(_on_dealt)
@@ -355,6 +362,8 @@ func clan_terrain(clan_id: StringName) -> int:
 
 
 func start() -> void:
+	if finds_on:
+		finds.scatter(board)
 	sync_hand_unlocks()
 	board.season = Seasons.of(turn)
 	hand.set_terrain_scale(Seasons.PIECE_SCALE[Seasons.of(turn)])
@@ -467,7 +476,7 @@ func to_save() -> Dictionary:
 			"hand": hand.to_save(), "hand_extra": hand.extra_to_save(), "land_features": true, "stockpile": stockpile.to_save(), "army": army.to_save(),
 			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(), "renown": renown.to_save(), "edicts": edicts.to_save(), "policies": policies.to_save(), "research": research.to_save(), "population": population.to_save(),
 			"events": events.to_save(), "generals": generals.to_save(), "advisors": advisors.to_save(),
-			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "clan_wars": clan_wars.to_save(),
+			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "clan_wars": clan_wars.to_save(), "finds": finds.to_save(),
 			"difficulty": difficulty, "kingdom_name": kingdom_name, "player_color": player_color.to_html(false), "ruler": ruler.to_save(), "counselor": counselor,
 			"tutorial": tutorial.to_save(), "clan_layout": clan_layout, "scrolls": scrolls, "black_market": black_market.to_save(), "morale_effects": morale_effects.to_save(), "raid_pressure": raid_pressure.to_save(), "uprising": uprising.to_save(), "realm": realm.to_save(self), "expedition": expedition.to_save(self) if expedition != null else {}}
 
@@ -536,6 +545,8 @@ func load_save(data: Dictionary) -> void:
 	raid_pressure.load_save(data.get("raid_pressure", []))
 	# Saves from before M14i have no uprising.
 	uprising.load_save(data.get("uprising", {}), board)
+	if finds_on:
+		finds.load_save(data.get("finds", {}), board, int(data.turn))
 	var saved_expedition: Dictionary = data.get("expedition", {})
 	expedition = Expedition.from_save(saved_expedition, self) if not saved_expedition.is_empty() else null
 	# Saves from before M18f have no realm phase.
@@ -575,7 +586,6 @@ func save_summary() -> Dictionary:
 			"kingdom_name": kingdom_name, "emperor": victory.emperor}
 
 
-## Places the hand piece at `index`. The piece is used up only when placement succeeds.
 ## What placing `piece` at `origin` would pay at once.
 func land_reward(piece: LandPiece, origin: Vector2i) -> LandMatch.Reward:
 	return LandMatch.of(board, piece, origin) if land_rewards_on else LandMatch.Reward.new()
@@ -588,6 +598,7 @@ func leftover_yield() -> Dictionary[StringName, int]:
 	return LandMatch.leftovers(hand.pieces)
 
 
+## Places the hand piece at `index`. The piece is used up only when placement succeeds.
 func place_piece(index: int, origin: Vector2i) -> PlacementRules.Result:
 	var piece := hand.pieces[index]
 	var reward := land_reward(piece, origin)
@@ -1473,8 +1484,14 @@ func end_turn() -> Dictionary:
 	if population_on:
 		population.end_turn(self, not deserted.is_empty())
 	_sync_unrest()
-	# No more bandit zones in the realm phase (GDD §33a); revolting towns replace them later.
-	var uprising_news := uprising.end_turn(board, turn + 1, expedition != null) if not realm.active else &""
+	# In the realm phase (GDD §33a) bandit zones only come out of dungeons (M23c).
+	var uprising_news := uprising.end_turn(board, turn + 1, expedition != null, not realm.active)
+	var poured := false
+	if finds_on:
+		for coord in finds.end_turn(board, turn + 1):
+			poured = uprising.pour_out(board, coord) or poured
+		if poured:
+			uprising_news = &"started"
 	if uprising_news == &"started" and population_on:
 		population.uprising_started()
 	var realm_report := realm.end_turn(self)
@@ -1507,6 +1524,7 @@ func end_turn() -> Dictionary:
 	report["generals_healed"] = healed
 	report["expedition"] = expedition_report
 	report["uprising"] = uprising_news
+	report["dungeon_poured"] = poured
 	report["advisors_healed"] = advisors_healed
 	report["realm"] = realm_report
 	report["victory"] = victory.end_turn(self)
@@ -1602,6 +1620,7 @@ func start_expedition(general: General, advisor: Advisor, squads: Array[Army.Squ
 	expedition.ambushes = Expedition.ambushes_for(castle_level)
 	expedition.cleared_before = uprising.cleared
 	expedition.size_factor = uprising.size_factor()
+	expedition.enemy_scale = Expedition.DUNGEON_SCALE if uprising.from_dungeon else 1
 	for officer: Officer in [general, advisor]:
 		if officer != null:
 			officer.away = true
@@ -1626,6 +1645,82 @@ static func describe_expedition(result: ExpeditionResult) -> String:
 		ExpeditionResult.NOT_READY:
 			return "Có người đang bị thương hoặc đang đi vắng."
 	return ""
+
+
+# --- Finds on the map (GDD §49c, M23c) ------------------------------------------------------
+
+## Opens the treasure at `mark`: {"amounts", "item": Item or null}; it is paid at once.
+func take_treasure(mark: MapFinds.Mark) -> Dictionary:
+	finds.remove(mark)
+	var found := finds.roll_treasure(castle_level)
+	var item: Item = null
+	if found.has("rarity"):
+		item = equipment.create_random(found.rarity)
+		if item != null:
+			equipment.receive(item, stockpile)
+	else:
+		stockpile.add(found.amounts)
+	return {"amounts": found.amounts, "item": item}
+
+
+## Makes the event behind `mark` the one to answer now (EventWindow).
+func open_find_event(mark: MapFinds.Mark) -> void:
+	finds.remove(mark)
+	events.pending.push_front({"event_id": mark.event_id, "clan_id": &""})
+
+
+func check_dungeon(general: General, squads: Array[Army.Squad]) -> ExpeditionResult:
+	if squads.is_empty():
+		return ExpeditionResult.NO_SQUADS
+	if squads.size() > Dungeon.MAX_TEAM:
+		return ExpeditionResult.TOO_MANY_SQUADS
+	if general != null and not general.is_ready():
+		return ExpeditionResult.NOT_READY
+	for squad in squads:
+		if squad.away or not army.squads.has(squad):
+			return ExpeditionResult.NOT_READY
+	return ExpeditionResult.OK
+
+
+## Sends the team into the dungeon at `mark`; then run_dungeon_floor, and leave_dungeon to end it.
+func start_dungeon(mark: MapFinds.Mark, general: General, squads: Array[Army.Squad]) -> ExpeditionResult:
+	var result := check_dungeon(general, squads)
+	if result != ExpeditionResult.OK:
+		return result
+	dungeon = Dungeon.new()
+	dungeon.coord = mark.coord
+	dungeon.general = general
+	dungeon.squads.assign(squads)
+	dungeon.stages = Dungeon.floors_for(castle_level)
+	dungeon.ambushes = Dungeon.waves_for(castle_level)
+	dungeon.cleared_before = finds.cleared
+	return result
+
+
+## Fights one floor; the report also has "rewards" once the trip is over (Dungeon.run_floor).
+func run_dungeon_floor() -> Dictionary:
+	var report := dungeon.run_floor(self, rng)
+	for record: BattleRecord in report.battles:
+		game_stats.note_battle(record, BattleRecord.ATTACKER)
+	if report.finished:
+		report["cleared"] = dungeon.is_cleared()
+		report["rewards"] = leave_dungeon()
+	else:
+		army.changed.emit()
+	return report
+
+
+## The team comes home (Expedition.finish's rewards). A dungeon it lost in stays where it is.
+func leave_dungeon() -> Dictionary:
+	var trip := dungeon
+	dungeon = null
+	if not trip.failed:
+		var mark := finds.mark_at(trip.coord)
+		if mark != null:
+			finds.remove(mark)
+	if trip.is_cleared():
+		finds.cleared += 1
+	return trip.finish(self)
 
 
 ## The end of a turn with an expedition out: one stage. Returns {} without one, else the stage
@@ -2012,8 +2107,12 @@ func annex_clan(clan_id: StringName) -> Vector2i:
 		board.expand(side, Wars.ANNEX_EXPANSION)
 		board.reveal_features(_new_strip(side, Wars.ANNEX_EXPANSION))
 		# Growing up or left moves every coordinate (BoardData.expand).
-		uprising.shift(board, Vector2i(Wars.ANNEX_EXPANSION if side == Vector2i.LEFT else 0,
-				Wars.ANNEX_EXPANSION if side == Vector2i.UP else 0))
+		var moved := Vector2i(Wars.ANNEX_EXPANSION if side == Vector2i.LEFT else 0,
+				Wars.ANNEX_EXPANSION if side == Vector2i.UP else 0)
+		uprising.shift(board, moved)
+		if finds_on:
+			finds.shift(moved)
+			finds.scatter(board, _new_strip(side, Wars.ANNEX_EXPANSION))
 	return last
 
 

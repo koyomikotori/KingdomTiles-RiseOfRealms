@@ -4,6 +4,8 @@ extends Control
 ## then the stage's statistics (GDD §15 M14i). Its own music. `closed` when the player is done.
 
 signal closed
+## A dungeon floor is won and there is one below (M23c): the player goes on, or home with the loot.
+signal dungeon_choice(deeper: bool)
 
 const SPEEDS: Array[float] = [1.0, 2.0, 4.0]
 const STATS_COLUMNS: Array[String] = ["Đơn vị", "Còn", "Lính", "Mất", "Hạ"]
@@ -34,17 +36,21 @@ func open(report: Dictionary, stages: int) -> void:
 	layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layout.add_theme_constant_override("separation", 0)
 	add_child(layout)
-	var stage_text := "Ải %d/%d" % [report.stage + 1, stages]
+	var dungeon: bool = report.get("dungeon", false)
+	var stage_text := "%s %d/%d" % ["Tầng" if dungeon else "Ải", report.stage + 1, stages]
 	var title := Label.new()
-	title.text = "Thảo phạt quân nổi loạn — %s" % stage_text
+	title.text = "%s — %s" % ["Hầm ngục" if dungeon else "Thảo phạt quân nổi loạn", stage_text]
 	title.add_theme_font_size_override("font_size", 20)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var header := HBoxContainer.new()
 	header.add_child(title)
-	if not report.battles.is_empty():
+	# No sky and no open ground down in a dungeon.
+	if not report.battles.is_empty() and not dungeon:
 		header.add_child(BattleScreen.field_row(report.battles[0], 20))
 	layout.add_child(_margin(header, 8))
 	_view = ExpeditionView.new()
+	_view.dungeon = dungeon
+	_view.depth = report.stage / maxf(1.0, stages - 1)
 	_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var battles: Array[BattleRecord] = []
 	battles.assign(report.battles)
@@ -80,7 +86,9 @@ func _select_speed(index: int, remember := true) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.pressed and not event.echo and event.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER]:
 		if _stats_shown:
-			_close()
+			# In a dungeon the player has to choose.
+			if not _has_choice():
+				_close()
 		else:
 			_view.skip()
 	get_viewport().set_input_as_handled()
@@ -106,7 +114,9 @@ func _show_stats() -> void:
 	column.add_theme_constant_override("separation", 8)
 	panel.add_child(_margin(column, 20))
 	var won: bool = _report.won
-	var title := _paper_label("Ải %d: %s" % [_report.stage + 1, "vượt ải!" if won else "thất bại"], 22)
+	var dungeon: bool = _report.get("dungeon", false)
+	var title := _paper_label("%s %d: %s" % ["Tầng" if dungeon else "Ải", _report.stage + 1,
+			"thất bại" if not won else "sạch bóng cướp!" if dungeon else "vượt ải!"], 22)
 	title.add_theme_color_override("font_color", UiPalette.GOOD if won else UiPalette.WARNING)
 	column.add_child(title)
 	var columns := HBoxContainer.new()
@@ -118,18 +128,22 @@ func _show_stats() -> void:
 	columns.add_child(left)
 	var topic := &"expedition_failed" if not won else (&"expedition_cleared"
 			if not _report.get("rewards", {}).is_empty() else &"expedition_stage_won")
+	if dungeon:
+		topic = &"dungeon_failed" if not won else &"dungeon_cleared" if _report.get("cleared", false) else &"dungeon_floor_won"
 	var counsel := Counsel.lines(topic, counselor)
 	if not counsel.is_empty():
 		var box := CounselBox.new()
 		box.setup(counsel, SUMMARY_WIDTH)
 		left.add_child(box)
-	for line in summary_lines(_report, false):
+	for line in dungeon_lines(_report) if dungeon else summary_lines(_report, false):
 		var label := _paper_label(line, 15)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		left.add_child(label)
 	var rewards: Dictionary = _report.get("rewards", {})
 	if not rewards.is_empty():
 		left.add_child(_reward_view(rewards))
+	elif _has_choice():
+		left.add_child(_reward_view(_report.loot, "Đồ đang mang"))
 	columns.add_child(VSeparator.new())
 	var grid := GridContainer.new()
 	grid.columns = STATS_COLUMNS.size()
@@ -144,10 +158,29 @@ func _show_stats() -> void:
 				label.add_theme_color_override("font_color", UiPalette.WARNING)
 			grid.add_child(label)
 	columns.add_child(grid)
-	var close := _button(Touch.keys("Đóng (Enter)"), _close)
-	close.size_flags_horizontal = Control.SIZE_SHRINK_END
-	column.add_child(close)
+	if _has_choice():
+		var choices := HBoxContainer.new()
+		choices.alignment = BoxContainer.ALIGNMENT_END
+		choices.add_theme_constant_override("separation", 12)
+		choices.add_child(_button("Mang đồ về", _choose.bind(false)))
+		choices.add_child(_button("Xuống tầng %d" % (_report.stage + 2), _choose.bind(true)))
+		column.add_child(choices)
+	else:
+		var close := _button(Touch.keys("Đóng (Enter)"), _close)
+		close.size_flags_horizontal = Control.SIZE_SHRINK_END
+		column.add_child(close)
 	ScreenFit.shrink_to_fit(panel, get_viewport_rect().size)
+
+
+func _has_choice() -> bool:
+	return _report.get("dungeon", false) and not _report.finished
+
+
+func _choose(deeper: bool) -> void:
+	if not deeper:
+		Sfx.music(&"kingdom")
+	dungeon_choice.emit(deeper)
+	queue_free()
 
 
 func _close() -> void:
@@ -157,9 +190,9 @@ func _close() -> void:
 
 
 ## The rewards with icons: resources, items, scrolls, experience.
-func _reward_view(rewards: Dictionary) -> RequirementView:
+func _reward_view(rewards: Dictionary, title: String = "Phần thưởng") -> RequirementView:
 	var view := RequirementView.new()
-	view.header("Phần thưởng")
+	view.header(title)
 	var amounts: Dictionary[StringName, int] = {}
 	amounts.assign(rewards.resources)
 	view.amounts("Thu được", amounts)
@@ -167,9 +200,26 @@ func _reward_view(rewards: Dictionary) -> RequirementView:
 		view.gain("%s (%s)" % [item.display_name, Item.RARITY_NAMES[item.rarity]])
 	if rewards.get("scrolls", 0) > 0:
 		view.line(&"scroll", "Bí kíp đột phá +%d" % rewards.scrolls)
-	if rewards.xp_officer > 0:
+	if rewards.get("xp_officer", 0) > 0:
 		view.gain("Kinh nghiệm: tướng sĩ +%d, lính +%d" % [rewards.xp_officer, rewards.xp_squad])
 	return view
+
+
+## A dungeon floor's result in a few lines (M23c).
+static func dungeon_lines(report: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	var battles: Array = report.battles
+	var won := battles.filter(func(record: BattleRecord) -> bool: return record.winner == BattleRecord.ATTACKER).size()
+	lines.append("Thắng %d/%d đợt." % [won, report.waves])
+	if report.boss != "":
+		lines.append("Thủ lĩnh %s%s." % [report.boss, " đã gục" if report.won else " vẫn còn đó"])
+	if report.get("healed", 0) > 0:
+		lines.append("Nghỉ chân: %d lính trở lại hàng ngũ." % report.healed)
+	if not report.won:
+		lines.append("Cả đội bỏ đồ lại chạy ra ngoài." if won < battles.size() else "Không còn đội nào để đi tiếp.")
+	if report.general_fate == &"wounded":
+		lines.append("Tướng dẫn đội bị thương.")
+	return lines
 
 
 ## The stage's result in a few lines: battles, the duel and the rebel general, fates, and (with

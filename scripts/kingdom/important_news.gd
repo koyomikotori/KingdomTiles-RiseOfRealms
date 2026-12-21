@@ -75,7 +75,10 @@ static func build(state: KingdomState, report: Dictionary, battle: Dictionary = 
 
 	var expedition: Dictionary = report.get("expedition", {})
 	var expedition_lines: Array[String] = []
-	if report.get("uprising", &"") == &"started":
+	if report.get("dungeon_poured", false):
+		expedition_lines.append("Cướp từ hầm ngục tràn ra, đông gấp đôi đạo tặc thường! Vùng loạn giờ rộng %d ô đất. Bấm vào vùng đỏ để thảo phạt." %
+				state.uprising.cells.size())
+	elif report.get("uprising", &"") == &"started":
 		expedition_lines.append("Đạo tặc nổi loạn chiếm %d ô đất của vương quốc: công trình ở đó ngừng hoạt động. Bấm vào vùng đỏ để thảo phạt." %
 				state.uprising.cells.size())
 	match expedition.get("general_fate", &"none"):

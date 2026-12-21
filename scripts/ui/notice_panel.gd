@@ -186,6 +186,9 @@ func _apply_open() -> void:
 		_footer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	elif not open and _footer.get_parent() != _footer_home:
 		_footer.reparent(_footer_home, false)
+		# Right above this column, so never over a window or screen that is open.
+		if get_parent() == _footer_home:
+			_footer_home.move_child(_footer, get_index() + 1)
 		_footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, FOOTER_MARGIN)
 		_footer.offset_left = FOLDED_WIDTH + FOOTER_MARGIN
 		_footer.offset_right = _footer.offset_left

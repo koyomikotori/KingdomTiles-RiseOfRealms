@@ -13,6 +13,7 @@ const TOPICS := {
 	&"event_good": {}, &"event_bad": {}, &"event_mixed": {}, &"event_neutral": {},
 	&"spar_won": {"general": "Y", "rival": "Z"}, &"spar_lost": {"general": "Y", "rival": "Z"}, &"memory_won": {"advisor": "Y"}, &"memory_lost": {"advisor": "Y"}, &"submission_offer": {"nation": "Y"},
 	&"call_to_arms": {"clan": "X", "enemy": "Y"},
+	&"dungeon_floor_won": {}, &"dungeon_cleared": {}, &"dungeon_failed": {},
 }
 
 

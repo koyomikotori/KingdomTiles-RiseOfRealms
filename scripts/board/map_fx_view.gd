@@ -67,6 +67,11 @@ func show_match(reward: LandMatch.Reward) -> void:
 		fx.show_match(reward)
 
 
+func show_find(coord: Vector2i, amounts: Dictionary) -> void:
+	if visible:
+		fx.show_find(coord, amounts)
+
+
 func _on_resized(shift: Vector2i) -> void:
 	fx.shift(shift)
 	for entry in _gains:

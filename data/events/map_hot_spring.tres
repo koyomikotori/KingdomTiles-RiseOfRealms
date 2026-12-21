@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://scripts/events/event_data.gd" id="1_event"]
+[ext_resource type="Script" path="res://scripts/events/event_choice_data.gd" id="2_choice"]
+[ext_resource type="Script" path="res://scripts/events/event_outcome_data.gd" id="3_outcome"]
+
+[sub_resource type="Resource" id="o00"]
+script = ExtResource("3_outcome")
+weight = 1.0
+text = "Quân sĩ ngâm mình cả buổi, ai cũng khỏe ra."
+replenish = 0.3
+
+[sub_resource type="Resource" id="c0"]
+script = ExtResource("2_choice")
+text = "Cho quân sĩ nghỉ dưỡng"
+hint = "Các đội thiếu quân được hồi sức."
+cost = Dictionary[StringName, int]({&"food": 10})
+outcomes = Array[ExtResource("3_outcome")]([SubResource("o00")])
+
+[sub_resource type="Resource" id="o10"]
+script = ExtResource("3_outcome")
+weight = 1.0
+text = "Khách phương xa ghé lại, góp gỗ và đá."
+resources = Dictionary[StringName, int]({&"wood": 15, &"stone": 15})
+
+[sub_resource type="Resource" id="c1"]
+script = ExtResource("2_choice")
+text = "Mở quán trọ đón khách"
+hint = "Kiếm được một ít."
+outcomes = Array[ExtResource("3_outcome")]([SubResource("o10")])
+
+[resource]
+script = ExtResource("1_event")
+event_id = &"map_hot_spring"
+title = "Suối nước nóng"
+text = "Hơi nước bốc lên từ khe đá: một dòng suối nóng vừa lộ ra."
+category = 3
+scripted = true
+choices = Array[ExtResource("2_choice")]([SubResource("c0"), SubResource("c1")])

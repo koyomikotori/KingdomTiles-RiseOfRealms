@@ -450,5 +450,35 @@
 			["neutral", "Thua một ván cờ trí không mất gì. {advisor} vẫn có thêm kinh nghiệm."],
 			["concerned", "Chúa công lật vội quá. Nhớ chỗ từng thẻ trước rồi hãy chọn."]
 		]
+	},
+	"dungeon_floor_won": {
+		"linh_nhi": [
+			["happy", "Dọn sạch tầng này rồi! Dưới kia tối om, mà hình như có gì lấp lánh kìa Chúa công!"],
+			["concerned", "Qua một tầng nữa rồi ạ. Mọi người thở hổn hển kìa, mình đi tiếp hay về đây Chúa công?"]
+		],
+		"tu_uyen": [
+			["neutral", "Tầng này đã sạch. Bên dưới đông cướp hơn, xin Chúa công liệu sức quân."],
+			["neutral", "Đồ đã nhặt chỉ là của ta khi ra khỏi hầm. Chúa công cân nhắc."]
+		]
+	},
+	"dungeon_cleared": {
+		"linh_nhi": [
+			["happy", "Tới đáy hầm rồi! Chúa công nhìn đống đồ này đi, Linh Nhi hoa cả mắt!"],
+			["happy", "Sạch bóng cướp từ trên xuống dưới! Từ nay ngủ ngon rồi Chúa công!"]
+		],
+		"tu_uyen": [
+			["happy", "Hầm ngục đã bị dẹp tới tận đáy. Vùng này sẽ yên."],
+			["neutral", "Tên cầm đầu đã gục, của cải về tay ta. Một chuyến đi đáng giá."]
+		]
+	},
+	"dungeon_failed": {
+		"linh_nhi": [
+			["concerned", "Quân mình phải bỏ lại đồ mà chạy ra… May là còn về được, Chúa công ạ."],
+			["concerned", "Đau quá… nhưng ai về được là mừng rồi. Mình dưỡng quân rồi tính sau nhé Chúa công."]
+		],
+		"tu_uyen": [
+			["concerned", "Đi quá sâu. Của cải mất hết, nhưng người vẫn còn."],
+			["neutral", "Hầm ngục vẫn còn đó. Lần sau, nên biết dừng đúng lúc."]
+		]
 	}
 }
