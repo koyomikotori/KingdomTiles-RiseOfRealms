@@ -77,6 +77,7 @@ const TEST_FILES := [
 	"res://tests/test_m22c_realm_fx.gd",
 	"res://tests/test_m22d_ui_sound.gd",
 	"res://tests/test_m23b_land_match.gd",
+	"res://tests/test_m23c_finds.gd",
 ]
 
 
@@ -90,6 +91,7 @@ func _initialize() -> void:
 	KingdomState.edicts_on = false
 	KingdomState.population_on = false
 	KingdomState.land_rewards_on = false
+	KingdomState.finds_on = false
 	# Never the player's achievements (M18b).
 	AchievementStore.use_file("user://test_achievements.cfg")
 	var total := 0

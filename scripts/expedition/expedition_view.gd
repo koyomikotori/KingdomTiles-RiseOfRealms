@@ -41,6 +41,14 @@ const BAR_SIZE := Vector2(34, 4)
 const BAR_BACK := Color(0, 0, 0, 0.45)
 const BAR_TEAM := Color(0.45, 0.85, 0.45)
 const BAR_ENEMY := Color(0.95, 0.45, 0.35)
+## Inside a dungeon (M23c).
+const DUNGEON_SCALE := 3.0
+const TORCH_STEP := 340.0
+const TORCH_FRAMES := 4
+const CAVE_DARK := Color("14111b")
+const DEEP_SHADE := Color(0.62, 0.55, 0.72)
+const TORCH_LIGHT := Color("f2a040")
+const EMBER_LIGHT := Color("e0452a")
 const BANNER_COLOR := Color(1.0, 0.88, 0.45)
 ## A duel's fight phase: both riders sway together and lunge in and out (replay seconds).
 const DUEL_SWAY := 90.0
@@ -60,6 +68,10 @@ var _done := false
 var _next_clash := 0.0
 ## When each unit of each battle leaves the fight, in battle seconds: _out[b][side][i] (INF = never).
 var _out: Array = []
+## A dungeon floor (M23c): other banners.
+var dungeon := false
+## How far down that floor is: 0 the first … 1 the last (darker, then an ember glow).
+var depth := 0.0
 var _stage_text := ""
 ## No sounds and no banners (the main menu's backdrop, MenuBackdrop).
 var quiet := false
@@ -317,6 +329,9 @@ func _draw_officer(kind: StringName, side: BattleSide, foot: Vector2, facing: fl
 
 
 func _draw_backdrop(record: BattleRecord) -> void:
+	if dungeon:
+		_draw_dungeon()
+		return
 	var horizon := size.y * 0.55
 	var bands := 6
 	var grey := BattleView.GREY_SKY_SHARE if record.weather in [BattleField.Weather.RAIN, BattleField.Weather.FOG,
@@ -358,6 +373,49 @@ func _draw_backdrop(record: BattleRecord) -> void:
 		_draw_tree_line(horizon)
 
 
+## The inside of a dungeon (M23c): stone wall, torches with their light, pillars, hanging rocks.
+func _draw_dungeon() -> void:
+	var horizon := size.y * 0.55
+	var shade := Color.WHITE.lerp(DEEP_SHADE, depth)
+	draw_rect(Rect2(Vector2.ZERO, size), CAVE_DARK)
+	var wall := GameArt.battle(&"dungeon_wall")
+	var ground := GameArt.battle(&"dungeon_ground")
+	var ceiling := GameArt.battle(&"dungeon_ceiling")
+	var pillar := GameArt.battle(&"dungeon_pillar")
+	var torch := GameArt.battle(&"dungeon_torch")
+	if wall == null or ground == null or ceiling == null or pillar == null or torch == null:
+		return
+	_tile_row(wall, Rect2(0, 0, size.x, horizon), 0.6, shade)
+	_tile_row(ground, Rect2(0, horizon, size.x, size.y - horizon), 1.0, shade)
+	draw_rect(Rect2(0, horizon, size.x, 5), CAVE_DARK)
+	# Wall and torches move together, slower than the ground.
+	var shift := fposmod(_scroll * 0.6, TORCH_STEP)
+	var first := floori(_scroll * 0.6 / TORCH_STEP)
+	var flame := Vector2(torch.get_size().x / TORCH_FRAMES, torch.get_size().y)
+	for i in ceili(size.x / TORCH_STEP) + 2:
+		var x := i * TORCH_STEP - shift
+		var at := Vector2(x, horizon * 0.52)
+		var flicker := 1.0 + 0.06 * sin(_clock * 9.0 + (first + i) * 2.0)
+		for ring in 7:
+			draw_circle(at, (40.0 + ring * 24.0) * flicker, Color(EMBER_LIGHT if depth >= 1.0 else TORCH_LIGHT, 0.045))
+		var frame := posmod(int(_clock * 8.0) + first + i, TORCH_FRAMES)
+		draw_texture_rect_region(torch, Rect2(at - flame * Vector2(0.5, 0.4) * DUNGEON_SCALE, flame * DUNGEON_SCALE),
+				Rect2(Vector2(frame * flame.x, 0), flame))
+		var post := Vector2(pillar.get_size().x * DUNGEON_SCALE, horizon + 14.0)
+		draw_texture_rect(pillar, Rect2(Vector2(x + TORCH_STEP * 0.5 - post.x * 0.5, 0), post), false, shade)
+	_tile_row(ceiling, Rect2(0, 0, size.x, ceiling.get_size().y * DUNGEON_SCALE), 0.8, shade)
+	if depth >= 1.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(EMBER_LIGHT, 0.08 + 0.02 * sin(_clock * 2.0)))
+
+
+## `texture` repeated over `area`, scrolling at `pace` of the march.
+func _tile_row(texture: Texture2D, area: Rect2, pace: float, tint: Color) -> void:
+	var shift := fposmod(_scroll * pace, texture.get_size().x * DUNGEON_SCALE)
+	draw_set_transform(area.position - Vector2(shift, 0), 0.0, Vector2.ONE * DUNGEON_SCALE)
+	draw_texture_rect(texture, Rect2(0, 0, (area.size.x + shift) / DUNGEON_SCALE, area.size.y / DUNGEON_SCALE), true, tint)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 ## Trees along the horizon, scrolling with the march (forest stages).
 func _draw_tree_line(horizon: float) -> void:
 	var pine := GameArt.battle(&"pine")
@@ -386,7 +444,7 @@ func _draw_banner(phase: Dictionary) -> void:
 	var font := get_theme_default_font()
 	var text := ""
 	if phase.kind == &"end":
-		text = "%s: %s" % [_stage_text, "VƯỢT ẢI!" if _battles.back().winner == BattleRecord.ATTACKER else "THẤT BẠI"]
+		text = "%s: %s" % [_stage_text, ("SẠCH BÓNG CƯỚP!" if dungeon else "VƯỢT ẢI!") if _battles.back().winner == BattleRecord.ATTACKER else "THẤT BẠI"]
 	elif phase.battle == 0 and phase.kind == &"march":
 		text = _stage_text
 	elif phase.kind == &"approach":
@@ -396,9 +454,9 @@ func _draw_banner(phase: Dictionary) -> void:
 		if is_duel(record):
 			text = "Tướng nổi loạn %s thách đấu!" % boss
 		elif boss != "":
-			text = "Tướng nổi loạn %s!" % boss
+			text = ("Thủ lĩnh %s!" if dungeon else "Tướng nổi loạn %s!") % boss
 		else:
-			text = "Phục kích! (%d/%d)" % [phase.battle + 1 - duels, _battles.size() - duels]
+			text = ("Đợt %d/%d" if dungeon else "Phục kích! (%d/%d)") % [phase.battle + 1 - duels, _battles.size() - duels]
 	if text.is_empty():
 		return
 	var font_size := 40

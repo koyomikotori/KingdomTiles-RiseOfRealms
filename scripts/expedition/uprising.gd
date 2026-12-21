@@ -26,6 +26,8 @@ var cleared := 0
 ## M16i: an event's outcome (Dân xin giảm sưu thuế): a zone starts at the next end of turn if
 ## none is active, without waiting for or changing next_allowed_turn.
 var forced := false
+## The zone came out of a neglected dungeon (M23c): its bandits are twice as many (Expedition.enemy_scale).
+var from_dungeon := false
 ## How many times as likely a new zone is (lòng dân, M21g; not saved).
 var chance_scale := 1.0
 var rng := RandomNumberGenerator.new()
@@ -45,8 +47,9 @@ func size_factor() -> float:
 
 
 ## End of a turn (after the board changed): drops cells lost meanwhile, maybe spreads (not while
-## `paused`, an expedition on its way) or starts a zone. Returns &"started", &"spread" or &"".
-func end_turn(board: BoardData, turn: int, paused: bool) -> StringName:
+## `paused`, an expedition on its way) or starts a zone (not without `may_start`: in the realm phase
+## zones only come out of dungeons, pour_out). Returns &"started", &"spread" or &"".
+func end_turn(board: BoardData, turn: int, paused: bool, may_start: bool = true) -> StringName:
 	_keep_owned(board)
 	if is_active():
 		if paused:
@@ -56,6 +59,8 @@ func end_turn(board: BoardData, turn: int, paused: bool) -> StringName:
 			grow_timer = 0
 			if spread(board):
 				return &"spread"
+		return &""
+	if not may_start:
 		return &""
 	if forced:
 		forced = false
@@ -87,8 +92,24 @@ func start(board: BoardData) -> bool:
 	var center := picks[rng.randi_range(0, picks.size() - 1)]
 	cells = _around(board, center, START_RADIUS)
 	grow_timer = 0
+	from_dungeon = false
 	apply(board)
 	return true
+
+
+## Bandits come out of a dungeon at `center` (M23c): the land around it becomes a zone, or joins the one
+## there is. False when no land could be taken.
+func pour_out(board: BoardData, center: Vector2i) -> bool:
+	var before := cells.size()
+	if not is_active():
+		grow_timer = 0
+	for coord in _around(board, center, START_RADIUS):
+		if not cells.has(coord):
+			cells.append(coord)
+	if cells.size() > before:
+		from_dungeon = true
+	apply(board)
+	return cells.size() > before
 
 
 ## One cell further in every direction it can go; stops once the zone touches the castle.
@@ -121,6 +142,7 @@ func touches_castle(board: BoardData) -> bool:
 ## The expedition won: the land is free again.
 func clear(board: BoardData, turn: int) -> void:
 	cells.clear()
+	from_dungeon = false
 	cleared += 1
 	next_allowed_turn = turn + COOLDOWN_TURNS
 	apply(board)
@@ -170,7 +192,8 @@ func _around(board: BoardData, center: Vector2i, radius: int) -> Array[Vector2i]
 
 func to_save() -> Dictionary:
 	return {"cells": cells.map(func(c: Vector2i) -> Array: return [c.x, c.y]), "grow_timer": grow_timer,
-			"next_allowed_turn": next_allowed_turn, "cleared": cleared, "forced": forced}
+			"next_allowed_turn": next_allowed_turn, "cleared": cleared, "forced": forced,
+			"from_dungeon": from_dungeon}
 
 
 func load_save(data: Dictionary, board: BoardData) -> void:
@@ -181,4 +204,5 @@ func load_save(data: Dictionary, board: BoardData) -> void:
 	next_allowed_turn = int(data.get("next_allowed_turn", FIRST_TURN))
 	cleared = int(data.get("cleared", 0))
 	forced = bool(data.get("forced", false))
+	from_dungeon = bool(data.get("from_dungeon", false))
 	apply(board)

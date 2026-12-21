@@ -97,6 +97,9 @@ const PAGES := [
 		"Gia tộc ở xa ghét ta sẽ ghét lây đồng minh của ta ở cạnh họ, đến mức nào đó thì kéo quân đánh. Đồng minh cầu cứu: ta phải tham chiến, hoặc mất liên minh.",
 	]],
 	["Thảo phạt", [
+		"# Trên bản đồ",
+		"Đặt đất lên đất hoang có thể lộ ra kho báu, làng nhỏ, miếu cổ hoặc hầm ngục. Trên đất của bạn, vài lượt lại hiện dấu chấm than, rương báu hoặc hầm ngục: bấm vào để mở.",
+		"Hầm ngục: cử một tướng và tối đa 5 đơn vị. Mỗi tầng nhiều đợt cướp, hết tầng chỉ hồi một phần quân, rồi chọn xuống sâu hơn hay mang đồ về. Thành càng cao hầm càng sâu. Bỏ mặc quá lâu, cướp tràn ra chiếm đất và đông gấp đôi đạo tặc thường.",
 		"# Quân nổi loạn",
 		"Từ lượt 8, đạo tặc có thể nổi loạn chiếm một vùng đất của bạn (ô đỏ nhấp nháy). Công trình ở đó ngừng hoạt động và vùng đỏ lan dần nếu không dẹp.",
 		"# Cử quân",

@@ -448,5 +448,75 @@
 			["neutral", "{clan} bị {enemy} đánh, xin ta viện binh. Đánh một cánh quân của {enemy} sẽ làm chúng suy yếu, nhưng quân đi thì nhà vắng."],
 			["neutral", "Chúa công, {enemy} đang lấn {clan}. Giúp kẻ yếu giữ đất cũng là ngăn kẻ mạnh lớn thêm."]
 		]
+	},
+	"map_village": {
+		"linh_nhi": [
+			["surprised", "Chúa công ơi, giữa đất hoang có một ngôi làng nhỏ! Các cụ đang bưng trà ra đón mình kìa!"],
+			["happy", "Có làng này Chúa công! Trẻ con chạy theo quân mình cả đoạn dài. Mình nói gì với họ đây ạ?"]
+		],
+		"tu_uyen": [
+			["neutral", "Quân mở đất gặp một làng nhỏ chưa theo ai. Dân làng đang chờ Chúa công lên tiếng."],
+			["neutral", "Một ngôi làng nằm ngoài bản đồ của ta. Đối đãi thế nào, xin Chúa công quyết."]
+		]
+	},
+	"map_shrine": {
+		"linh_nhi": [
+			["surprised", "Dưới đám dây leo có miếu cổ, Chúa công! Nhang trên bệ như vừa mới tàn vậy đó!"],
+			["concerned", "Miếu này cũ lắm rồi… Tiểu nữ hơi sợ, nhưng cũng muốn vào xem thử ạ."]
+		],
+		"tu_uyen": [
+			["neutral", "Một ngôi miếu đá bị dây leo phủ kín. Quân sĩ đang chờ lệnh, không ai dám bước vào."],
+			["neutral", "Miếu cổ, không rõ thờ ai. Dâng lễ hay lục tìm, tùy Chúa công."]
+		]
+	},
+	"map_traveler": {
+		"linh_nhi": [
+			["concerned", "Có người ngồi bệt ngoài đồng kìa Chúa công, chắc đói lắm rồi. Mình giúp người ta nhé?"],
+			["neutral", "Một lữ khách lạc đường, Chúa công. Giày rách hết cả, nhìn thương ghê."]
+		],
+		"tu_uyen": [
+			["neutral", "Một lữ khách lạc vào đất ta, đã mấy ngày không ăn. Trông không giống gian tế."],
+			["neutral", "Có người lạ lạc đường giữa đồng. Giúp hay không, xin Chúa công định."]
+		]
+	},
+	"map_dispute": {
+		"linh_nhi": [
+			["concerned", "Hai nhà cãi nhau ầm cả đồng, Chúa công! Ai cũng bảo ruộng đó của ông bà mình!"],
+			["surprised", "Chúa công ra xem đi ạ, hai bác nông dân sắp cầm cuốc đuổi nhau rồi!"]
+		],
+		"tu_uyen": [
+			["neutral", "Hai nhà tranh một dải đất, không bên nào có giấy tờ. Họ chờ Chúa công phân xử."],
+			["concerned", "Tranh chấp ruộng đất, chuyện nhỏ nhưng dễ thành lớn. Xin Chúa công quyết sớm."]
+		]
+	},
+	"map_broken_cart": {
+		"linh_nhi": [
+			["surprised", "Xe buôn gãy trục giữa đường mình rồi Chúa công! Hàng đổ ra tùm lum kìa!"],
+			["concerned", "Bác lái buôn ngồi ôm đầu bên cái xe gãy. Mình có người biết sửa mà, phải không ạ?"]
+		],
+		"tu_uyen": [
+			["neutral", "Một xe buôn gãy trục trên đất ta, hàng nặng không đi tiếp được. Đây cũng là một cơ hội."],
+			["neutral", "Chủ xe đang tìm người giúp. Sửa cho họ, hay nhân dịp mua rẻ, tùy Chúa công."]
+		]
+	},
+	"map_old_well": {
+		"linh_nhi": [
+			["surprised", "Chúa công! Bác nông dân cuốc một phát trúng cái giếng cổ! Ném đá xuống nghe sâu lắm!"],
+			["happy", "Giếng cổ đó Chúa công! Biết đâu dưới đáy có của người xưa giấu!"]
+		],
+		"tu_uyen": [
+			["neutral", "Có người đào trúng một giếng cổ bị lấp. Thời loạn, dân hay chôn của trong giếng."],
+			["neutral", "Giếng này còn mạch nước. Khơi lên tưới ruộng, hay cho người xuống tìm, xin Chúa công chọn."]
+		]
+	},
+	"map_hot_spring": {
+		"linh_nhi": [
+			["happy", "Suối nước nóng, Chúa công ơi! Quân sĩ nhìn mà thèm, tiểu nữ cũng thèm nữa!"],
+			["surprised", "Khe đá bốc khói nghi ngút, hóa ra là suối nóng! Mình làm gì với nó đây ạ?"]
+		],
+		"tu_uyen": [
+			["happy", "Một dòng suối nóng vừa lộ ra. Quân sĩ mệt mỏi đã lâu, thuộc hạ nghĩ họ sẽ thích."],
+			["neutral", "Suối nóng trên đất ta. Để quân nghỉ dưỡng hay mở quán trọ, đều có lợi."]
+		]
 	}
 }

@@ -241,6 +241,10 @@ static func _army_items(state: KingdomState, report: Dictionary) -> Array[Dictio
 			uprising.append("Ải %d vừa đánh xong: bấm vùng đỏ để xem lại trận" % (stage.stage + 1))
 	elif state.uprising.is_active():
 		uprising.append("Quân nổi loạn chiếm %d ô đất: bấm vùng đỏ để thảo phạt" % state.uprising.cells.size())
+	var dungeons: Array[String] = []
+	for mark in state.finds.marks:
+		if mark.kind == MapFinds.DUNGEON:
+			dungeons.append("Cướp tràn ra sau %d lượt" % mark.turns_left)
 	# Lasting morale changes left by events, and a warned invasion (GDD §21 M16e).
 	var morale: Array[String] = []
 	for entry in state.morale_effects.entries:
@@ -260,7 +264,7 @@ static func _army_items(state: KingdomState, report: Dictionary) -> Array[Dictio
 	if rising > 0:
 		anger.append("Nổi dậy sau %d lượt" % rising)
 	return [_item(&"danger", "Thành chính nguy hiểm", danger, true), _item(&"anger", "Dân oán than", anger, true),
-			_item(&"uprising", "Thảo phạt", uprising, true),
+			_item(&"uprising", "Thảo phạt", uprising, true), _item(&"dungeon", "Hầm ngục", dungeons, true),
 			_item(&"deserted", "Lính bỏ trốn", deserted, true), _item(&"morale", "Nhuệ khí tối đa", morale),
 			_item(&"bandits", "Đạo tặc", bandits),
 			_item(&"replenished", "Bổ sung quân", replenished), _item(&"wounded", "Tướng sĩ bị thương", wounded),

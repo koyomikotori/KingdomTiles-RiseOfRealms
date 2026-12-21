@@ -236,6 +236,9 @@ func _ready() -> void:
 	_map_fx = MapFxView.new()
 	board_view.add_child(_map_fx)
 	_map_fx.setup(state, board_view)
+	var finds_view := MapFindsView.new()
+	board_view.add_child(finds_view)
+	finds_view.setup(state)
 	var uprising_view := UprisingView.new()
 	board_view.add_child(uprising_view)
 	uprising_view.setup(state)
@@ -352,6 +355,8 @@ func _on_cell_clicked(coord: Vector2i) -> void:
 		_build_selected(coord)
 	elif state.board.get_cell(coord).occupied:
 		_open_expedition()
+	elif state.finds.mark_at(coord) != null:
+		_open_find(state.finds.mark_at(coord))
 	elif state.board.get_cell(coord).has_building():
 		_open_building(state.board.get_cell(coord).building_origin)
 	else:
@@ -469,6 +474,7 @@ func _place_selected_piece(coord: Vector2i) -> void:
 			else "Đã đặt mảnh đất, nhận %s." % UiFormat.amounts(reward.amounts, _resource_types, true)
 	_tutorial_event(&"piece_placed")
 	_on_cell_hovered(coord)
+	_show_uncovered(state.finds.uncover(landing))
 
 
 ## With the mouse the confirmation window asks first (GDD §34); on touch the Xây bar already did.
@@ -579,6 +585,11 @@ func _on_notice_pressed(section_id: StringName, item_id: StringName) -> void:
 			tabs.current_tab = 1
 		&"uprising":
 			_open_expedition()
+		&"dungeon":
+			for mark in state.finds.marks:
+				if mark.kind == MapFinds.DUNGEON:
+					_open_find(mark)
+					return
 		&"anger":
 			_open_people()
 		&"candidates":
@@ -907,6 +918,86 @@ func _open_expedition() -> void:
 	window.open(state, _expedition_stages.size() if state.expedition != null else 0)
 	window.replay_requested.connect(func(index: int) -> void: _play_expedition(index, func() -> void: pass))
 	window.closed.connect(_refresh_economy)
+
+
+## Something lay in the wild land just claimed (M23c): treasures open at once, then the first event;
+## a dungeon, or a second event, waits on the map.
+func _show_uncovered(found: Array[MapFinds.Mark]) -> void:
+	if found.is_empty():
+		return
+	Sfx.play(&"reveal")
+	var event: MapFinds.Mark = null
+	for mark in found:
+		if mark.kind == MapFinds.TREASURE:
+			_open_find(mark)
+		elif mark.kind == MapFinds.DUNGEON:
+			placement_status.text = "Phát hiện một hầm ngục!"
+		elif event == null:
+			event = mark
+	if event != null:
+		_open_find(event)
+	_refresh_notices()
+
+
+## A mark on the map was tapped (GDD §49c): the treasure, the event or the dungeon behind it.
+func _open_find(mark: MapFinds.Mark) -> void:
+	_clear_selection()
+	match mark.kind:
+		MapFinds.TREASURE:
+			var found := state.take_treasure(mark)
+			Sfx.play(&"coins")
+			if found.item != null:
+				_achievement_toast.show_note(&"check", "Kho báu", found.item.display_name, Item.RARITY_NAMES[found.item.rarity])
+				placement_status.text = "Kho báu: %s." % found.item.display_name
+			else:
+				_map_fx.show_find(mark.coord, found.amounts)
+				placement_status.text = "Kho báu: %s." % UiFormat.amounts(found.amounts, _resource_types, true)
+			_refresh_economy()
+			_refresh_notices()
+		MapFinds.EVENT:
+			state.open_find_event(mark)
+			Sfx.play(&"event")
+			var event_window := EventWindow.new()
+			$UI.add_child(event_window)
+			event_window.open(state, state.rng)
+			event_window.closed.connect(func() -> void:
+				_refresh_economy()
+				_refresh_notices()
+				_autosave())
+		MapFinds.DUNGEON:
+			var window := DungeonWindow.new()
+			$UI.add_child(window)
+			window.open(state, mark)
+			window.entered.connect(_play_dungeon_floor)
+
+
+## One floor of the trip under way, replayed; then deeper or home.
+func _play_dungeon_floor() -> void:
+	var report := state.run_dungeon_floor()
+	ScreenFade.cut()
+	var screen := ExpeditionScreen.new()
+	screen.counselor = state.counselor
+	$UI.add_child(screen)
+	screen.open(report, report.stages)
+	_ambience.active = false
+	var done := func() -> void:
+		ScreenFade.cut()
+		_ambience.active = true
+		_refresh_economy()
+		_refresh_notices()
+		_autosave()
+	screen.closed.connect(done)
+	screen.dungeon_choice.connect(func(deeper: bool) -> void:
+		if deeper:
+			_play_dungeon_floor()
+			return
+		var rewards := state.leave_dungeon()
+		var amounts: Dictionary[StringName, int] = {}
+		amounts.assign(rewards.resources)
+		placement_status.text = "Từ hầm ngục mang về: %s%s." % [UiFormat.amounts(amounts, _resource_types, true),
+				", %d món trang bị" % rewards.items.size() if not rewards.items.is_empty() else ""]
+		Sfx.play(&"coins")
+		done.call())
 
 
 ## Replays the expedition's stage at `index` in _expedition_stages, then calls `after`.

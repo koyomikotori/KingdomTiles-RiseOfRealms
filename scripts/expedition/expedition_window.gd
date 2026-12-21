@@ -70,11 +70,16 @@ func _fill_enemy_tab(box: VBoxContainer) -> void:
 			+ "được. Không dẹp thì cứ %d lượt vùng này lan thêm một ô.") % [uprising.cells.size(), Uprising.GROW_TURNS], 15))
 	box.add_child(_label("Thành cấp %d: %d ải, mỗi ải %d trận phục kích liền nhau, mỗi lượt đi một ải." % [
 			_state.castle_level, stages, ambushes], 15))
+	var scale := Expedition.DUNGEON_SCALE if uprising.from_dungeon else 1
+	if uprising.from_dungeon:
+		var fierce := _label("Cướp từ hầm ngục tràn ra: đông gấp đôi bình thường!", 15)
+		fierce.add_theme_color_override("font_color", UiPalette.WARNING)
+		box.add_child(fierce)
 	for stage in stages:
 		var units := Expedition.enemy_units_for(stage, uprising.cleared, uprising.size_factor())
 		var level := Expedition.enemy_level_for(stage, uprising.cleared)
 		box.add_child(_label("• Ải %d: mỗi trận khoảng %d–%d đơn vị cướp (%s), %d%% gặp tướng nổi loạn cuối ải." % [
-				stage + 1, maxi(1, units - 1), mini(Expedition.MAX_ENEMY_UNITS, units + 1), Experience.SQUAD_LEVEL_NAMES[level],
+				stage + 1, maxi(1, units - 1) * scale, mini(Expedition.MAX_ENEMY_UNITS, units + 1) * scale, Experience.SQUAD_LEVEL_NAMES[level],
 				roundi(Expedition.boss_chance(stage, uprising.cleared) * 100)], 14))
 	box.add_child(HSeparator.new())
 	box.add_child(_muted(("Đánh liên tục: đơn vị bỏ chạy hoặc bị tiêu diệt là mất luôn; hết mỗi ải cả đội hồi phục. Thua một "

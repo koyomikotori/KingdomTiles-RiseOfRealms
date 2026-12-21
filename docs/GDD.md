@@ -1986,12 +1986,23 @@ Hiệu ứng, hoạt ảnh, âm thanh và tỉ thí mới. Không đổi luật 
 - Xem trước: cạnh khớp sáng vàng, ô sắp thành vùng được tô vàng, dòng trạng thái ghi "Nhận ngay". Đặt xong số thưởng bay lên từng ô với nốt nhạc cao dần, vùng mới có pháo hoa.
 - Đo bằng máy (4 ván × 12 lượt): đặt đại được khoảng 1–3,5 mỗi lượt, chọn chỗ có thưởng cao nhất được khoảng 1–5 mỗi lượt. Máy không nhìn xa nên không lần nào lấp đủ vùng.
 
-### 49c. Chuyện trên bản đồ (M23c) — đã chốt, chưa làm
+### 49c. Chuyện trên bản đồ (M23c) — đã duyệt
 
-- Đất hoang có điểm khám phá: kho báu, làng nhỏ, miếu cổ, hang cướp; mở đất tới nơi thì gặp.
-- Đất của ta: sau vài lượt có thể hiện dấu chấm than sự kiện, ô kho báu, hầm ngục. Khoảng 4 lượt một cái.
-- Hầm ngục: cử một tướng và vài đội, đi từng tầng; sau mỗi tầng chọn đi sâu hơn (thưởng lớn hơn, nguy hiểm hơn) hay mang đồ về. Trận tự diễn lại như thảo phạt.
-- Bỏ qua: dấu chấm than và kho báu tự mất. Hầm ngục để quá lâu thì cướp tràn ra thành vùng đạo tặc, kể cả ở giai đoạn Phân chia thiên hạ.
+- **Đất hoang có điểm khám phá, ẩn hoàn toàn** (1 điểm mỗi 16 ô hoang; phần đất thêm khi thôn tính cũng có): kho báu 45%, làng nhỏ 22%, miếu cổ 18%, hầm ngục 15%. Đặt đất trúng thì lộ ra: kho báu nhận ngay, làng và miếu mở sự kiện, hầm ngục nằm lại trên bản đồ.
+- **Trên đất của ta** từ lượt 4, cứ 3–5 lượt hiện một dấu: dấu chấm than 45% (5 sự kiện nhỏ), rương báu 30%, hầm ngục 25% (dấu tự hiện không quá một hầm một lúc). Bấm vào để mở. Dấu chấm than và rương tự mất sau 4 lượt; 3 lượt cuối có số đếm.
+- **Rương báu:** 20–40 tài nguyên thường, 30% ra 8–15 tài nguyên hiếm, 15% ra trang bị; +30% mỗi cấp thành.
+- **Hầm ngục:** một tướng (không bắt buộc) và tối đa 5 đơn vị, đi liền trong một lượt. Hết mỗi tầng chọn xuống sâu hơn hay mang đồ về.
+
+| Thành cấp | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| Số tầng (thảo phạt có 1/1/2/2/3/4 ải) | 2 | 3 | 4 | 5 | 6 | 7 |
+| Đợt cướp mỗi tầng (thảo phạt 1/1/2/2/3/3) | 2 | 2 | 3 | 3 | 4 | 4 |
+
+- Qua một tầng mỗi đội chỉ hồi 25% quân số. Càng sâu cướp càng nhiều đơn vị, mỗi đơn vị đông thêm 7% mỗi tầng; tầng cuối có thủ lĩnh. Đồ các tầng cộng dồn, tầng sâu nhiều hơn; dọn tới đáy được 1 Bí kíp.
+- Thua: mất đồ đã nhặt, mỗi đội còn một nửa quân, tướng bị thương; hầm vẫn còn đó.
+- Bỏ mặc 6 lượt: cướp tràn ra thành vùng đạo tặc 3×3, kể cả ở giai đoạn Phân chia thiên hạ (lúc đó đạo tặc không tự nổi lên, chỉ ra từ hầm ngục). Vùng này **khó gấp đôi**: mỗi trận thảo phạt có gấp đôi số đơn vị cướp so với vùng thường cùng thời điểm (tối đa 10 thay vì 5), phần thưởng không đổi. Tràn vào vùng loạn đang có thì cả vùng thành khó; dẹp xong thì hết.
+- Trận trong hầm có cảnh nền riêng (tường đá, đuốc, cột); càng sâu càng tối, tầng cuối ánh lửa đỏ. Không tính địa hình và thời tiết.
+- Đo bằng máy (luôn đi tiếp): 3 đội nông dân không tướng ở thành 1 qua được tầng 1 và thua ở tầng 2; đội đủ 5 đơn vị có tướng ở thành 1–2 đa số dọn sạch; thành 3 khoảng một nửa; thành 4–6 thường dừng ở tầng cuối.
 
 ### 49d. Mở khóa dần (M23d) — đã chốt, chưa làm
 

@@ -234,6 +234,14 @@ func show_match(reward: LandMatch.Reward) -> void:
 			shows.append(show)
 
 
+## What a treasure at `coord` held.
+func show_find(coord: Vector2i, amounts: Dictionary) -> void:
+	var note := 0
+	for resource_id: StringName in amounts:
+		note += 1
+		_match_gain(coord, resource_id, amounts[resource_id], note)
+
+
 func _match_gain(coord: Vector2i, resource_id: StringName, amount: int, note: int) -> Gain:
 	var gain := Gain.new()
 	gain.origin = coord

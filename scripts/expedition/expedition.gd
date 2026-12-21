@@ -18,6 +18,8 @@ const MAX_SQUADS := 10
 const STAGES_BY_CASTLE: Array[int] = [1, 1, 2, 2, 3, 4]
 const AMBUSHES_BY_CASTLE: Array[int] = [1, 1, 2, 2, 3, 3]
 const MAX_ENEMY_UNITS := 5
+## Bandits out of a neglected dungeon (Uprising.from_dungeon, M23c) come with this many times the units.
+const DUNGEON_SCALE := 2
 ## The rebel general at a stage's end: BOSS_CHANCE + BOSS_PER_STAGE × stage + BOSS_PER_CLEARED ×
 ## zones cleared before, at most MAX_BOSS_CHANCE.
 const BOSS_CHANCE := 0.15
@@ -51,6 +53,8 @@ var failed := false
 ## Zones cleared before this one (Uprising.cleared) and its size factor when the expedition left.
 var cleared_before := 0
 var size_factor := 1.0
+## Multiplies the units of every ambush (DUNGEON_SCALE for bandits out of a dungeon).
+var enemy_scale := 1
 var resources: Dictionary[StringName, int] = {}
 var items: Array[Item] = []
 ## One line per stage fought, for the progress window.
@@ -233,9 +237,10 @@ func _team_side(state: KingdomState) -> BattleSide:
 func _enemy_side(state: KingdomState, rng: RandomNumberGenerator, is_boss: bool) -> BattleSide:
 	var side := BattleSide.new(REBEL_NAME)
 	side.color = RaidSystem.BANDIT_COLOR
-	var count := clampi(enemy_units_for(stage, cleared_before, size_factor) + rng.randi_range(-1, 1), 1, MAX_ENEMY_UNITS)
+	var count := clampi(_enemy_count() + rng.randi_range(-1, 1), 1, MAX_ENEMY_UNITS)
 	if is_boss:
 		count = mini(MAX_ENEMY_UNITS, count + 1)
+	count *= enemy_scale
 	var ids: Array[StringName] = []
 	var weights := PackedFloat32Array()
 	# The bandits' units, even when raids are turned off (state.raid null).
@@ -250,7 +255,7 @@ func _enemy_side(state: KingdomState, rng: RandomNumberGenerator, is_boss: bool)
 	var level := enemy_level_for(stage, cleared_before)
 	for i in count:
 		var data: UnitData = state.enemy_units[ids[rng.rand_weighted(weights)]]
-		side.add_unit(data, state.wars.squad_size(data))
+		side.add_unit(data, _enemy_soldiers(state, data))
 		var unit: BattleSide.Unit = side.units.back()
 		var bonus := level * Experience.SQUAD_LEVEL_BONUS
 		unit.level = level
@@ -295,7 +300,7 @@ func finish(state: KingdomState) -> Dictionary:
 		squad.away = false
 		state.army.add_xp(squad, squad_xp)
 	state.stockpile.add(resources)
-	var scrolls := 0 if failed else scrolls_for(stages)
+	var scrolls := _scrolls()
 	state.scrolls += scrolls
 	var refund: Dictionary[StringName, int] = {}
 	for item in items:
@@ -307,6 +312,19 @@ func finish(state: KingdomState) -> Dictionary:
 			"scrolls": scrolls}
 
 
+## What a Dungeon does its own way.
+func _enemy_count() -> int:
+	return enemy_units_for(stage, cleared_before, size_factor)
+
+
+func _enemy_soldiers(state: KingdomState, data: UnitData) -> int:
+	return state.wars.squad_size(data)
+
+
+func _scrolls() -> int:
+	return 0 if failed else scrolls_for(stages)
+
+
 # --- Save (GDD §10.1) ---------------------------------------------------------------------
 
 func to_save(state: KingdomState) -> Dictionary:
@@ -314,7 +332,7 @@ func to_save(state: KingdomState) -> Dictionary:
 	return {"general": state.generals.generals.find(general), "advisor": state.advisors.advisors.find(advisor),
 			"squads": squads.map(func(s: Army.Squad) -> int: return state.army.squads.find(s)),
 			"stages": stages, "ambushes": ambushes, "stage": stage, "wins": wins, "failed": failed,
-			"cleared_before": cleared_before, "size_factor": size_factor, "resources": resources.duplicate(),
+			"cleared_before": cleared_before, "size_factor": size_factor, "enemy_scale": enemy_scale, "resources": resources.duplicate(),
 			"items": item_saves, "log": log.duplicate(), "accept_duels": accept_duels,
 			"team_morale_next": team_morale_next, "rebel_morale_next": rebel_morale_next}
 
@@ -337,6 +355,7 @@ static func from_save(data: Dictionary, state: KingdomState) -> Expedition:
 	expedition.failed = bool(data.get("failed", false))
 	expedition.cleared_before = int(data.get("cleared_before", 0))
 	expedition.size_factor = float(data.get("size_factor", 1.0))
+	expedition.enemy_scale = int(data.get("enemy_scale", 1))
 	for resource_id: String in data.get("resources", {}):
 		expedition.resources[StringName(resource_id)] = int(data.resources[resource_id])
 	for entry: Dictionary in data.get("items", []):

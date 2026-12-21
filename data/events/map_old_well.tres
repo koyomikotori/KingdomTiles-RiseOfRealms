@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="EventData" format=3]
+
+[ext_resource type="Script" path="res://scripts/events/event_data.gd" id="1_event"]
+[ext_resource type="Script" path="res://scripts/events/event_choice_data.gd" id="2_choice"]
+[ext_resource type="Script" path="res://scripts/events/event_outcome_data.gd" id="3_outcome"]
+
+[sub_resource type="Resource" id="o00"]
+script = ExtResource("3_outcome")
+weight = 4.0
+text = "Đáy giếng có hũ đồ cũ chôn từ thời loạn."
+resources = Dictionary[StringName, int]({&"ore": 8, &"hardwood": 8})
+
+[sub_resource type="Resource" id="o01"]
+script = ExtResource("3_outcome")
+weight = 3.0
+text = "Giếng cạn khô, chẳng có gì."
+
+[sub_resource type="Resource" id="o02"]
+script = ExtResource("3_outcome")
+weight = 1.0
+text = "Trong hốc đá giấu một món đồ quý!"
+item_rarity = 2
+
+[sub_resource type="Resource" id="c0"]
+script = ExtResource("2_choice")
+text = "Cho người xuống giếng"
+hint = "Có thể có của, có thể công cốc."
+outcomes = Array[ExtResource("3_outcome")]([SubResource("o00"), SubResource("o01"), SubResource("o02")])
+
+[sub_resource type="Resource" id="o10"]
+script = ExtResource("3_outcome")
+weight = 1.0
+text = "Nước trong vắt, ruộng tốt lên thấy rõ."
+resources = Dictionary[StringName, int]({&"food": 30})
+
+[sub_resource type="Resource" id="c1"]
+script = ExtResource("2_choice")
+text = "Khơi lại lấy nước tưới"
+hint = "Ruộng quanh đó được nhờ."
+cost = Dictionary[StringName, int]({&"stone": 10})
+outcomes = Array[ExtResource("3_outcome")]([SubResource("o10")])
+
+[resource]
+script = ExtResource("1_event")
+event_id = &"map_old_well"
+title = "Giếng cổ"
+text = "Nông dân cuốc trúng miệng một cái giếng cổ bị đá lấp kín."
+category = 3
+scripted = true
+choices = Array[ExtResource("2_choice")]([SubResource("c0"), SubResource("c1")])
