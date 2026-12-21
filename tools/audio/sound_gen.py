@@ -2,19 +2,21 @@
 chiptune music on an East Asian pentatonic scale in assets/audio/music/. WAV, 22050 Hz, 16-bit mono.
 
 Run: python tools/audio/sound_gen.py [name ...], then re-import in Godot (names: only those
-effects / songs, e.g. "kingdom"; none = everything). A file with the same name in
+effects / songs, e.g. "kingdom"; none = everything). Seasonal background loops go to
+assets/audio/ambience/ (M22d). A file with the same name in
 assets/audio/custom/ (.wav or .ogg) replaces the generated one in the game.
 """
 from pathlib import Path
 import wave
 
 import numpy as np
-from scipy.signal import lfilter
+from scipy.signal import butter, lfilter, sosfilt
 
 RATE = 22050
 ROOT = Path(__file__).resolve().parents[2]
 SFX_DIR = ROOT / "assets" / "audio" / "sfx"
 MUSIC_DIR = ROOT / "assets" / "audio" / "music"
+AMBIENCE_DIR = ROOT / "assets" / "audio" / "ambience"
 rng = np.random.default_rng(13)
 
 
@@ -175,7 +177,9 @@ def effects() -> dict:
         chirps = [(osc("sine", np.linspace(start, end, int(0.07 * RATE)), 0.07) * env(int(0.07 * RATE), 0.01, 0.05, 0.3, 0.01), k * 0.11, 1.0)
                   for k in range(2 + i)]
         s[f"bird_{i + 1}"] = mix(*chirps)
-    s["hammer"] = mix((metal(0.15, 1700, 30), 0, 1.0), (metal(0.15, 1650, 30), 0.35, 0.8))
+    # One dull mallet knock on wood: it is heard all through a construction, so nothing metallic.
+    knock = osc("sine", np.geomspace(300, 210, int(0.16 * RATE)), 0.16) * env(int(0.16 * RATE), 0.004, 0.15, 0, 0.005)
+    s["hammer"] = mix((knock, 0, 1.0), (lowpass(noise(0.05), 0.2) * expdecay(int(0.05 * RATE), 70), 0, 0.5))
     # Battle
     s["battle_start"] = mix(*[(drum(0.6, 130, 45, 5), t, g) for t, g in ((0, 1.0), (0.28, 0.7), (0.56, 1.0), (0.84, 0.7), (1.0, 1.0))])
     whoosh = lambda sec, rate: lowpass(noise(sec), 0.3) * env(int(sec * RATE), sec * 0.3, sec * 0.7, 0, 0.01) * rate
@@ -197,7 +201,119 @@ def effects() -> dict:
                               *[(tone("square", n, 0.3, 6, 0.5), 0.1 + i * 0.15, 0.4) for i, n in enumerate((64, 61, 57))])
     s["stratagem"] = mix((osc("sine", np.geomspace(400, 1600, int(0.5 * RATE)), 0.5) * env(int(0.5 * RATE), 0.05, 0.45, 0, 0.01), 0, 0.6),
                          *[(tone("triangle", n, 0.3, 8), 0.3 + i * 0.05, 0.4) for i, n in enumerate((81, 86, 88, 93))])
+    # M22d: a 5-6 star officer arrives (a rolling drum, then a bright chord), each star, a new rank.
+    roll = [(drum(0.3, 110, 50, 12), 0.05 * k, 0.25 + 0.035 * k) for k in range(14)]
+    chord = [(tone("square", n, 1.6, 2.2, 0.3), 0.75 + 0.03 * i, 0.4) for i, n in enumerate((62, 69, 74, 78, 81))]
+    s["reveal"] = mix(*roll, (drum(0.7, 120, 40, 5), 0.75, 1.0), (metal(1.8, 1300, 2.5), 0.75, 0.35), *chord)
+    s["star"] = mix((metal(0.5, 1900, 9), 0, 0.7), (tone("triangle", 93, 0.35, 9), 0, 0.6))
+    fanfare = ((0, 0.16, 74), (0.16, 0.16, 78), (0.32, 0.16, 81), (0.5, 1.0, 86))
+    s["rank_up"] = mix((metal(2.0, 200, 2.0), 0, 0.7), *[(tone("square", n, l + 0.2, 4, 0.3), t, 0.6) for t, l, n in fanfare],
+                       *[(tone("square", n - 12, l + 0.2, 4, 0.5), t, 0.35) for t, l, n in fanfare])
     return s
+
+
+# --- Ambience (M22d, GDD §48d) ------------------------------------------------------------------
+
+def band(x: np.ndarray, low: float, high: float) -> np.ndarray:
+    """Only the frequencies between low and high Hz."""
+    sos = butter(2, [low, high], "bandpass", fs=RATE, output="sos")
+    return sosfilt(sos, x)
+
+
+def building_sounds() -> dict:
+    """Short sounds of the buildings in sight, played now and then."""
+    local = np.random.default_rng(48)
+    white = lambda sec: local.uniform(-1, 1, int(sec * RATE))
+    s: dict = {}
+    # The bellows breathe, then one muffled blow on the anvil.
+    bellows = band(white(1.1), 120, 520) * env(int(1.1 * RATE), 0.45, 0.6, 0.0, 0.05)
+    blow = lowpass(metal(0.6, 520, 11), 0.15) * env(int(0.6 * RATE), 0.004, 0.55, 0, 0.02)
+    s["near_forge"] = mix((bellows, 0, 1.0), (blow, 0.95, 0.5))
+    strokes = []
+    for k in range(4):
+        n = int(0.3 * RATE)
+        rasp = band(white(0.3), 900 if k % 2 else 1300, 3600) * (0.65 + 0.35 * osc("saw", 55, 0.3)) * env(n, 0.05, 0.2, 0.3, 0.05)
+        strokes.append((rasp, k * 0.36, 1.0 if k % 2 == 0 else 0.7))
+    s["near_mill"] = mix(*strokes)
+    # A crowd: many short vowel-like murmurs at different pitches, and a few coins.
+    voices = []
+    for k in range(46):
+        sec = 0.12 + 0.16 * local.random()
+        pitch = local.uniform(110, 260)
+        glide = np.linspace(pitch, pitch * local.uniform(0.85, 1.2), int(sec * RATE))
+        vowel = band(osc("saw", glide, sec), local.uniform(300, 500), local.uniform(900, 1700))
+        voices.append((vowel * env(vowel.size, 0.03, sec * 0.5, 0.5, 0.05), 2.4 * local.random(), 0.3 + 0.4 * local.random()))
+    s["near_market"] = mix(*voices, (metal(0.2, 2500, 20), 0.9, 0.12), (metal(0.2, 2800, 20), 1.0, 0.1))
+    bell = 3.6
+    s["near_temple"] = mix(*[(osc("sine", 165 * r, bell) * expdecay(int(bell * RATE), d), 0, g)
+                             for r, d, g in ((1, 1.0, 1.0), (1.006, 1.1, 0.7), (2.41, 1.8, 0.4), (3.9, 3, 0.18), (5.6, 5, 0.08))],
+                           (lowpass(white(0.05), 0.7) * expdecay(int(0.05 * RATE), 80), 0, 0.4))
+    neigh_t = 1.0
+    t = t_axis(neigh_t)
+    f = (620 + 330 * np.sin(np.pi * np.clip(t / 0.5, 0, 1)) - 330 * np.clip(t - 0.3, 0, 1)) * (1 + 0.09 * np.sin(2 * np.pi * 13 * t))
+    neigh = band(osc("saw", f, neigh_t) + 0.35 * white(neigh_t)[:t.size], 600, 3200) * env(t.size, 0.06, 0.3, 0.6, 0.45)
+    snort = lowpass(white(0.35), 0.7) * (0.6 + 0.4 * osc("square", 28, 0.35)) * env(int(0.35 * RATE), 0.03, 0.2, 0.3, 0.1)
+    s["near_horse"] = mix((neigh, 0, 0.8), (snort, 1.15, 0.7))
+    s["near_mine"] = mix(*[(band(metal(0.18, 700, 32), 200, 1300), t, g) for t, g in ((0, 0.6), (0.5, 0.5), (1.0, 0.55))],
+                         *[(lowpass(white(0.1), 0.6) * expdecay(int(0.1 * RATE), 45), t + 0.03, 0.6) for t in (0, 0.5, 1.0)])
+    drops = []
+    for k in range(7):
+        sec = 0.08 + 0.06 * local.random()
+        low = local.uniform(350, 800)
+        drops.append((osc("sine", np.geomspace(low, low * 1.9, int(sec * RATE)), sec) * expdecay(int(sec * RATE), 26), 0.1 + local.random(), 0.5))
+    wash = band(white(1.3), 250, 1400) * env(int(1.3 * RATE), 0.4, 0.8, 0.0, 0.05)
+    s["near_water"] = mix((wash, 0, 0.6), *drops)
+    return s
+
+
+def seamless(x: np.ndarray, overlap: float) -> np.ndarray:
+    """Folds the last `overlap` seconds over the start, so the loop point is not heard."""
+    n = int(overlap * RATE)
+    fade = np.sqrt(np.linspace(0, 1, n))
+    out = x[:-n].copy()
+    out[:n] = out[:n] * fade + x[-n:] * fade[::-1]
+    return out
+
+
+def ambience() -> dict:
+    """One quiet background loop per season (birds are played apart, now and then)."""
+    seconds, overlap = 18.0, 2.0
+    n = int((seconds + overlap) * RATE)
+    t = np.arange(n) / RATE
+    # Slow swells that fit the loop a whole number of times.
+    swell = lambda cycles, phase=0.0: 0.5 + 0.5 * np.sin(2 * np.pi * (cycles * t / seconds + phase))
+    a: dict = {}
+    for k, name in enumerate(("spring", "summer", "autumn", "winter")):
+        local = np.random.default_rng(480 + k)
+        white = local.uniform(-1, 1, n)
+        if name == "spring":
+            # A mild breeze and a brook.
+            x = band(white, 150, 700) * (0.3 + 0.35 * swell(2)) + band(local.uniform(-1, 1, n), 900, 2600) * 0.08
+            for _ in range(150):
+                sec = 0.04 + 0.07 * local.random()
+                low = local.uniform(500, 1300)
+                drop = osc("sine", np.geomspace(low, low * 1.6, int(sec * RATE)), sec) * env(int(sec * RATE), 0.01, sec, 0, 0.005)
+                i = local.integers(0, n - drop.size)
+                x[i:i + drop.size] += drop * local.uniform(0.02, 0.08)
+        elif name == "summer":
+            # Cicadas: two choirs that swell in turn, over a light breeze.
+            x = band(white, 150, 600) * 0.18
+            for low, high, rate, cycles, phase in ((3900, 4700, 41, 3, 0.0), (5000, 5900, 53, 2, 0.4)):
+                chirp = band(local.uniform(-1, 1, n), low, high) * (0.35 + 0.65 * (np.sin(2 * np.pi * rate * t) > -0.2))
+                x += chirp * (0.08 + 0.3 * swell(cycles, phase) ** 2)
+        elif name == "autumn":
+            # Gusts of wind that stir dry leaves.
+            gust = swell(2) * (0.6 + 0.4 * swell(5, 0.3))
+            x = band(white, 130, 800) * (0.25 + 0.75 * gust)
+            leaves = band(local.uniform(-1, 1, n), 2500, 7000) * np.repeat(local.random(n // 400 + 1) ** 4, 400)[:n]
+            x += leaves * 0.45 * gust
+        else:
+            # A cold wind that whistles softly.
+            x = band(white, 200, 900) * (0.3 + 0.5 * swell(3, 0.2))
+            for low, cycles, phase in ((430, 2, 0.0), (640, 3, 0.5)):
+                x += band(local.uniform(-1, 1, n), low, low * 1.12) * 1.3 * swell(cycles, phase) ** 2
+        a[f"ambience_{name}"] = seamless(x, overlap)
+    return a
 
 
 # --- Music -------------------------------------------------------------------------------------
@@ -342,16 +458,19 @@ def loop_echo(x: np.ndarray, delay: float, feedback: float, repeats: int = 5) ->
     return out
 
 
-def chill_song(bpm: float, bars: int, root: int, seed: int) -> np.ndarray:
+def chill_song(bpm: float, bars: int, root: int, seed: int, scale: list = SCALE, chords: list = None,
+               voice=None, arp_gain: float = 0.05, arp_skip: float = 0.25, brushes: float = 1.0) -> np.ndarray:
     """Calm, low background music for long play (the kingdom map, M14c): a sparse plucked melody
     on the pentatonic scale over held chords (I maj7 - vi7 - IV maj7 - V sus), a gentle arpeggio,
-    a soft bass, light brushed percussion and an echo, all looping seamlessly."""
+    a soft bass, light brushed percussion and an echo, all looping seamlessly. The same seed gives
+    the same tune: the seasons (M22d) change its scale, chords, instrument and pace."""
+    voice = voice or pluck
     local = np.random.default_rng(seed)
     beat = 60.0 / bpm
     total = bars * 4 * beat
     out = np.zeros(int(total * RATE))
     # Two bars per chord, as semitones above the root (an octave below the melody).
-    chords = [[0, 4, 7, 11], [-3, 0, 4, 7], [-7, -3, 0, 4], [-5, 0, 2, 7]]
+    chords = chords or [[0, 4, 7, 11], [-3, 0, 4, 7], [-7, -3, 0, 4], [-5, 0, 2, 7]]
     for bar in range(0, bars, 2):
         chord = chords[(bar // 2) % len(chords)]
         place(out, pad([root - 12 + c for c in chord], 8 * beat + 0.6), bar * 4 * beat, 0.05)
@@ -361,27 +480,46 @@ def chill_song(bpm: float, bars: int, root: int, seed: int) -> np.ndarray:
         # A slow arpeggio up and down the chord, eighth notes, very soft.
         arp = [root + c for c in chord] + [root + chord[1] + 12, root + chord[2]]
         for step in range(16):
-            if local.random() < 0.25:
+            if local.random() < arp_skip:
                 continue
-            place(out, pluck(arp[step % len(arp)], 1.2, 5.0), (bar * 4 + step * 0.5) * beat, 0.05)
+            place(out, voice(arp[step % len(arp)], 1.2, 5.0), (bar * 4 + step * 0.5) * beat, arp_gain)
     # The melody: long notes with room between them, phrases A A B A.
     rhythms = [[2, 1, 1], [3, 1], [1, 1, 2], [4], [2, 2], [1.5, 0.5, 2]]
     quarter = bars // 4
-    a = melody_phrase(local, quarter, SCALE, root - 12, 5, 9, rhythms)
-    b = melody_phrase(local, quarter, SCALE, root - 12, 6, 10, rhythms[::-1])
+    a = melody_phrase(local, quarter, scale, root - 12, 5, 9, rhythms)
+    b = melody_phrase(local, quarter, scale, root - 12, 6, 10, rhythms[::-1])
     for i, phrase in enumerate((a, a, b, a)):
         for start, length, note in phrase:
             if note is not None and not (i == 1 and local.random() < 0.2):
-                place(out, pluck(note, min(length, 3.0) * beat + 0.4, 2.6), (start + i * quarter * 4) * beat, 0.24)
+                place(out, voice(note, min(length, 3.0) * beat + 0.4, 2.6), (start + i * quarter * 4) * beat, 0.24)
     # Brushes: a soft kick on beat one and quiet shakers on the off-beats.
     kick = drum(0.25, 90, 45, 14)
     shaker = highpass(local.uniform(-1, 1, int(0.06 * RATE)), 0.5) * expdecay(int(0.06 * RATE), 60)
     for bar in range(bars):
-        place(out, kick, bar * 4 * beat, 0.18)
+        if brushes <= 0.0:
+            break
+        place(out, kick, bar * 4 * beat, 0.18 * brushes)
         for k in (1.5, 2.5, 3.5):
-            place(out, shaker, (bar * 4 + k) * beat, 0.035)
+            place(out, shaker, (bar * 4 + k) * beat, 0.035 * brushes)
     out = loop_echo(out, beat * 0.75, 0.32)
     return lowpass(out, 0.25)
+
+
+def flute(note: int, seconds: float, decay: float = 3.5) -> np.ndarray:
+    """A soft bamboo flute: a breathy sine with vibrato (decay: as pluck's, held longer)."""
+    n = int(seconds * RATE)
+    t = np.arange(n) / RATE
+    f = freq(note) * (1 + 0.004 * np.sin(2 * np.pi * 5 * t) * np.clip(t * 3, 0, 1))
+    x = osc("sine", f, seconds) + 0.12 * osc("sine", f * 2, seconds) + 0.03 * lowpass(noise(seconds)[:n], 0.4)
+    return x * expdecay(n, decay * 0.35) * env(n, min(0.05, seconds * 0.2), seconds, 1.0, min(0.15, seconds * 0.3)) * 0.8
+
+
+def music_box(note: int, seconds: float, decay: float = 3.5) -> np.ndarray:
+    """Small bells an octave up (winter)."""
+    f = freq(note + 12)
+    n = int(seconds * RATE)
+    return (osc("sine", f, seconds) + 0.3 * osc("sine", f * 2.76, seconds) * expdecay(n, 14)) * expdecay(n, decay * 1.1) \
+        * env(n, 0.002, seconds, 1.0, min(0.08, seconds * 0.2)) * 0.7
 
 
 def sting(notes: list, bpm: float, scale_gain: float, drums: list, kind: str = "square") -> np.ndarray:
@@ -398,6 +536,11 @@ def music() -> dict:
     m["menu"] = song("menu", 84, 16, SCALE, 74, calm, [0, 3, 4, 0], "calm", 3, "triangle", 0.5, 0.42)
     # M14c: calmer and lower than the first version (song("kingdom", 96, 32, SCALE, 74, ...)).
     m["kingdom"] = chill_song(76, 40, 62, 8)
+    # M22d: the same tune by season ("kingdom" itself is summer's).
+    m["kingdom_spring"] = chill_song(82, 32, 64, 8, voice=flute, arp_gain=0.06, arp_skip=0.15)
+    m["kingdom_autumn"] = chill_song(68, 32, 59, 8, MINOR_SCALE, [[0, 3, 7, 10], [-4, 0, 3, 7], [-7, -4, 0, 3], [-5, -2, 2, 5]],
+                                     brushes=0.6)
+    m["kingdom_winter"] = chill_song(62, 28, 62, 8, voice=music_box, arp_gain=0.03, arp_skip=0.5, brushes=0.0)
     war = [[0.5, 0.5, 0.5, 0.5, 1, 1], [1, 0.5, 0.5, 1, 1], [0.5, 0.5, 1, 2], [0.25, 0.25, 0.5, 1, 1, 1]]
     m["battle"] = song("battle", 138, 32, MINOR_SCALE, 69, war, [0, 0, 3, 4, 0, 4, 3, 0], "war", 21, "square", 0.5, 0.3)
     # M22c: the same tune faster and a tone higher, with rolling low drums: a side is about to break.
@@ -416,9 +559,12 @@ def music() -> dict:
 def main() -> None:
     import sys
     only = set(sys.argv[1:])
-    for name, x in effects().items():
+    for name, x in {**effects(), **building_sounds()}.items():
         if not only or name in only:
             save(SFX_DIR / f"{name}.wav", x)
+    for name, x in ambience().items():
+        if not only or name in only:
+            save(AMBIENCE_DIR / f"{name}.wav", x, 0.5)
     for name, x in music().items():
         if not only or name in only:
             save(MUSIC_DIR / f"{name}.wav", x, 0.6)

@@ -8,6 +8,8 @@ const NO_MOVE := Vector2i(-1, -1)
 const TUTORIAL_LAYER := 60
 ## The "Đạt thành tựu!" notes (M18b), above the tutorial.
 const ACHIEVEMENT_LAYER := 70
+## Fanfare: over the windows and the tutorial, under the achievement notes.
+const FANFARE_LAYER := 65
 const END_TURN_TEXT := "Kết thúc lượt (Enter)"
 const HAND_HINT := "Chọn một mảnh (hoặc phím 1–3) rồi bấm lên bản đồ. Mảnh không xoay được. Đặt đè lên đất cũ sẽ thay địa hình ô đó."
 const HAND_HINT_TOUCH := "Chọn một mảnh rồi chạm lên bản đồ và bấm Đặt. Mảnh không xoay được. Đặt đè lên đất cũ sẽ thay địa hình ô đó."
@@ -34,11 +36,11 @@ var _terrains: Dictionary[StringName, TerrainData] = {}
 var _shapes: Dictionary[StringName, PieceShapeData] = {}
 var _buildings: Dictionary[StringName, BuildingData] = {}
 var _resource_types: Array[ResourceTypeData] = []
-var _resource_labels: Dictionary[StringName, Label] = {}
+var _resource_labels: Dictionary[StringName, RollingLabel] = {}
 ## The "(+3)" next to each amount, green when it grows, red when it shrinks.
 var _change_labels: Dictionary[StringName, Label] = {}
-const CHANGE_UP := Color(0.62, 0.95, 0.5)
-const CHANGE_DOWN := Color(1.0, 0.5, 0.42)
+const CHANGE_UP := RollingLabel.UP
+const CHANGE_DOWN := RollingLabel.DOWN
 const CHANGE_NONE := Color(0.88, 0.8, 0.66)
 ## Hand index of the selected piece, or NO_SELECTION.
 var _selected := NO_SELECTION
@@ -93,6 +95,9 @@ var _map_fx: MapFxView
 @onready var resource_bar: Container = %ResourceBar
 @onready var turn_label: Label = %TurnLabel
 var _season_overlay: SeasonOverlay
+## M22d: the map's sounds, and the big moments (a 5–6★ officer, a new rank).
+var _ambience: MapAmbience
+var _fanfare: Fanfare
 var _season_icon: TextureRect
 ## The people and lòng dân in the top bar (M21g); opens PeopleWindow.
 var _people_button: Button
@@ -132,6 +137,11 @@ func _ready() -> void:
 	add_child(toast_layer)
 	_achievement_toast = AchievementToast.new()
 	toast_layer.add_child(_achievement_toast)
+	var fanfare_layer := CanvasLayer.new()
+	fanfare_layer.layer = FANFARE_LAYER
+	add_child(fanfare_layer)
+	_fanfare = Fanfare.new()
+	fanfare_layer.add_child(_fanfare)
 	_terrains = TerrainLibrary.load_all()
 	_shapes = PieceShapeLibrary.load_all()
 	_buildings = BuildingData.load_all()
@@ -207,8 +217,9 @@ func _ready() -> void:
 		_achievement_toast.show_note(&"renown", "Hoàn thành chiếu chỉ", String(Edicts.find(edict.id).title),
 				"Danh vọng +%d" % int(edict.renown)))
 	state.renown.promoted.connect(func(rank: int) -> void:
-		_achievement_toast.show_note(&"renown", "Thăng tước vị", Renown.RANK_NAMES[rank],
-				"Ô Quốc sách: %d" % Policies.SLOTS[rank]))
+		_fanfare.rank_reached(Renown.RANK_NAMES[rank], "Ô Quốc sách: %d" % Policies.SLOTS[rank]))
+	state.generals.joined.connect(_fanfare.officer_joined)
+	state.advisors.joined.connect(_fanfare.officer_joined)
 	state.population.changed.connect(_queue_economy_refresh)
 	state.research.finished.connect(func(id: StringName) -> void:
 		_achievement_toast.show_note(&"scroll", "Nghiên cứu xong", Research.LIST[id].name, Research.LIST[id].text))
@@ -217,6 +228,9 @@ func _ready() -> void:
 	_map_life = MapLifeView.new()
 	board_view.add_child(_map_life)
 	_map_life.setup(state)
+	_ambience = MapAmbience.new()
+	add_child(_ambience)
+	_ambience.setup(state, board_view)
 	_map_fx = MapFxView.new()
 	board_view.add_child(_map_fx)
 	_map_fx.setup(state, board_view)
@@ -225,6 +239,7 @@ func _ready() -> void:
 	uprising_view.setup(state)
 	_apply_settings()
 	GameSettings.notifier.changed.connect(_apply_settings)
+	Sfx.season = Seasons.of(state.turn)
 	Sfx.music(&"kingdom")
 
 	build_panel.setup(_buildings, _resource_types)
@@ -639,16 +654,18 @@ func _end_turn_now() -> void:
 ## Plays a battle on the battle screen, then calls `on_finished` with its record.
 func _play_battle(simulator: BattleSimulator, player_side: int, title: String, on_finished: Callable,
 		can_retreat: bool = true) -> void:
+	ScreenFade.cut()
 	_battle_screen = BattleScreen.new()
 	$UI.add_child(_battle_screen)
 	_battle_screen.start(simulator, player_side, title)
 	if not can_retreat:
 		_battle_screen.hide_retreat()
 	Sfx.music(&"battle")
-	_map_life.ambient = false
+	_ambience.active = false
 	_battle_screen.finished.connect(func(record: BattleRecord) -> void:
+		ScreenFade.cut()
 		_battle_screen = null
-		_map_life.ambient = true
+		_ambience.active = true
 		Sfx.music(&"kingdom")
 		on_finished.call(record))
 
@@ -889,13 +906,15 @@ func _play_expedition(index: int, after: Callable) -> void:
 		return
 	_clear_selection()
 	var stage := _expedition_stages[index]
+	ScreenFade.cut()
 	var screen := ExpeditionScreen.new()
 	screen.counselor = state.counselor
 	$UI.add_child(screen)
 	screen.open(stage, stage.stages)
-	_map_life.ambient = false
+	_ambience.active = false
 	screen.closed.connect(func() -> void:
-		_map_life.ambient = true
+		ScreenFade.cut()
+		_ambience.active = true
 		_refresh_economy()
 		after.call())
 
@@ -908,10 +927,15 @@ func _open_world_map() -> void:
 	if _world_map != null:
 		return
 	_clear_selection()
+	ScreenFade.cut()
+	_ambience.in_sight = false
 	_world_map = WorldMapScreen.new()
 	$UI.add_child(_world_map)
 	_world_map.open(state, _resource_types)
-	_world_map.closed.connect(func() -> void: _world_map = null)
+	_world_map.closed.connect(func() -> void:
+		ScreenFade.cut()
+		_ambience.in_sight = true
+		_world_map = null)
 	_world_map.attack_requested.connect(_attack_clan)
 	_world_map.clan_shown.connect(func(_clan_id: StringName) -> void: _tutorial_event(&"clan_selected"))
 	_tutorial_event(&"world_map")
@@ -1126,6 +1150,9 @@ func _on_turn_started(turn: int) -> void:
 	turn_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	turn_label.tooltip_text = "%s\nCòn %d lượt nữa sang mùa %s." % [Seasons.DESCRIPTIONS[season],
 			Seasons.turns_left(turn), Seasons.NAMES[(season + 1) % Seasons.NAMES.size()]]
+	if Sfx.season != season:
+		Sfx.season = season
+		Sfx.music(&"kingdom")
 	if _season_icon != null:
 		_season_icon.texture = GameArt.icon(SeasonOverlay.ICONS[season])
 		_season_icon.tooltip_text = turn_label.tooltip_text
@@ -1490,13 +1517,15 @@ func _open_spar(general: General, bonus: float = 1.0, after: Callable = Callable
 		if after.is_valid():
 			after.call()
 		return
+	ScreenFade.cut()
 	var screen := SparScreen.new()
 	$UI.add_child(screen)
 	screen.start(state, general, 0, bonus)
 	Sfx.music(&"battle")
-	_map_life.ambient = false
+	_ambience.active = false
 	screen.finished.connect(func(_result: Dictionary) -> void:
-		_map_life.ambient = true
+		ScreenFade.cut()
+		_ambience.active = true
 		Sfx.music(&"kingdom")
 		if after.is_valid():
 			after.call()
@@ -1511,12 +1540,14 @@ func _open_memory(advisor: Advisor, bonus: float = 1.0, after: Callable = Callab
 		if after.is_valid():
 			after.call()
 		return
+	ScreenFade.cut()
 	var screen := MemoryScreen.new()
 	$UI.add_child(screen)
 	screen.start(state, advisor, 0, bonus)
-	_map_life.ambient = false
+	_ambience.active = false
 	screen.finished.connect(func(_result: Dictionary) -> void:
-		_map_life.ambient = true
+		ScreenFade.cut()
+		_ambience.active = true
 		if after.is_valid():
 			after.call()
 			return
@@ -1544,7 +1575,7 @@ func _build_resource_labels() -> void:
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(icon)
-		var label := Label.new()
+		var label := RollingLabel.new()
 		label.theme_type_variation = &"WoodLabel"
 		# Hovering shows where the per-turn change comes from (tooltip filled in _refresh_economy);
 		# clicking opens the same text in a panel that stays open.
@@ -1618,7 +1649,7 @@ func _refresh_economy() -> void:
 		var label := _resource_labels[type.resource_id]
 		var amount := state.stockpile.get_amount(type.resource_id)
 		var change: int = net.get(type.resource_id, 0)
-		label.text = str(amount)
+		label.roll_to(amount)
 		var change_label := _change_labels[type.resource_id]
 		change_label.text = "(%+d)" % change
 		change_label.add_theme_color_override("font_color",
@@ -1876,12 +1907,16 @@ func _start_realm() -> void:
 func _open_realm_screen(town: int = Realm.HOME_CAPITAL) -> void:
 	if _realm_screen != null:
 		return
+	ScreenFade.cut()
+	_ambience.in_sight = false
 	_realm_screen = RealmScreen.new()
 	$UI.add_child(_realm_screen)
 	_realm_screen.open(state, _realm_seen)
 	if town != Realm.HOME_CAPITAL:
 		_realm_screen.select_town(town)
 	_realm_screen.closed.connect(func() -> void:
+		ScreenFade.cut()
+		_ambience.in_sight = true
 		_realm_screen = null
 		_realm_seen = RealmSnapshot.new(state.realm))
 

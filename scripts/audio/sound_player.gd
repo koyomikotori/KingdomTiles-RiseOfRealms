@@ -1,6 +1,6 @@
 extends Node
 ## Autoload "SoundPlayer" (GDD §13, M14a): plays effects on a few voices of the "SFX" bus and the
-## music on the "Music" bus (fading between pieces, looping), with the volumes and the full screen
+## background of the map on "Ambience" (M22d) and the music on the "Music" bus (fading between pieces, looping), with the volumes and the full screen
 ## choice from GameSettings. Every button clicks by itself (`node_added`). Use it through Sfx.
 
 const VOICES := 10
@@ -24,12 +24,19 @@ var _active := 0
 var _fades: Array[Tween] = [null, null]
 var _current_music: StringName = &""
 var _sting: AudioStreamPlayer
+## The map's background loop (M22d): two players taking turns, as the music does.
+const AMBIENCE_FADE := 1.5
+var _loops: Array[AudioStreamPlayer] = []
+var _loop_fades: Array[Tween] = [null, null]
+var _active_loop := 0
+var _current_loop: StringName = &""
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_ensure_bus(&"Music")
 	_ensure_bus(&"SFX")
+	_ensure_bus(&"Ambience")
 	for i in VOICES:
 		_voices.append(_new_player(&"SFX"))
 	for i in 2:
@@ -37,6 +44,8 @@ func _ready() -> void:
 		player.finished.connect(_on_music_finished.bind(player))
 		_music.append(player)
 	_sting = _new_player(&"Music")
+	for i in 2:
+		_loops.append(_new_player(&"Ambience"))
 	GameSettings.notifier.changed.connect(apply_settings)
 	apply_settings()
 	get_tree().node_added.connect(_on_node_added)
@@ -45,6 +54,7 @@ func _ready() -> void:
 func apply_settings() -> void:
 	_set_bus_volume(&"Music", GameSettings.music_volume())
 	_set_bus_volume(&"SFX", GameSettings.sound_volume())
+	_set_bus_volume(&"Ambience", GameSettings.ambience_volume())
 	var mode := DisplayServer.window_get_mode()
 	var fullscreen := mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
 	# Phones always play full screen (Android immersive mode: no status / navigation bar, M15b);
@@ -56,7 +66,7 @@ func apply_settings() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
 
 
-func play_effect(id: StringName, volume_db: float, pitch_jitter: float) -> void:
+func play_effect(id: StringName, volume_db: float, pitch_jitter: float, bus: StringName = &"SFX") -> void:
 	if not is_node_ready():
 		return
 	var now := Time.get_ticks_msec() / 1000.0
@@ -69,9 +79,45 @@ func play_effect(id: StringName, volume_db: float, pitch_jitter: float) -> void:
 	var voice := _voices[_next_voice]
 	_next_voice = (_next_voice + 1) % _voices.size()
 	voice.stream = stream
+	voice.bus = bus
 	voice.volume_db = volume_db
 	voice.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
 	voice.play()
+
+
+func play_ambience(id: StringName, volume_db: float) -> void:
+	if not is_node_ready() or id == _current_loop:
+		return
+	_current_loop = id
+	var old := _active_loop
+	if _loop_fades[old] != null:
+		_loop_fades[old].kill()
+	if _loops[old].playing:
+		_loop_fades[old] = create_tween()
+		_loop_fades[old].tween_property(_loops[old], "volume_db", SILENT_DB, AMBIENCE_FADE)
+		_loop_fades[old].tween_callback(_loops[old].stop)
+	var stream := _stream(Sfx.AMBIENCE_DIR, id) if id != &"" else null
+	if stream == null:
+		return
+	_loop_forever(stream)
+	_active_loop = 1 - old
+	var player := _loops[_active_loop]
+	if _loop_fades[_active_loop] != null:
+		_loop_fades[_active_loop].kill()
+	player.stream = stream
+	player.volume_db = SILENT_DB
+	player.play()
+	_loop_fades[_active_loop] = create_tween()
+	_loop_fades[_active_loop].tween_property(player, "volume_db", volume_db, AMBIENCE_FADE)
+
+
+static func _loop_forever(stream: AudioStream) -> void:
+	if stream is AudioStreamWAV:
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		stream.loop_begin = 0
+		stream.loop_end = floori(stream.get_length() * stream.mix_rate)
+	elif stream is AudioStreamOggVorbis or stream is AudioStreamMP3:
+		stream.loop = true
 
 
 func play_music(id: StringName) -> void:

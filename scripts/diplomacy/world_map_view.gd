@@ -93,7 +93,8 @@ func setup(diplomacy: Diplomacy) -> void:
 	# The parchment is a tiled texture.
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_build_layout()
-	var touch := get_node_or_null("/root/TouchInput")
+	# Through the root: setup runs before the view is in the tree.
+	var touch := (Engine.get_main_loop() as SceneTree).root.get_node_or_null(^"TouchInput")
 	if touch != null:
 		touch.pinched.connect(func(at: Vector2, factor: float) -> void:
 			if is_visible_in_tree() and get_global_rect().has_point(at):

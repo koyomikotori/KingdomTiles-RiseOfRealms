@@ -9,6 +9,7 @@ extends RefCounted
 const PATH := "user://settings.cfg"
 const DEFAULT_MUSIC_VOLUME := 0.6
 const DEFAULT_SOUND_VOLUME := 0.8
+const DEFAULT_AMBIENCE_VOLUME := 0.6
 ## Cỡ giao diện (M15a): 0 = tự chọn theo màn hình (Touch.auto_ui_scale), else MIN..MAX.
 const AUTO_UI_SCALE := 0.0
 const MIN_UI_SCALE := 0.8
@@ -21,6 +22,7 @@ static var _map_effects := true
 static var _screen_shake := true
 static var _music_volume := DEFAULT_MUSIC_VOLUME
 static var _sound_volume := DEFAULT_SOUND_VOLUME
+static var _ambience_volume := DEFAULT_AMBIENCE_VOLUME
 static var _fullscreen := false
 static var _ui_scale := AUTO_UI_SCALE
 static var _folded_notices: Array[String] = []
@@ -56,6 +58,12 @@ static func music_volume() -> float:
 static func sound_volume() -> float:
 	_load()
 	return _sound_volume
+
+
+## The map's background: season, birds, buildings (M22d).
+static func ambience_volume() -> float:
+	_load()
+	return _ambience_volume
 
 
 static func fullscreen() -> bool:
@@ -163,6 +171,13 @@ static func set_sound_volume(volume: float) -> void:
 	_store("audio", "sound_volume", _sound_volume)
 
 
+## 0..1.
+static func set_ambience_volume(volume: float) -> void:
+	_load()
+	_ambience_volume = clampf(volume, 0.0, 1.0)
+	_store("audio", "ambience_volume", _ambience_volume)
+
+
 static func set_fullscreen(on: bool) -> void:
 	_load()
 	_fullscreen = on
@@ -203,6 +218,7 @@ static func _load() -> void:
 	_ui_scale = AUTO_UI_SCALE if scale <= AUTO_UI_SCALE else clampf(scale, MIN_UI_SCALE, MAX_UI_SCALE)
 	_music_volume = clampf(float(file.get_value("audio", "music_volume", DEFAULT_MUSIC_VOLUME)), 0.0, 1.0)
 	_sound_volume = clampf(float(file.get_value("audio", "sound_volume", DEFAULT_SOUND_VOLUME)), 0.0, 1.0)
+	_ambience_volume = clampf(float(file.get_value("audio", "ambience_volume", DEFAULT_AMBIENCE_VOLUME)), 0.0, 1.0)
 	_folded_notices.assign(file.get_value("notices", "folded", []))
 	_notices_open = bool(file.get_value("notices", "open", true))
 	_legendary_unlocked = bool(file.get_value("progress", "legendary_unlocked", false))

@@ -14,6 +14,7 @@ static var _new_game_settings: Dictionary = {}
 static func new_game(tree: SceneTree, settings: Dictionary = {}) -> void:
 	_pending_game = {}
 	_new_game_settings = settings
+	ScreenFade.cut()
 	tree.change_scene_to_file(KINGDOM_SCENE)
 
 
@@ -23,12 +24,14 @@ static func load_game(tree: SceneTree, system: SaveSystem, slot: String) -> Stri
 	if result.has("error"):
 		return result.error
 	_pending_game = result.game
+	ScreenFade.cut()
 	tree.change_scene_to_file(KINGDOM_SCENE)
 	return ""
 
 
 static func to_menu(tree: SceneTree) -> void:
 	_pending_game = {}
+	ScreenFade.cut()
 	tree.change_scene_to_file(MENU_SCENE)
 
 

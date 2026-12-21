@@ -9,6 +9,8 @@ func test_every_sound_has_a_file() -> void:
 		check(Sfx.load_stream(Sfx.SFX_DIR, id) != null, "Effect %s" % id)
 	for id in Sfx.MUSIC + Sfx.STINGS:
 		check(Sfx.load_stream(Sfx.MUSIC_DIR, id) != null, "Music %s" % id)
+	for id in MapAmbience.LOOPS:
+		check(Sfx.load_stream(Sfx.AMBIENCE_DIR, id) != null, "Ambience %s" % id)
 	check(Sfx.load_stream(Sfx.SFX_DIR, &"no_such_sound") == null, "An unknown sound is null")
 	# Playing anything, known or not, never fails.
 	Sfx.play(&"click")
