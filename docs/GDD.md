@@ -2095,7 +2095,7 @@ Giữ cốt lõi Đợt 8 (bộ của tướng, quân dự bị, việc của t�
 
 ## 52. Đợt 10: Tướng địch (M26a–b, 22/12/2026)
 
-### 52a. Bắt sống và ngục giam (M26a) — đã làm, chờ chơi thử
+### 52a. Bắt sống và ngục giam (M26a) — đã merge (PR #99)
 
 - Ta thắng trận mà tướng địch đã ngã: 25% bị bắt, 25% chết, còn lại chạy thoát với vết thương. Ta thua thì như cũ. Áp dụng cho tướng gia tộc, tướng các nước ở Thiên hạ, thủ lĩnh cướp và tướng phản loạn. Không bắt mưu sĩ.
 - Số tướng tối đa = 1 + cấp thành (2 … 7 ở cấp 6), Thiên hạ vẫn 12. Bảng Giao quân vẽ lại: quân trấn thủ một cột bên trái, mỗi tướng một hàng bên phải (cuộn dọc) để chứa tới 7 tướng.
@@ -2105,8 +2105,49 @@ Giữ cốt lõi Đợt 8 (bộ của tướng, quân dự bị, việc của t�
 - Thả: quan hệ với gia tộc / nước đó +10. Chém: gia tộc / nước đó −20, các gia tộc khác −3, quân của họ mất nhuệ khí cho tới khi có tướng mới. Đòi chuộc: họ trả 20 × sao mỗi loại lương, gỗ, đá (từ 4★ thêm quặng, gỗ quý), tướng về nhà.
 - Thủ lĩnh cướp và tướng phản loạn chỉ chiêu hàng hoặc chém. Chém thủ lĩnh cướp: cướp yếu đi như khi thắng tay đôi với thủ lĩnh.
 
-### 52b. Tộc trưởng (M26b) — đã làm, chờ chơi thử
+### 52b. Tộc trưởng (M26b) — đã merge (PR #100)
 
 - Mỗi gia tộc có tộc trưởng (tên ngẫu nhiên mỗi ván, chân dung lấy từ kho ảnh tướng / mưu sĩ). Hiện ở đầu bảng gia tộc trên bản đồ. Không ra trận.
 - Họ nói một câu theo tính cách gia tộc (ôn hòa / hiếu chiến / thương nhân / cô lập; `data/counsel/leaders.json`, 2 câu mỗi loại) khi: ta tuyên chiến, họ tuyên chiến (trong tin quan trọng), nghị hòa / bất tương xâm / liên minh được nhận hoặc bị từ chối (trong hộp thoại), bị thôn tính. Không gọi người chơi là "bạn".
 - Thôn tính gia tộc: tỉ lệ xin theo = 30% + quan hệ lúc bắt đầu chiến tranh / 2, trong khoảng 5–80%. Gia tộc hiếu chiến → tướng, các tính cách khác → mưu sĩ. Sao theo sức tối đa của gia tộc: yếu 2★, vừa 3–4★, mạnh 5★. Ta chọn Nhận / Từ chối; không còn chỗ thì không nhận được. Không xin thì tộc trưởng nói lời từ biệt rồi rời đi. Chỉ khi ta tự thôn tính (không áp dụng khi gia tộc về tay đồng minh hay lúc vào Thiên hạ).
+
+## 53. Đợt 11: Con tin, quân công, trận và thiên hạ (M27a–g, 23/12/2026)
+
+Thứ tự đã chốt (người chơi đưa con tin / cống nạp lên đầu):
+
+| Milestone | Nội dung |
+|---|---|
+| M27a | Con tin và cống nạp hai chiều |
+| M27b | Chiến công của bộ + đặc tính đơn vị lão luyện |
+| M27c | Thời tiết đổi giữa trận + màn ăn mừng sau trận lớn |
+| M27d | Hội đồng chư hầu ở Thiên hạ |
+| M27e | Sự kiện thiên hạ lớn |
+| M27f | Bộ trang bị |
+| M27g | Ngày đêm + lễ hội |
+
+Đã chốt cho M27b: chiến công gắn với bộ của tướng (tên hiệu theo thành phần lính, +nhuệ khí cả bộ; mất khi tướng tử trận / rời đi hoặc bộ bị diệt sạch); đơn vị lên Tinh nhuệ chọn 1 trong 2 đặc tính theo loại lính (dấu chấm than ở tab quân); gộp hay bổ sung lính làm tụt cấp vẫn giữ đặc tính (gộp thì giữ đặc tính của đơn vị đông lính hơn).
+
+### 53a. Con tin và cống nạp (M27a) — đã làm, chờ chơi thử
+
+Ta đòi gia tộc yếu cống nạp (M18c, `Tribute`):
+- Họ chịu nộp thì hàng không đến ngay mà vào cuối lượt (`Hostages.promised`).
+- Lúc đó họ có thể gửi tướng hoặc mưu sĩ của họ sang làm con tin thay hàng: 40%, ôn hòa / cô lập +10%, hiếu chiến / thương nhân −10%; gia tộc không có ai thì nộp hàng.
+- Đầu lượt sau hiện cửa sổ: **Nhận con tin** (vào ngục, ngục đầy thì không nhận được) hoặc **Đòi hàng cống** (họ nộp hàng, quan hệ −10).
+- Con tin trong ngục như tù binh thường (chiêu hàng, thả, đòi chuộc, chém); chừng nào còn giữ, gia tộc đó không tuyên chiến với ta. Ô tướng / mưu sĩ của họ bỏ trống như khi tử trận.
+- Ngục giam được cả mưu sĩ (chiêu hàng thì thành mưu sĩ của ta). Thắng trận, mưu sĩ của gia tộc / đạo tặc thua trận bị bắt sống 12% (tướng 25%).
+- Chém con tin: quan hệ với họ thêm −25, mọi gia tộc khác thêm −7.
+
+Gia tộc mạnh đòi ta cống nạp (sự kiện `tribute_demand`), họ chỉ định người làm con tin: người nhiều sao nhất đang ở nhà, không phải Tổng tướng. Ba lựa chọn:
+
+| Lựa chọn | Tài nguyên | Quan hệ | E dè của họ | Lòng dân | Hòa bình |
+|---|---|---|---|---|---|
+| Nộp cống | 20% lương thực, gỗ, đá (ít nhất 10 mỗi loại); 10% khoáng sản, gỗ cứng, ngựa | +10 | −5 | −5 | 10 lượt |
+| Gửi con tin | Không | +10 | −15 | −12 | Chừng nào còn giữ con tin |
+| Khước từ | Không | −20 | — | — | 40% họ tuyên chiến |
+
+- Không còn người họ chỉ định ở nhà (đi đánh, làm Tổng tướng...) thì nút Gửi con tin bị khóa.
+- Con tin của ta ở lại tới khi ta chuộc về (tab Ngục trong thành): chỉ chuộc được sau 10 lượt làm con tin, giá như tiền Đòi chuộc tù binh theo sao, về thì trung thành còn một nửa so với lúc đi. Còn giữ thì họ không động binh.
+- Mỗi lần bấm kết thúc lượt có nhắc "X vẫn đang làm con tin ở Y" (bảng nhắc việc), hộp thoại tuyên chiến cảnh báo con tin sẽ bị giết.
+- Ta tuyên chiến với gia tộc đang giữ con tin: con tin bị giết (báo trong tin quan trọng).
+- Gia tộc đó bị thôn tính (bởi ta hay gia tộc khác): con tin về nhà ngay nếu còn chỗ, không thì được thả tự do, đón về miễn phí ở tab Ngục.
+

@@ -17,7 +17,7 @@ func _shows_stockpile() -> bool:
 
 func _build(content: VBoxContainer) -> void:
 	var rules := _label(("Chỉ đòi được gia tộc giáp ranh khi quân ta đông gấp %d lần quân họ. Họ nộp một lần "
-			+ "bằng hàng họ dư. Nộp thì quan hệ %d và các gia tộc khác %d; từ chối thì quan hệ %d. "
+			+ "bằng hàng họ dư vào cuối lượt, có khi gửi tướng sang làm con tin thay. Nộp thì quan hệ %d và các gia tộc khác %d; từ chối thì quan hệ %d. "
 			+ "Đòi xong phải đợi %d lượt mới đòi lại được.") % [roundi(Tribute.MIN_RATIO), Tribute.ACCEPT_RELATION,
 			Tribute.OTHERS_RELATION, Tribute.REFUSE_RELATION, Tribute.COOLDOWN_TURNS], 13)
 	rules.add_theme_color_override("font_color", MUTED_COLOR)
@@ -49,7 +49,7 @@ func _on_demand_pressed() -> void:
 		return
 	if outcome.accepted:
 		Sfx.play(&"coins")
-		set_status("%s cúi đầu nộp cống: %s. Quan hệ %d." % [clan_data().display_name,
+		set_status("%s cúi đầu chịu nộp %s vào cuối lượt. Quan hệ %d." % [clan_data().display_name,
 				UiFormat.amounts(outcome.amounts, ResourceTypeData.load_all()), Tribute.ACCEPT_RELATION], true)
 	else:
 		set_status("%s khước từ. Quan hệ %d." % [clan_data().display_name, Tribute.REFUSE_RELATION], false)

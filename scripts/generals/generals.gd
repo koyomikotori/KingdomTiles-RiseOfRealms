@@ -161,23 +161,27 @@ func recruit(stockpile: Stockpile, index: int) -> RecruitResult:
 
 
 ## Adds a general (recruited, or from an event). False when there is no room.
-func add(general: General) -> bool:
+## `announce` false (a hostage coming home, M27a): no `joined`, so no fanfare or join count.
+func add(general: General, announce := true) -> bool:
 	if generals.size() >= max_generals:
 		return false
 	generals.append(general)
 	if commander == null:
 		commander = general
 	changed.emit()
-	joined.emit(general)
+	if announce:
+		joined.emit(general)
 	return true
 
 
-func dismiss(general: General) -> void:
+## `announce` false (sent away as a hostage, M27a): no `departed`.
+func dismiss(general: General, announce := true) -> void:
 	generals.erase(general)
 	if commander == general:
 		commander = null
 	changed.emit()
-	departed.emit(general)
+	if announce:
+		departed.emit(general)
 
 
 ## Adds one of the general's level points to &"might" (Võ lực) or &"command" (Thống suất).

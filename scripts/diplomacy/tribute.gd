@@ -3,7 +3,8 @@ extends RefCounted
 ## The kingdom demands tribute from a much weaker neighbor (M18c, GDD §9.8): one lump of goods
 ## from what the clan has in surplus, with a chance to accept that grows with how much stronger
 ## the kingdom is. Accepting or refusing both cost relation; the clan cannot be asked again for
-## COOLDOWN_TURNS turns. Stateless: everything goes through the KingdomState passed in.
+## COOLDOWN_TURNS turns. Accepted tribute comes at the end of the turn, maybe as a hostage instead
+## (Hostages, M27a). Stateless: everything goes through the KingdomState passed in.
 
 enum Result { OK, ANNEXED, NOT_NEIGHBOR, AT_WAR, ALLIED, NOT_WEAK, COOLDOWN }
 
@@ -88,7 +89,7 @@ static func demand(state: KingdomState, clan_id: StringName, rng: RandomNumberGe
 	var accepted := rng.randf() < chance(state, clan_id)
 	diplomacy.clans[clan_id].tribute_cooldown = COOLDOWN_TURNS
 	if accepted:
-		state.stockpile.add(goods)
+		state.hostages.promise(clan_id, goods)
 		diplomacy.change_relation(clan_id, ACCEPT_RELATION, Diplomacy.MEMORY_TRIBUTE)
 		for other in diplomacy.clans:
 			if other != clan_id and not diplomacy.clans[other].is_gone():

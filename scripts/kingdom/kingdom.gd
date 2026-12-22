@@ -224,6 +224,7 @@ func _ready() -> void:
 	state.turn_started.connect(_on_turn_started)
 	state.edicts.changed.connect(_queue_economy_refresh)
 	state.prison.changed.connect(_queue_economy_refresh)
+	state.hostages.changed.connect(_queue_economy_refresh)
 	state.edicts.completed.connect(func(edict: Dictionary) -> void:
 		_achievement_toast.show_note(&"renown", "Hoàn thành chiếu chỉ", String(Edicts.find(edict.id).title),
 				"Danh vọng +%d" % int(edict.renown)))
@@ -651,6 +652,8 @@ func _jump_to_reminder(item: Dictionary) -> void:
 			_open_realm_screen()
 		EndTurnReminder.JOBS:
 			_open_corps_window()
+		EndTurnReminder.HOSTAGES:
+			_open_building(_castle_origin(), BuildingWindow.PRISON_TAB)
 
 
 func _end_turn_now() -> void:
@@ -902,8 +905,11 @@ func _enemy_officer_lines(result: Dictionary, rank: String = "Tướng địch")
 		&"wounded":
 			lines.append("%s %s ngã ngựa, bị thương %d lượt." % [rank, general.name, Generals.WOUND_TURNS])
 	var advisor: Dictionary = officers.get("advisor", {})
-	if advisor.get("fate", &"none") == &"wounded":
-		lines.append("Mưu sĩ địch %s bị thương %d lượt." % [advisor.name, Advisors.WOUND_TURNS])
+	match advisor.get("fate", &"none"):
+		&"captured":
+			lines.append("Mưu sĩ địch %s bị bắt sống, giải về ngục!" % advisor.name)
+		&"wounded":
+			lines.append("Mưu sĩ địch %s bị thương %d lượt." % [advisor.name, Advisors.WOUND_TURNS])
 	return lines
 
 
@@ -1137,6 +1143,9 @@ func _continue_turn_start() -> void:
 	if not state.clan_wars.pending_call.is_empty() and not state.victory.lost:
 		_show_call_to_arms()
 		return
+	if not state.hostages.offer.is_empty() and not state.victory.lost:
+		_show_hostage_offer()
+		return
 	if _news_pending:
 		_news_pending = false
 		var news := ImportantNews.build(state, _last_report, _turn_battle)
@@ -1210,6 +1219,24 @@ func _show_call_to_arms() -> void:
 	var window := CallToArmsWindow.new()
 	$UI.add_child(window)
 	window.open(state, _counsel(&"call_to_arms", {"clan": _clan_name(call.ally), "enemy": _clan_name(call.enemy)}))
+	window.closed.connect(func() -> void:
+		_refresh_economy()
+		_refresh_notices()
+		_autosave()
+		_continue_turn_start())
+
+
+## M27a (GDD §53a): a clan sends a hostage instead of the tribute it promised.
+func _show_hostage_offer() -> void:
+	if state.hostages.check_take_offer(state) == Hostages.Result.GONE:
+		state.hostages.refuse_offer(state)
+		_continue_turn_start()
+		return
+	_clear_selection()
+	Sfx.play(&"event")
+	var window := HostageOfferWindow.new()
+	$UI.add_child(window)
+	window.open(state)
 	window.closed.connect(func() -> void:
 		_refresh_economy()
 		_refresh_notices()

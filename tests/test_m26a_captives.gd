@@ -89,12 +89,12 @@ func test_the_prison_holds_three() -> void:
 
 func test_recruit_chance() -> void:
 	var captive := Prison.Captive.new()
-	captive.general = General.new()
-	captive.general.stars = 2
+	captive.officer = General.new()
+	captive.officer.stars = 2
 	captive.turn = 10
 	check(is_equal_approx(Prison.recruit_chance(captive, 10, 0), 0.20), "30% − 2 × 5%")
 	check(is_equal_approx(Prison.recruit_chance(captive, 15, 2), 0.20 + 0.10 + 0.06), "+2%/turn, +3%/rank")
-	captive.general.stars = 6
+	captive.officer.stars = 6
 	check(is_equal_approx(Prison.recruit_chance(captive, 10, 0), Prison.RECRUIT_MIN), "At least 5%")
 	check(is_equal_approx(Prison.recruit_chance(captive, 100, 5), Prison.RECRUIT_MAX), "At most 80%")
 
@@ -103,7 +103,7 @@ func test_one_try_a_turn_and_joining() -> void:
 	var state := _state()
 	var captive := _capture_clan_general(state)
 	captive.turn = -100
-	captive.general.stars = 1
+	captive.officer.stars = 1
 	check_eq(state.prison.check_recruit(state, captive), Prison.Result.CANNOT_AFFORD, "Costs resources")
 	state.stockpile.add({&"food": 1000, &"wood": 1000, &"stone": 1000})
 	var joined := false
@@ -115,8 +115,8 @@ func test_one_try_a_turn_and_joining() -> void:
 			break
 		check_eq(state.prison.check_recruit(state, captive), Prison.Result.TRIED, "One try a turn")
 	check(joined, "Joins at 80%")
-	check(state.generals.generals.has(captive.general), "A general of ours")
-	check_eq(captive.general.loyalty, Prison.JOIN_LOYALTY, "Starts unhappy")
+	check(state.generals.generals.has(captive.officer), "A general of ours")
+	check_eq(captive.officer.loyalty, Prison.JOIN_LOYALTY, "Starts unhappy")
 
 
 func test_release_ransom_and_execute() -> void:
@@ -126,10 +126,10 @@ func test_release_ransom_and_execute() -> void:
 	var before := state.diplomacy.clans[clan_id].relation
 	check(state.prison.release(state, captive), "Released")
 	check_eq(state.diplomacy.clans[clan_id].relation, before + Prison.RELEASE_RELATION, "+10")
-	check(state.clan_officers.staff(clan_id).general == captive.general, "Back home as their general")
+	check(state.clan_officers.staff(clan_id).general == captive.officer, "Back home as their general")
 
 	captive = _capture_clan_general(state)
-	captive.general.stars = 4
+	captive.officer.stars = 4
 	var food := state.stockpile.get_amount(&"food")
 	check(state.prison.take_ransom(state, captive), "Ransomed")
 	check_eq(state.stockpile.get_amount(&"food"), food + 80, "20 × stars food")
@@ -156,7 +156,7 @@ func test_saved_and_loaded() -> void:
 	var copy := Prison.new()
 	copy.load_save(JSON.parse_string(JSON.stringify(state.prison.to_save())))
 	check_eq(copy.captives.size(), 1, "One captive")
-	check_eq(copy.captives[0].general.name, captive.general.name, "Same general")
+	check_eq(copy.captives[0].officer.name, captive.officer.name, "Same general")
 	check_eq(copy.captives[0].from, captive.from, "Same clan")
 	check_eq(copy.captives[0].tried_turn, 7, "Tried turn kept")
 
@@ -193,7 +193,7 @@ func test_the_general_cap_follows_the_castle() -> void:
 func test_recruiting_costs_half_the_ransom() -> void:
 	var state := _state()
 	var captive := _capture_clan_general(state)
-	captive.general.stars = 5
+	captive.officer.stars = 5
 	var cost := Prison.recruit_cost(captive)
 	check_eq(cost[&"food"], 50, "Half of 20 × 5")
 	check_eq(cost[&"ore"], 10, "Half of 10 × 2 rare")

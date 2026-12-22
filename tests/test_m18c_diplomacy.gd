@@ -230,6 +230,10 @@ func test_demanding_tribute() -> void:
 		check_eq(Tribute.check(state, &"north_wolves"), Tribute.Result.COOLDOWN, "Cannot ask again at once")
 		if outcome.accepted:
 			accepted += 1
+			# M27a: the goods come at the end of the turn (no general to send as a hostage here).
+			check_eq(state.stockpile.get_amount(&"stone"), 0, "Nothing at once")
+			state.clan_officers.staff(&"north_wolves").general = null
+			state.hostages.end_turn(state)
 			check_eq(state.stockpile.get_amount(&"stone"), 23, "Goods received")
 			check_eq(state.diplomacy.clans[&"north_wolves"].relation, wolves + Tribute.ACCEPT_RELATION, "−15")
 			check_eq(state.diplomacy.clans[&"south_farmers"].relation, farmers + Tribute.OTHERS_RELATION, "Others −3")

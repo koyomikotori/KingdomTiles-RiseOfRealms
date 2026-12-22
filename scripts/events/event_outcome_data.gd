@@ -93,3 +93,10 @@ extends Resource
 @export var tribute_peace: int = 0
 ## Chance the event clan sends thanks (the scripted clan_thanks event) a few turns later.
 @export var gratitude_chance: float = 0.0
+@export_group("Hostages (M27a)")
+## The officer the event clan named ("{hostage}", EventData.demands_hostage) goes to them as a hostage.
+@export var send_hostage: bool = false
+## A Population memory (e.g. &"tribute_paid", &"hostage_sent") added once.
+@export var order_memory: StringName = &""
+## The event clan's wariness of the kingdom drops by this much.
+@export var wariness_cut: int = 0

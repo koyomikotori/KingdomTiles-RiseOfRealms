@@ -107,6 +107,8 @@ var renown := Renown.new()
 var prison := Prison.new()
 ## Named clan leaders (GDD §52b, M26b).
 var clan_leaders := ClanLeaders.new()
+## Tribute coming in, hostages offered to us, our officers held as hostages (GDD §53a, M27a).
+var hostages := Hostages.new()
 var edicts := Edicts.new()
 ## The national policies in force (GDD §47d, M21d).
 var policies := Policies.new()
@@ -193,6 +195,8 @@ func _init(p_board: BoardData, p_hand: PieceHand, p_terrains: Dictionary[StringN
 	finds.rng.seed = seed_value + 15
 	prison.rng.seed = seed_value + 16
 	clan_leaders.rng.seed = seed_value + 17
+	hostages.rng.seed = seed_value + 18
+	diplomacy.hostage_peace = func(clan_id: StringName) -> bool: return hostages.keeps_peace(self, clan_id)
 	policies.changed.connect(_apply_origin)
 	research.changed.connect(_apply_origin)
 	diplomacy.dealt.connect(_on_dealt)
@@ -508,7 +512,7 @@ func to_save() -> Dictionary:
 			"hand": hand.to_save(), "hand_extra": hand.extra_to_save(), "land_features": true, "stockpile": stockpile.to_save(), "army": army.to_save(generals.generals), "corps": true,
 			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(), "renown": renown.to_save(), "edicts": edicts.to_save(), "policies": policies.to_save(), "research": research.to_save(), "population": population.to_save(), "reserve": reserve,
 			"events": events.to_save(), "generals": generals.to_save(), "advisors": advisors.to_save(),
-			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "prison": prison.to_save(), "clan_leaders": clan_leaders.to_save(), "clan_wars": clan_wars.to_save(), "finds": finds.to_save(), "unlocks": unlocks.to_save(),
+			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "prison": prison.to_save(), "clan_leaders": clan_leaders.to_save(), "hostages": hostages.to_save(), "clan_wars": clan_wars.to_save(), "finds": finds.to_save(), "unlocks": unlocks.to_save(),
 			"difficulty": difficulty, "kingdom_name": kingdom_name, "player_color": player_color.to_html(false), "ruler": ruler.to_save(), "counselor": counselor,
 			"tutorial": tutorial.to_save(), "clan_layout": clan_layout, "scrolls": scrolls, "black_market": black_market.to_save(), "morale_effects": morale_effects.to_save(), "raid_pressure": raid_pressure.to_save(), "uprising": uprising.to_save(), "realm": realm.to_save(self), "expedition": expedition.to_save(self) if expedition != null else {}}
 
@@ -570,6 +574,8 @@ func load_save(data: Dictionary) -> void:
 	# Saves from before M26a: an empty prison.
 	prison.load_save(data.get("prison", []))
 	clan_leaders.load_save(data.get("clan_leaders", {}))
+	# Saves from before M27a: no tribute on the way, no hostages.
+	hostages.load_save(data.get("hostages", {}))
 	# Saves from before M19a: no clan wars.
 	clan_wars.load_save(data.get("clan_wars", {}), diplomacy)
 	# Saves from before M16c have no scrolls.
@@ -1773,6 +1779,7 @@ func end_turn() -> Dictionary:
 	wars.calm = not unlocks.is_open(Unlocks.DIPLOMACY)
 	var declared := wars.end_turn(rng, turn)
 	var clan_war_news := clan_wars.end_turn(self, turn) if not realm.active else {}
+	var hostage_news := hostages.end_turn(self)
 	var expedition_report := _advance_expedition()
 	if population_on:
 		population.end_turn(self, not deserted.is_empty())
@@ -1818,6 +1825,7 @@ func end_turn() -> Dictionary:
 	report["treaties"] = treaties
 	report["war_declared"] = declared
 	report["clan_wars"] = clan_war_news
+	report["hostages"] = hostage_news
 	report["lost_paths"] = wars.lost_paths.duplicate()
 	report["generals_healed"] = healed
 	report["expedition"] = expedition_report

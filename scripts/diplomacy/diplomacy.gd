@@ -307,6 +307,9 @@ var clan_tier: Callable
 ## M19a. The clan another clan is fighting, or &"" (ClanWars.enemy_of; set by KingdomState); unset
 ## in tests that build a Diplomacy alone.
 var clan_enemy: Callable
+## M27a. Whether a hostage (ours with them, or theirs with us) keeps the clan at peace
+## (Hostages.keeps_peace; set by KingdomState).
+var hostage_peace: Callable
 ## M18c. Picks each clan's urgent need; seeded by KingdomState (seed + 9).
 var rng := RandomNumberGenerator.new()
 var _trade_values: Dictionary[StringName, int] = {}
@@ -1060,3 +1063,10 @@ static func _plain(value: Variant, current: Variant) -> Variant:
 	if current is int:
 		return int(value)
 	return value
+
+
+## The clan will not go to war with us on its own: paid tribute (M18c) or a hostage (M27a).
+func keeps_peace(clan_id: StringName) -> bool:
+	if clans[clan_id].tribute_peace > 0:
+		return true
+	return hostage_peace.is_valid() and bool(hostage_peace.call(clan_id))
