@@ -30,6 +30,7 @@ static var _notices_open := true
 static var _legendary_unlocked := false
 static var _battle_speed := 0
 static var _end_turn_reminder := true
+static var _auto_decisions := false
 static var _gradual_unlock := true
 ## Emitted after any setting changed (a static signal: listeners connect to `GameSettings.notifier.changed`).
 static var notifier := Notifier.new()
@@ -130,6 +131,18 @@ static func set_end_turn_reminder(on: bool) -> void:
 	_load()
 	_end_turn_reminder = on
 	_store("game", "end_turn_reminder", on)
+
+
+## Whether the machine answers every mid-battle decision (GDD §51c, M25c).
+static func auto_decisions() -> bool:
+	_load()
+	return _auto_decisions
+
+
+static func set_auto_decisions(on: bool) -> void:
+	_load()
+	_auto_decisions = on
+	_store("game", "auto_decisions", on)
 
 
 ## Whether a new game opens its parts one by one (Unlocks, M23d): on until a game has opened them
@@ -240,4 +253,5 @@ static func _load() -> void:
 	_legendary_unlocked = bool(file.get_value("progress", "legendary_unlocked", false))
 	_battle_speed = maxi(0, int(file.get_value("game", "battle_speed", 0)))
 	_end_turn_reminder = bool(file.get_value("game", "end_turn_reminder", true))
+	_auto_decisions = bool(file.get_value("game", "auto_decisions", false))
 	_gradual_unlock = bool(file.get_value("game", "gradual_unlock", true))

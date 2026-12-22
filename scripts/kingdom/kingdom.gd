@@ -693,11 +693,11 @@ func _end_turn_now() -> void:
 
 ## Plays a battle on the battle screen, then calls `on_finished` with its record.
 func _play_battle(simulator: BattleSimulator, player_side: int, title: String, on_finished: Callable,
-		can_retreat: bool = true) -> void:
+		can_retreat: bool = true, decisions: bool = false) -> void:
 	ScreenFade.cut()
 	_battle_screen = BattleScreen.new()
 	$UI.add_child(_battle_screen)
-	_battle_screen.start(simulator, player_side, title)
+	_battle_screen.start(simulator, player_side, title, decisions)
 	if not can_retreat:
 		_battle_screen.hide_retreat()
 	Sfx.music(&"battle")
@@ -708,6 +708,12 @@ func _play_battle(simulator: BattleSimulator, player_side: int, title: String, o
 		_ambience.active = true
 		Sfx.music(&"kingdom")
 		on_finished.call(record))
+
+
+## A big battle (clan wars, invasions, the realm): the player answers mid-battle decisions (M25c).
+func _play_big_battle(simulator: BattleSimulator, player_side: int, title: String, on_finished: Callable,
+		can_retreat: bool = true) -> void:
+	_play_battle(simulator, player_side, title, on_finished, can_retreat, true)
 
 
 ## Shows the raid on the battle screen, then applies its outcome and opens the report.
@@ -724,7 +730,7 @@ func _play_raid(simulator: BattleSimulator) -> void:
 
 func _play_invasion(clan_id: StringName, simulator: BattleSimulator) -> void:
 	var title := "%s xâm lược vương quốc!" % _clan_name(clan_id)
-	_play_battle(simulator, BattleRecord.DEFENDER, title, func(record: BattleRecord) -> void:
+	_play_big_battle(simulator, BattleRecord.DEFENDER, title, func(record: BattleRecord) -> void:
 		var result := state.finish_invasion(clan_id, record)
 		_turn_battle = result
 		# A lost game is not autosaved: Continue goes back to the turn before.
@@ -762,7 +768,7 @@ func _attack_clan(clan_id: StringName, party: Array = []) -> void:
 	if _world_map != null:
 		_world_map.close()
 	var title := "Tấn công %s!" % _clan_name(clan_id)
-	_play_battle(simulator, BattleRecord.ATTACKER, title, func(record: BattleRecord) -> void:
+	_play_big_battle(simulator, BattleRecord.ATTACKER, title, func(record: BattleRecord) -> void:
 		_show_attack_report(clan_id, state.finish_attack(clan_id, record)))
 
 
@@ -2168,7 +2174,7 @@ func _besiege(group: Array, town_id: int, after: Callable = Callable()) -> void:
 		_realm_screen.close()
 	var town := state.realm.towns[town_id]
 	var nation := state.realm.nations[town.owner]
-	_play_battle(simulator, BattleRecord.ATTACKER, "Công thành %s!" % town.name, func(record: BattleRecord) -> void:
+	_play_big_battle(simulator, BattleRecord.ATTACKER, "Công thành %s!" % town.name, func(record: BattleRecord) -> void:
 		var result := state.finish_siege(group, town_id, record)
 		_autosave()
 		var report := BattleReport.new()
@@ -2216,7 +2222,7 @@ func _play_intercept(armies: Array) -> void:
 		_realm_screen.close()
 	var nation := state.realm.nations[enemy.nation]
 	var enemy_name := enemy.general.name
-	_play_battle(simulator, BattleRecord.ATTACKER, "Đánh chặn %s!" % enemy_name, func(record: BattleRecord) -> void:
+	_play_big_battle(simulator, BattleRecord.ATTACKER, "Đánh chặn %s!" % enemy_name, func(record: BattleRecord) -> void:
 		var result := state.finish_intercept(armies, army_id, record)
 		_autosave()
 		var report := BattleReport.new()
@@ -2249,7 +2255,7 @@ func _play_enemy_attack() -> void:
 		_realm_screen.close()
 	var town := state.realm.towns[entry.town]
 	var nation_name: String = state.realm.nations[group[0].nation].name
-	_play_battle(simulator, BattleRecord.DEFENDER, "%s đánh trấn %s!" % [nation_name, town.name], func(record: BattleRecord) -> void:
+	_play_big_battle(simulator, BattleRecord.DEFENDER, "%s đánh trấn %s!" % [nation_name, town.name], func(record: BattleRecord) -> void:
 		var result := state.finish_enemy_attack(record)
 		_autosave()
 		var report := BattleReport.new()
@@ -2271,7 +2277,7 @@ func _play_enemy_attack() -> void:
 func _play_revolt() -> void:
 	var town: Realm.Town = state.realm.towns[state.realm.pending_revolt.town]
 	var simulator := state.start_revolt()
-	_play_battle(simulator, BattleRecord.DEFENDER, "Trấn %s nổi loạn!" % town.name, func(record: BattleRecord) -> void:
+	_play_big_battle(simulator, BattleRecord.DEFENDER, "Trấn %s nổi loạn!" % town.name, func(record: BattleRecord) -> void:
 		var result := state.finish_revolt(record)
 		_autosave()
 		var report := BattleReport.new()

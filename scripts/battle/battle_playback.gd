@@ -28,13 +28,19 @@ func advance(real_delta: float) -> Array[Dictionary]:
 	if not paused and not simulator.finished:
 		_pending += real_delta * speed
 		while _pending >= BattleSimulator.TICK - 0.000001 and not simulator.finished:
+			if simulator.pending_decision != &"":
+				# The battle waits for the player's answer (M25c).
+				_pending = 0.0
+				break
 			simulator.step()
 			_pending -= BattleSimulator.TICK
 	return _take_new_events()
 
 
-## Simulates the rest of the battle at once. Events from the skipped part are dropped.
+## Simulates the rest of the battle at once; the machine answers every decision (M25c). Events
+## from the skipped part are dropped.
 func skip() -> void:
+	simulator.decide_automatically()
 	while not simulator.finished:
 		simulator.step()
 	_event_cursor = simulator.record.events.size()

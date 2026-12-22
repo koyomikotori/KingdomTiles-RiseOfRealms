@@ -19,6 +19,8 @@ func open() -> void:
 	body.add_child(_toggle("Rung màn hình", GameSettings.screen_shake, GameSettings.set_screen_shake))
 	body.add_child(_toggle("Nhắc việc trước khi hết lượt", GameSettings.end_turn_reminder,
 			GameSettings.set_end_turn_reminder))
+	body.add_child(_toggle("Luôn để máy chọn quyết sách trong trận", GameSettings.auto_decisions,
+			GameSettings.set_auto_decisions))
 	if not OS.has_feature("mobile"):
 		body.add_child(_toggle("Toàn màn hình", GameSettings.fullscreen, GameSettings.set_fullscreen))
 	body.add_child(_scale_row())
