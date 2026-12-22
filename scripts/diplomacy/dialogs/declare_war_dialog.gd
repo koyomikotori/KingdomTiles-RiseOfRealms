@@ -86,3 +86,5 @@ static func consequence_lines(state: KingdomState, clan_id: StringName, passage:
 func _on_declare_pressed(join: bool) -> void:
 	var result := state.wars.declare_war(clan_id, join)
 	set_status(Wars.describe_declare(result), false)
+	if result == Wars.DeclareResult.OK:
+		leader_says(&"we_declare")

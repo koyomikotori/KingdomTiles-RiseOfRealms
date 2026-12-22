@@ -1,0 +1,182 @@
+{
+ "we_declare": {
+  "peaceful": [
+   "Chúng ta chưa từng làm gì có lỗi với {kingdom}... Nếu đã muốn đánh, {clan} đành liều mạng giữ nhà.",
+   "Tiếc thay. Ta vốn mong hai nhà sống yên ổn, nhưng {clan} không phải kẻ chịu quỳ."
+  ],
+  "aggressive": [
+   "Tốt lắm! Ta chờ ngày này lâu rồi. Kiếm của {clan} chưa bao giờ cùn.",
+   "Các ngươi dám đến thì cứ đến. Đất này sẽ chôn quân {kingdom}!"
+  ],
+  "merchant": [
+   "Chiến tranh là chuyện lỗ vốn, ngài sẽ sớm hiểu điều đó.",
+   "Hàng hóa ngừng chạy, kho cũng sẽ cạn. Mong ngài tính kỹ cái giá này."
+  ],
+  "isolated": [
+   "Chúng ta chỉ muốn được yên. Kẻ bước vào núi rừng của {clan} sẽ không dễ quay ra.",
+   "Đóng cổng, dựng rào. {clan} không cần ai, và cũng không sợ ai."
+  ]
+ },
+ "they_declare": {
+  "peaceful": [
+   "Ta đã nhịn đủ rồi. {clan} buộc phải cầm giáo để giữ lấy dân mình.",
+   "Không còn đường nào khác. Mong trời đất chứng giám cho {clan}."
+  ],
+  "aggressive": [
+   "Đất của {kingdom} béo tốt quá, {clan} đến lấy đây!",
+   "Trống trận đã nổi! Ta sẽ đích thân xem thành các ngươi cháy."
+  ],
+  "merchant": [
+   "Đàm phán đã hết lời. Giờ {clan} sẽ đòi bằng giáo mác những gì ngài nợ.",
+   "Một món nợ phải trả. {clan} xuất quân để đòi lại."
+  ],
+  "isolated": [
+   "Các ngươi lấn đất quá gần. {clan} sẽ đẩy lui các ngươi.",
+   "Đừng trách {clan}. Các ngươi đã quấy rầy chúng ta quá lâu."
+  ]
+ },
+ "peace_yes": {
+  "peaceful": [
+   "Cuối cùng cũng được thở phào. {clan} nhận lời hòa.",
+   "Máu đổ đã đủ. Hãy để dân hai bên về cày cấy."
+  ],
+  "aggressive": [
+   "Hừ, lần này ta tạm tha. Nhưng đừng nghĩ {clan} đã chịu thua.",
+   "Được, hòa thì hòa. Binh sĩ ta cũng cần mài lại gươm."
+  ],
+  "merchant": [
+   "Một thỏa thuận khôn ngoan. Hàng hóa lại có thể lưu thông rồi.",
+   "Hòa bình là món hời cho cả đôi bên. {clan} đồng ý."
+  ],
+  "isolated": [
+   "Rút quân đi và đừng quay lại. {clan} chấp nhận.",
+   "Được. Chỉ cần các ngươi để chúng ta yên."
+  ]
+ },
+ "peace_no": {
+  "peaceful": [
+   "Lời hứa suông không làm sống lại người đã khuất. Chưa phải lúc.",
+   "{clan} còn chưa thấy thành ý của ngài."
+  ],
+  "aggressive": [
+   "Hòa ư? Khi quân ta còn đứng vững thì đừng mơ!",
+   "Ngươi sợ rồi à? {clan} chưa đánh đủ đâu."
+  ],
+  "merchant": [
+   "Cái giá này chưa xứng. Ngài trả thêm rồi hãy nói chuyện.",
+   "Thua lỗ của {clan} còn chưa bù được, sao hòa ngay được."
+  ],
+  "isolated": [
+   "Chúng ta không tin các ngươi. Về đi.",
+   "Không. Rừng núi này nhớ dai lắm."
+  ]
+ },
+ "pact_yes": {
+  "peaceful": [
+   "Hai nhà không đụng đến nhau là phúc cho dân. {clan} đồng ý.",
+   "Một lời hứa đáng giữ. {clan} sẽ không đem quân sang."
+  ],
+  "aggressive": [
+   "Tạm thời ta không đánh các ngươi. Chỉ tạm thời thôi.",
+   "Được, {clan} còn có kẻ khác cần đánh hơn."
+  ],
+  "merchant": [
+   "Biên giới yên thì buôn bán mới phát. Ký đi.",
+   "Một bản giao kèo có lợi. {clan} nhận."
+  ],
+  "isolated": [
+   "Ngài không bước vào đất chúng ta, chúng ta cũng vậy. Đồng ý.",
+   "Như thế là tốt nhất. Mỗi nhà một cõi."
+  ]
+ },
+ "pact_no": {
+  "peaceful": [
+   "Lòng tin cần thời gian. {clan} chưa thể hứa.",
+   "Xin ngài thông cảm, giờ chưa phải lúc."
+  ],
+  "aggressive": [
+   "Trói tay mình vì một tờ giấy? Không đời nào!",
+   "{clan} không hứa hẹn với ai cả."
+  ],
+  "merchant": [
+   "Bản giao kèo này chẳng có lợi gì cho {clan}.",
+   "Chưa đủ hấp dẫn. Có lẽ để sau."
+  ],
+  "isolated": [
+   "Chúng ta không ký gì với người ngoài.",
+   "Không cần giấy tờ. Cứ tránh xa chúng ta là được."
+  ]
+ },
+ "alliance_yes": {
+  "peaceful": [
+   "Có đồng minh cùng chung lưng thì gió bão cũng chẳng sợ. {clan} xin kết minh.",
+   "Từ nay hai nhà như một. Mong ngài cũng giữ chữ tín."
+  ],
+  "aggressive": [
+   "Ha! Cùng nhau ra trận mới vui. Quân {clan} sẽ sát cánh cùng các ngươi.",
+   "Được! Kẻ thù của ngài là kẻ thù của {clan}."
+  ],
+  "merchant": [
+   "Một liên minh vững thì làm ăn cũng vững. {clan} đồng ý.",
+   "Đây là khoản đầu tư tốt nhất năm nay. Kết minh!"
+  ],
+  "isolated": [
+   "Hiếm khi {clan} tin người ngoài. Nhưng ngài thì khác.",
+   "Được. Chỉ lần này thôi, {clan} mở cổng đón khách."
+  ]
+ },
+ "alliance_no": {
+  "peaceful": [
+   "Chúng ta còn chưa đủ hiểu nhau. Đợi thêm ít lâu.",
+   "Kết minh là chuyện hệ trọng, {clan} cần nghĩ thêm."
+  ],
+  "aggressive": [
+   "Kết minh với kẻ yếu chỉ thêm gánh nặng. Mạnh lên rồi hãy đến.",
+   "{clan} không cần ai che chở."
+  ],
+  "merchant": [
+   "Liên minh này lợi ít hại nhiều. Ta từ chối.",
+   "Chưa phải lúc. Thị trường còn bất ổn lắm."
+  ],
+  "isolated": [
+   "Chúng ta không ràng buộc với ai.",
+   "Cảm ơn, nhưng {clan} quen tự lo cho mình."
+  ]
+ },
+ "join": {
+  "peaceful": [
+   "{clan} đã mất, nhưng dân của ta vẫn cần người lo. Xin cho ta theo hầu ngài.",
+   "Ta thua rồi. Nếu ngài không chê, ta nguyện góp chút sức cho {kingdom}."
+  ],
+  "aggressive": [
+   "Ngài thắng ta bằng thực lực. Kẻ mạnh xứng được phò tá, hãy cho ta cầm quân!",
+   "Thua dưới tay ngài ta không hổ thẹn. Cho ta một con ngựa, ta sẽ đánh vì {kingdom}."
+  ],
+  "merchant": [
+   "Thời thế đã đổi. Một thương nhân khôn ngoan biết chọn chủ mới, xin ngài nhận ta.",
+   "Sổ sách của {clan} giờ là của ngài. Để ta giúp ngài giữ chúng cho đầy."
+  ],
+  "isolated": [
+   "Rừng núi không còn giấu được ta nữa. Có lẽ đã đến lúc ra ngoài, theo ngài.",
+   "Ta đã cố tránh thế gian. Giờ ta xin theo ngài để xem nó rộng đến đâu."
+  ]
+ },
+ "leave": {
+  "peaceful": [
+   "{clan} đã mất. Ta sẽ về quê làm ruộng, xin ngài đối xử tốt với dân ta.",
+   "Ta không còn mặt mũi nào. Chỉ xin ngài thương lấy dân {clan}."
+  ],
+  "aggressive": [
+   "Hôm nay ta thua, nhưng đừng mong ta quỳ. Ta đi đây!",
+   "Hừ, ta thà lang bạt chứ không phục ai."
+  ],
+  "merchant": [
+   "Làm ăn thua lỗ thì đi nơi khác buôn. Từ biệt.",
+   "Ta sẽ tìm vận may ở phương khác. Chúc ngài buôn may bán đắt."
+  ],
+  "isolated": [
+   "Ta sẽ vào sâu trong núi. Đừng tìm ta.",
+   "Thế gian này không dành cho ta. Từ biệt."
+  ]
+ }
+}

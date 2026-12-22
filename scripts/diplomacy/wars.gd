@@ -105,6 +105,8 @@ class Front:
 	## M19b: the ally that lets the kingdom's army through its land, or &"".
 	var passage_ally: StringName = &""
 	var passage_cooldown := 0
+	## M26b: the relation when the war began; the leader is likelier to serve us if it was good.
+	var war_relation := 0
 
 	func losses_share() -> float:
 		return 1.0 - float(strength) / max_strength if max_strength > 0 else 1.0
@@ -219,6 +221,7 @@ func declare_war(clan_id: StringName, join: bool = false) -> DeclareResult:
 
 func _declare(clan_id: StringName, joined: StringName, passage: StringName) -> void:
 	var clan := _diplomacy.clans[clan_id]
+	var before := clan.relation
 	_diplomacy.change_relation(clan_id, mini(clan.relation - DECLARE_RELATION_DROP, DECLARE_RELATION) - clan.relation,
 			Diplomacy.MEMORY_WAR)
 	var common_enemy := _diplomacy.enemy_in_clan_war(clan_id)
@@ -232,6 +235,7 @@ func _declare(clan_id: StringName, joined: StringName, passage: StringName) -> v
 		elif other != passage:
 			_diplomacy.change_relation(other, declare_penalty(clan_id, other), Diplomacy.MEMORY_AGGRESSION)
 	_start_war(clan_id)
+	fronts[clan_id].war_relation = before
 	fronts[clan_id].joined_ally = joined
 	fronts[clan_id].passage_ally = passage
 	changed.emit()
@@ -365,6 +369,7 @@ func declare_penalty(clan_id: StringName, other: StringName) -> int:
 func _start_war(clan_id: StringName) -> void:
 	var front := fronts[clan_id]
 	front.at_war = true
+	front.war_relation = _diplomacy.clans[clan_id].relation
 	front.turns_since_invasion = 0
 	_diplomacy.clans[clan_id].alliance_turns = 0
 	_diplomacy.clans[clan_id].pact_turns = 0
@@ -723,7 +728,7 @@ static func describe_peace(result: PeaceResult) -> String:
 ## Front fields written as they are (ints and bools). max_strength comes from the clan data and
 ## the turn (max_strength_at) so rebalancing applies to old saves.
 const SAVED_FRONT_FIELDS: Array[StringName] = [&"at_war", &"annexed", &"strength", &"truce_turns",
-		&"turns_since_invasion", &"attacked_this_turn", &"peace_offered_this_turn", &"passage_cooldown"]
+		&"turns_since_invasion", &"attacked_this_turn", &"peace_offered_this_turn", &"passage_cooldown", &"war_relation"]
 ## Clan ids, &"" = none (M19b).
 const SAVED_FRONT_ALLIES: Array[StringName] = [&"joined_ally", &"passage_ally"]
 

@@ -88,6 +88,7 @@ const PAGES := [
 	["Ngoại giao", [
 		"# Bản đồ chiến dịch",
 		"Nút Ngoại giao mở bản đồ 6×6 với 35 gia tộc; mỗi ván thành ta nằm ở một ô khác trên rìa bản đồ. Gia tộc giáp ranh có thể tuyên chiến và tấn công nhau; gia tộc trong 2 bước có thể giao thương, tặng quà, ký hợp đồng, bất tương xâm và liên minh.",
+		"Mỗi gia tộc có một tộc trưởng; họ lên tiếng khi tuyên chiến, nghị hòa, bất tương xâm hay liên minh. Thôn tính một gia tộc thì tộc trưởng có thể xin về làm tướng (gia tộc hiếu chiến) hoặc mưu sĩ; quan hệ lúc bắt đầu chiến tranh càng tốt thì càng hay xin.",
 		"Mưu sĩ giữ chức Ngoại giao giúp gia tộc khác dễ đồng ý hơn và bớt cảnh giác khi vương quốc lớn mạnh.",
 		"# Giao thương",
 		"Mỗi gia tộc chỉ có một lượng hàng để đổi, hồi dần mỗi lượt; hết hàng thì phải đợi hoặc tìm gia tộc khác. Bán dồn một thứ cho cùng gia tộc thì giá giảm dần. Mỗi gia tộc thỉnh thoảng cần gấp một thứ và trả giá cao hơn cho thứ đó.",

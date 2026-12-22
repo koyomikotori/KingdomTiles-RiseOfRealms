@@ -11,6 +11,9 @@ var state: KingdomState
 var clan_id: StringName
 var resource_types: Array[ResourceTypeData] = []
 var _stock_label: Label
+## M26b: the clan leader's answer (portrait + words), shown after an offer or a declaration.
+var _leader_box: HBoxContainer
+var _leader_words: Label
 
 
 func open(p_state: KingdomState, p_resource_types: Array[ResourceTypeData], p_clan_id: StringName) -> void:
@@ -23,6 +26,16 @@ func open(p_state: KingdomState, p_resource_types: Array[ResourceTypeData], p_cl
 	_stock_label.visible = _shows_stockpile()
 	body.add_child(_stock_label)
 	body.add_child(HSeparator.new())
+	_leader_box = HBoxContainer.new()
+	_leader_box.add_theme_constant_override("separation", 10)
+	_leader_box.visible = false
+	var portrait := PortraitView.new()
+	portrait.setup(state.clan_leaders.leader_of(state, clan_id), 0.6, clan_data().color)
+	_leader_box.add_child(portrait)
+	_leader_words = _label("", 15)
+	_leader_words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_leader_box.add_child(_leader_words)
+	body.add_child(_leader_box)
 	_build(body)
 	_build_actions()
 	state.diplomacy.changed.connect(refresh)
@@ -38,6 +51,15 @@ func refresh() -> void:
 			parts.append("%s %d" % [type.display_name, state.stockpile.get_amount(type.resource_id)])
 		_stock_label.text = "Kho của bạn: " + " · ".join(parts)
 	_refresh()
+
+
+## The leader answers with a line of `topic` (ClanLeaders, leaders.json).
+func leader_says(topic: StringName) -> void:
+	var words := state.clan_leaders.line(state, clan_id, topic)
+	if words.is_empty():
+		return
+	_leader_words.text = "%s: “%s”" % [state.clan_leaders.title_of(state, clan_id), words]
+	_leader_box.visible = true
 
 
 func clan_data() -> ClanData:

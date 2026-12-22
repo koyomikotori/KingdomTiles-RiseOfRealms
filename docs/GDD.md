@@ -2105,7 +2105,8 @@ Giữ cốt lõi Đợt 8 (bộ của tướng, quân dự bị, việc của t�
 - Thả: quan hệ với gia tộc / nước đó +10. Chém: gia tộc / nước đó −20, các gia tộc khác −3, quân của họ mất nhuệ khí cho tới khi có tướng mới. Đòi chuộc: họ trả 20 × sao mỗi loại lương, gỗ, đá (từ 4★ thêm quặng, gỗ quý), tướng về nhà.
 - Thủ lĩnh cướp và tướng phản loạn chỉ chiêu hàng hoặc chém. Chém thủ lĩnh cướp: cướp yếu đi như khi thắng tay đôi với thủ lĩnh.
 
-### 52b. Tộc trưởng (M26b)
+### 52b. Tộc trưởng (M26b) — đã làm, chờ chơi thử
 
-- Mỗi gia tộc có tộc trưởng (tên, chân dung). Khi tuyên chiến, cầu hòa, nhận quà, liên minh, họ nói một câu theo tính cách gia tộc. Không ra trận.
-- Thôn tính gia tộc: tộc trưởng có thể xin về làm tướng hoặc mưu sĩ.
+- Mỗi gia tộc có tộc trưởng (tên ngẫu nhiên mỗi ván, chân dung lấy từ kho ảnh tướng / mưu sĩ). Hiện ở đầu bảng gia tộc trên bản đồ. Không ra trận.
+- Họ nói một câu theo tính cách gia tộc (ôn hòa / hiếu chiến / thương nhân / cô lập; `data/counsel/leaders.json`, 2 câu mỗi loại) khi: ta tuyên chiến, họ tuyên chiến (trong tin quan trọng), nghị hòa / bất tương xâm / liên minh được nhận hoặc bị từ chối (trong hộp thoại), bị thôn tính. Không gọi người chơi là "bạn".
+- Thôn tính gia tộc: tỉ lệ xin theo = 30% + quan hệ lúc bắt đầu chiến tranh / 2, trong khoảng 5–80%. Gia tộc hiếu chiến → tướng, các tính cách khác → mưu sĩ. Sao theo sức tối đa của gia tộc: yếu 2★, vừa 3–4★, mạnh 5★. Ta chọn Nhận / Từ chối; không còn chỗ thì không nhận được. Không xin thì tộc trưởng nói lời từ biệt rồi rời đi. Chỉ khi ta tự thôn tính (không áp dụng khi gia tộc về tay đồng minh hay lúc vào Thiên hạ).

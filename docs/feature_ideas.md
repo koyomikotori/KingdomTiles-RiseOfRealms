@@ -242,8 +242,8 @@ Tham khảo Nobunaga's Ambition, Sengoku Rance: tướng địch bắt được,
 
 | Milestone | Nội dung | Ghi chú |
 |---|---|---|
-| M26a | Bắt sống tướng địch (gia tộc, Thiên hạ, cướp, phản loạn), ngục giam 3 người trong thành: chiêu hàng, thả, chém, đòi chuộc | đã làm, chờ chơi thử (GDD §52a) |
-| M26b | Tộc trưởng có tên, chân dung, thoại theo tính cách; xin quy thuận khi bị thôn tính | đã chốt (GDD §52b) |
+| M26a | Bắt sống tướng địch (gia tộc, Thiên hạ, cướp, phản loạn), ngục giam 3 người trong thành: chiêu hàng, thả, chém, đòi chuộc | đã merge (PR #99) |
+| M26b | Tộc trưởng có tên, chân dung, thoại theo tính cách; xin quy thuận khi bị thôn tính | đã làm, chờ chơi thử (GDD §52b) |
 
 ### Để dành
 
