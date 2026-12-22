@@ -98,11 +98,25 @@ var _skill_ready: Array[float] = [0.0, 0.0]
 ## last tick (situational stratagems of the other side, M20f).
 var _broken_seen: Array[int] = [0, 0]
 var _moved: Array[bool] = [false, false]
+## Mid-battle decisions (GDD §51c, M25c): the side asked (NO_SIDE = none: small battles, AI ones)
+## and whether the machine answers for it (a skipped battle, or the setting).
+var decision_side := BattleRecord.NO_SIDE
+var auto_decide := false
+## The situation waiting for the player's answer (&"" = none); no step runs meanwhile.
+var pending_decision := &""
+## Situations rolled (shown or not) and how many were shown; tests set the chances.
+var _decisions_seen: Array[StringName] = []
+var _decisions_shown := 0
+var appear_chance := BattleDecision.APPEAR_CHANCE
+var success_chances: Array[float] = BattleDecision.SUCCESS.duplicate()
+## Its own rolls, so a battle's fighting goes the same whether decisions are on or not.
+var _decision_rng := RandomNumberGenerator.new()
 
 
 func _init(attacker: BattleSide, defender: BattleSide, seed_value: int) -> void:
 	_sides = [attacker, defender]
 	_rng.seed = seed_value
+	_decision_rng.seed = seed_value + 1
 	record = BattleRecord.new(attacker, defender)
 	for side in _sides:
 		for unit in side.units:
@@ -131,7 +145,7 @@ static func simulate(attacker: BattleSide, defender: BattleSide, seed_value: int
 
 ## Advances the battle by one TICK.
 func step() -> void:
-	if finished:
+	if finished or pending_decision != &"":
 		return
 	_hits = [[], []]
 	_charges = []
@@ -175,6 +189,7 @@ func step() -> void:
 		_check_general(s)
 	for s in 2:
 		_use_later_stratagems(s)
+	_check_decisions()
 	_moved = [false, false]
 	time += TICK
 	_ticks += 1
@@ -338,11 +353,18 @@ func _guard(side: int) -> BattleSide.Unit:
 
 
 func _timed_bonus(unit: BattleSide.Unit, stat: StringName, amount: float, seconds: float) -> void:
-	if stat == &"attack":
-		unit.attack_mult += amount
-	else:
-		unit.defense_mult += amount
+	_add_mult(unit, stat, amount)
 	_skill_ends.append([time + seconds, unit, stat, amount])
+
+
+func _add_mult(unit: BattleSide.Unit, stat: StringName, amount: float) -> void:
+	match stat:
+		&"attack":
+			unit.attack_mult += amount
+		&"range":
+			unit.range_mult += amount
+		_:
+			unit.defense_mult += amount
 
 
 func _end_skills() -> void:
@@ -350,11 +372,7 @@ func _end_skills() -> void:
 		var entry: Array = _skill_ends[i]
 		if time + 0.0001 < entry[0]:
 			continue
-		var unit: BattleSide.Unit = entry[1]
-		if entry[2] == &"attack":
-			unit.attack_mult -= entry[3]
-		else:
-			unit.defense_mult -= entry[3]
+		_add_mult(entry[1], entry[2], -entry[3])
 		_skill_ends.remove_at(i)
 
 
@@ -437,6 +455,126 @@ func _ai_orders(s: int) -> void:
 				count += 1
 		if count > 0 and resist / count < AI_FLANK_RESIST:
 			flank(s)
+
+
+# --- Mid-battle decisions (GDD §51c, M25c) ------------------------------------------------
+
+func _check_decisions() -> void:
+	var s := decision_side
+	if s == BattleRecord.NO_SIDE or pending_decision != &"" \
+			or _decisions_shown >= BattleDecision.MAX_PER_BATTLE:
+		return
+	for situation in BattleDecision.SITUATIONS:
+		if not _decisions_seen.has(situation) and decision_happens(s, situation):
+			_decisions_seen.append(situation)
+			if _decision_rng.randf() >= appear_chance:
+				continue
+			_decisions_shown += 1
+			if auto_decide:
+				_apply_decision(s, situation, BattleDecision.SAFE, BattleDecision.AUTO_POWER, true)
+			else:
+				pending_decision = situation
+			return
+
+
+func decision_happens(s: int, situation: StringName) -> bool:
+	match situation:
+		BattleDecision.GENERAL_FALLEN:
+			return _sides[s].general_fallen
+		BattleDecision.FLANKED:
+			return _flankers_engaged(1 - s)
+		BattleDecision.FRONT_SHAKEN:
+			if not is_melee_started():
+				return false
+			var condition := _row_condition(s, _sides[s].front_row(), true)
+			return condition >= 0.0 and condition <= BattleDecision.SHAKEN_SHARE
+		BattleDecision.ENEMY_BREAKING:
+			if not is_melee_started():
+				return false
+			var start := 0
+			var fighting := 0
+			for unit in _sides[1 - s].units:
+				start += unit.start_soldiers
+				fighting += unit.alive() if unit.is_active() else 0
+			return start > 0 and fighting <= start * BattleDecision.BREAKING_SHARE
+	return false
+
+
+## The player answers the pending situation (0 or 1).
+func decide(choice: int) -> void:
+	if pending_decision == &"":
+		return
+	var situation := pending_decision
+	pending_decision = &""
+	choice = clampi(choice, 0, 1)
+	_apply_decision(decision_side, situation, choice, BattleDecision.power_of(choice), false)
+
+
+## The machine answers the pending situation and every later one (skipping the battle).
+func decide_automatically() -> void:
+	auto_decide = true
+	if pending_decision != &"":
+		var situation := pending_decision
+		pending_decision = &""
+		_apply_decision(decision_side, situation, BattleDecision.SAFE, BattleDecision.AUTO_POWER, true)
+
+
+func _apply_decision(s: int, situation: StringName, choice: int, power: float, auto: bool) -> void:
+	var ours := _sides[s]
+	var enemy := _sides[1 - s]
+	var success := _decision_rng.randf() < success_chances[choice]
+	record.events.append({"time": time, "type": &"decision", "side": s, "unit": -1,
+			"situation": situation, "choice": choice, "auto": auto, "success": success})
+	if not success:
+		# The order goes wrong: nothing gained, the ranks waver.
+		for unit in ours.units:
+			if unit.is_active() and not unit.data.steadfast:
+				unit.morale = maxf(MIN_START_MORALE, unit.morale - BattleDecision.FAIL_MORALE)
+		return
+	match [situation, choice]:
+		[BattleDecision.FRONT_SHAKEN, 0]:
+			var front := ours.front_row()
+			for unit in ours.units:
+				if unit.is_active() and not unit.is_flanking() and unit.row == front:
+					unit.hold_until = maxf(unit.hold_until, time + BattleDecision.HOLD_TIME * power)
+		[BattleDecision.FRONT_SHAKEN, 1]:
+			for unit in ours.units:
+				if unit.is_active() and unit.data.is_ranged():
+					_timed_bonus(unit, &"range", BattleDecision.SUPPORT_RANGE * power, BattleDecision.EFFECT_TIME)
+		[BattleDecision.FLANKED, 0]:
+			var rear := ours.rear_row()
+			for unit in ours.units:
+				if unit.is_active() and not unit.is_flanking() and unit.row == rear:
+					_timed_bonus(unit, &"defense", BattleDecision.WALL_DEFENSE * power, BattleDecision.WALL_TIME)
+		[BattleDecision.FLANKED, 1]:
+			var shooters := 0
+			for unit in ours.units:
+				if unit.is_active() and not unit.is_flanking() and unit.data.is_ranged():
+					shooters += 1
+			var share := minf(BattleDecision.FOCUS_MAX_SHARE, BattleDecision.FOCUS_SHARE_PER_UNIT * shooters) * power
+			for unit in enemy.units:
+				if unit.is_active() and unit.is_flanking():
+					unit.soldiers = maxf(0.0, unit.soldiers - unit.soldiers * share)
+					if not unit.data.steadfast:
+						unit.morale = maxf(0.0, unit.morale - BattleDecision.FOCUS_MORALE * power)
+		[BattleDecision.ENEMY_BREAKING, 0]:
+			for unit in ours.units:
+				if unit.is_active():
+					_timed_bonus(unit, &"attack", BattleDecision.PURSUE_ATTACK * power, BattleDecision.EFFECT_TIME)
+		[BattleDecision.ENEMY_BREAKING, 1]:
+			for unit in enemy.units:
+				if unit.is_active() and not unit.data.steadfast:
+					unit.morale = maxf(0.0, unit.morale - BattleDecision.PRESS_MORALE * power)
+		[BattleDecision.GENERAL_FALLEN, 0]:
+			for unit in ours.units:
+				if unit.is_active():
+					unit.morale = minf(maxf(unit.start_morale, unit.morale), unit.morale + BattleDecision.STEADY_MORALE * power)
+		[BattleDecision.GENERAL_FALLEN, 1]:
+			for unit in ours.units:
+				if unit.is_active():
+					_timed_bonus(unit, &"attack", BattleDecision.REVENGE_ATTACK * power, BattleDecision.EFFECT_TIME)
+					if not unit.data.steadfast:
+						unit.morale = maxf(MIN_START_MORALE, unit.morale - BattleDecision.REVENGE_MORALE)
 
 
 ## The worst of morale and soldiers left (as shares of the start) over the active units of `row`,

@@ -2081,7 +2081,14 @@ Giữ cốt lõi Đợt 8 (bộ của tướng, quân dự bị, việc của t�
 - Cột tướng trong bảng Giao quân chỉ ghi trận pháp đang có (hoặc "Chưa có trận pháp."); không gợi ý còn thiếu gì, người chơi tự ghép theo điều kiện trong Cách chơi (ý người chơi).
 - Code: `CorpsFormation` (`scripts/army/corps_formation.gd`), `KingdomState.corps_formation`, áp trong `bless_army`. Test `tests/test_m25b_formations.gd`.
 
-### 51c. Quyết định giữa trận (M25c)
+### 51c. Quyết sách giữa trận (M25c) — đã làm, chờ chơi thử
 
-- Mỗi trận 1–2 lần dừng với 2 lựa chọn theo tình huống (kỵ binh địch vòng sau, tiền quân sắp vỡ…); chọn đúng lúc có lợi rõ.
-- Bỏ qua trận: các lựa chọn hiện thành bảng nhanh. Để máy chọn thì máy chọn an toàn, kém hơn người chọn một chút.
+- Chỉ trận lớn: đánh gia tộc, bị gia tộc xâm lược, trận Thiên hạ (công thành, đánh chặn, giữ trấn, trấn nổi loạn). Cướp, trận sự kiện, thảo phạt / hầm ngục và tỉ thí không dừng. Quân địch không có quyết sách.
+- Khi đủ điều kiện, mỗi tình huống chỉ có 50% xuất hiện (tung một lần). Mỗi trận tối đa 2 lần dừng, mỗi tình huống một lần. Trận đứng lại, hiện bảng 2 lựa chọn (phím 1 / 2):
+  - **Tướng ta đã ngã:** Giữ vững hàng ngũ (toàn quân hồi 2 nhuệ khí) / Báo thù cho tướng (công +25% trong 10 giây, −1 nhuệ khí).
+  - **Kỵ binh địch vòng ra sau:** Dựng trận chống kỵ (hàng sau phòng thủ +40% trong 15 giây) / Bắn tập trung (kỵ binh địch phía sau mất 6% lính cho mỗi đơn vị bắn xa của ta, tối đa 30%, và −2 nhuệ khí).
+  - **Tiền quân lung lay** (tiền quân còn ≤ 40% nhuệ khí hoặc lính): Tử thủ (tiền quân không mất nhuệ khí 10 giây) / Hậu quân yểm trợ (bắn +30% trong 10 giây).
+  - **Quân địch sắp vỡ** (địch còn ≤ 50% lính chiến đấu): Truy kích (công +20% trong 10 giây) / Ép hàng (địch −3 nhuệ khí ngay).
+- Lệnh chưa chắc thành (ý người chơi): lựa chọn 1 (an toàn) 85%, lựa chọn 2 (liều) 60% nhưng mạnh hơn 1/3 so với số liệu dưới. Thất bại: không được gì, toàn quân ta −1 nhuệ khí. Tỉ lệ không hiện trên nút; sau khi chọn, chiến trường báo "… thành công!" hoặc "… thất bại, quân ta lúng túng!".
+- Bấm "Bỏ qua tới kết quả" hoặc rút lui: máy chọn thay (ý người chơi). Cài đặt "Luôn để máy chọn quyết sách trong trận" (mặc định tắt). Máy luôn chọn cách thứ nhất (an toàn) với sức 70%.
+- Code: `BattleDecision` (`scripts/battle/battle_decision.gd`), `BattleSimulator.decision_side` / `auto_decide` / `pending_decision` / `decide` / `decide_automatically`, bảng trong `BattleScreen._show_decision`, `kingdom._play_big_battle`. Test `tests/test_m25c_decisions.gd`.

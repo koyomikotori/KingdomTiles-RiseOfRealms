@@ -6,6 +6,8 @@ extends Control
 ## M20c (GDD §45c): the battle opens paused on a FormationPanel (when the player has two units or
 ## more to arrange); during it the player swaps rows (Q: Tiền ↔ Trung, W: Trung ↔ Hậu) and sends
 ## the cavalry round the enemy (E). Skipping hands the player's side to the AI.
+## M25c (GDD §51c): in big battles the battle stops on a situation and a DecisionPanel offers two
+## answers (keys 1 / 2); skipping or the setting lets the machine answer.
 
 signal finished(record: BattleRecord)
 
@@ -52,13 +54,21 @@ var _skill_button: Button
 const SWAP_ROWS: Array = [[UnitData.Row.FRONT, UnitData.Row.MIDDLE], [UnitData.Row.MIDDLE, UnitData.Row.BACK]]
 const SWAP_TEXTS: Array[String] = ["Tiền ↔ Trung (Q)", "Trung ↔ Hậu (W)"]
 const SWAP_KEYS: Array[Key] = [KEY_Q, KEY_W]
+## The decision on screen (M25c), null when none.
+var _decision: PanelContainer
+const DECISION_WIDTH := 620
+const DECISION_COLOR := Color(1.0, 0.84, 0.35)
 
 
 ## `player_side` is the BattleRecord side the player commands; it is drawn on the left.
-func start(simulator: BattleSimulator, player_side: int, title: String) -> void:
+## `decisions`: a big battle where the player answers situations (M25c).
+func start(simulator: BattleSimulator, player_side: int, title: String, decisions: bool = false) -> void:
 	_playback = BattlePlayback.new(simulator)
 	_player_side = player_side
 	simulator.player_side = player_side
+	if decisions:
+		simulator.decision_side = player_side
+		simulator.auto_decide = GameSettings.auto_decisions()
 	theme = _dark_theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -128,6 +138,9 @@ func _process(delta: float) -> void:
 		Sfx.music(&"battle_tense")
 	_play_sounds(events, delta)
 	_show_stratagems(events, battle_delta)
+	_show_decision_lines(events)
+	if _decision == null and _playback.simulator.pending_decision != &"":
+		_show_decision(_playback.simulator.pending_decision)
 	_refresh_orders()
 	for panel in _info_panels:
 		panel.refresh()
@@ -186,6 +199,10 @@ func _play_sounds(events: Array[Dictionary], delta: float) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if _decision != null:
+		if event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2, KEY_KP_1, KEY_KP_2]:
+			_answer(0 if event.keycode in [KEY_1, KEY_KP_1] else 1)
+		return
 	if event.pressed and not event.echo and event.keycode == KEY_SPACE:
 		if _formation != null:
 			_end_formation()
@@ -323,6 +340,69 @@ func _show_stratagems(events: Array[Dictionary], battle_delta: float) -> void:
 			_stratagem_label.text = ""
 
 
+## The situation and its two answers over the battlefield (M25c); the battle waits.
+func _show_decision(situation: StringName) -> void:
+	_decision = PanelContainer.new()
+	_decision.theme_type_variation = &"WoodPanel"
+	_decision.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_decision.custom_minimum_size = Vector2(DECISION_WIDTH, 0)
+	_decision.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_decision.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	_decision.add_child(box)
+	var title := Label.new()
+	title.text = BattleDecision.TITLES[situation]
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", DECISION_COLOR)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	box.add_child(row)
+	for choice in 2:
+		var option := VBoxContainer.new()
+		option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(option)
+		var button := _button(Touch.keys("%s (%d)" % [BattleDecision.choice_name(situation, choice), choice + 1]),
+				_answer.bind(choice))
+		button.custom_minimum_size = Vector2(0, 48)
+		option.add_child(button)
+		var text := Label.new()
+		text.text = BattleDecision.describe(situation, choice)
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.custom_minimum_size = Vector2(DECISION_WIDTH / 2 - 30, 0)
+		text.add_theme_font_size_override("font_size", 15)
+		option.add_child(text)
+	_view.add_child(_decision)
+	_pause_button.disabled = true
+	Sfx.play(&"horn", -4.0)
+
+
+func _answer(choice: int) -> void:
+	if _decision == null:
+		return
+	_decision.queue_free()
+	_decision = null
+	_pause_button.disabled = false
+	_playback.simulator.decide(choice)
+
+
+func _close_decision() -> void:
+	if _decision != null:
+		_decision.queue_free()
+		_decision = null
+		_pause_button.disabled = false
+
+
+## Every answer of ours (the machine's too) and whether it worked.
+func _show_decision_lines(events: Array[Dictionary]) -> void:
+	for event in events:
+		if event.type == &"decision" and event.side == _player_side:
+			var name := BattleDecision.choice_name(event.situation, event.choice)
+			_add_battle_line("%s thành công!" % name if event.get("success", true) else "%s thất bại, quân ta lúng túng!" % name)
+
+
 func _add_battle_line(line: String) -> void:
 	_stratagem_label.text = line if _stratagem_label.text.is_empty() else _stratagem_label.text + "\n" + line
 	_stratagem_timer = STRATAGEM_MESSAGE_TIME
@@ -455,6 +535,7 @@ func _refresh_orders() -> void:
 
 func _on_skip() -> void:
 	_end_formation()
+	_close_decision()
 	# The AI commands the player's side for the rest of the battle, but not its general's skill (M20d).
 	_playback.simulator.skills_off = _player_side
 	_playback.simulator.player_side = BattleRecord.NO_SIDE
@@ -471,6 +552,8 @@ func _on_retreat() -> void:
 		_retreat_button.text = "Chắc chắn rút lui?"
 		return
 	_end_formation()
+	_close_decision()
+	_playback.simulator.decide_automatically()
 	_playback.retreat(_player_side)
 
 

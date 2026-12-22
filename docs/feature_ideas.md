@@ -233,8 +233,8 @@ Giữ cốt lõi Đợt 8, không thêm hệ thống mới phải học. Mục t
 | Milestone | Nội dung | Ghi chú |
 |---|---|---|
 | M25a | Gộp đơn vị thiếu quân cùng loại, nút Tự chia quân trấn thủ cho các tướng | đã merge (PR #96, GDD §51a) |
-| M25b | Trận pháp của bộ: 4 trận pháp tự nhận theo thành phần lính, gợi ý còn thiếu gì | đã làm, chờ chơi thử (GDD §51b) |
-| M25c | Quyết định giữa trận: 1–2 lần dừng với 2 lựa chọn; bỏ qua trận thì hiện bảng chọn nhanh | đã chốt (GDD §51c) |
+| M25b | Trận pháp của bộ: 4 trận pháp tự nhận theo thành phần lính, gợi ý còn thiếu gì | đã merge (PR #97, GDD §51b) |
+| M25c | Quyết sách giữa trận lớn: tối đa 2 lần dừng với 2 lựa chọn; bỏ qua trận thì máy chọn | đã làm, chờ chơi thử (GDD §51c) |
 
 ### Để dành
 
