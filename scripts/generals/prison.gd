@@ -9,6 +9,8 @@ extends RefCounted
 const CAPACITY := 3
 const CAPTURE_CHANCE := 0.25
 const DEATH_CHANCE := 0.25
+## M27a: an enemy advisor on the losing side of a battle we won may be captured too.
+const ADVISOR_CAPTURE_CHANCE := 0.12
 
 const CLAN := &"clan"
 const NATION := &"nation"
@@ -36,6 +38,10 @@ const RANSOM_RARE_PER_STAR := 10
 const BASIC: Array[StringName] = [&"food", &"wood", &"stone"]
 const RARE: Array[StringName] = [&"ore", &"hardwood", &"horses"]
 
+## Executing a hostage (M27a) angers on top of EXECUTE_RELATION / EXECUTE_OTHERS.
+const HOSTAGE_EXECUTE_RELATION := -25
+const HOSTAGE_EXECUTE_OTHERS := -7
+
 ## A try at winning a captive over costs this share of their ransom.
 const RECRUIT_COST_SHARE := 0.5
 
@@ -43,28 +49,36 @@ enum Result { OK, TRIED, NO_ROOM, CANNOT, GONE, CANNOT_AFFORD }
 
 class Captive:
 	extends RefCounted
-	var general: General
+	## A General, or (M27a) an Advisor.
+	var officer: Officer
 	## CLAN / NATION / BANDITS / REBELS, and the clan or nation id (&"" otherwise).
 	var kind: StringName
 	var from: StringName
 	var turn := 0
 	## The turn the player last tried to win them over.
 	var tried_turn := -1
+	## Sent by their clan instead of tribute (M27a): the clan keeps the peace while we hold them.
+	var hostage := false
 
 	func turns_held(now: int) -> int:
 		return maxi(0, now - turn)
 
 	func to_save() -> Dictionary:
-		return {"general": general.to_save(), "kind": String(kind), "from": String(from), "turn": turn,
-				"tried": tried_turn}
+		var saved: Dictionary = officer.to_save()
+		saved["kind"] = "advisor" if officer is Advisor else "general"
+		return {"officer": saved, "kind": String(kind), "from": String(from), "turn": turn,
+				"tried": tried_turn, "hostage": hostage}
 
 	static func from_save(data: Dictionary) -> Captive:
 		var captive := Captive.new()
-		captive.general = General.from_save(data.get("general", {}))
+		# Saves from M26a keep a general under "general".
+		var saved: Dictionary = data.get("officer", data.get("general", {}))
+		captive.officer = Advisor.from_save(saved) if saved.get("kind", "general") == "advisor" else General.from_save(saved)
 		captive.kind = StringName(data.get("kind", "clan"))
 		captive.from = StringName(data.get("from", ""))
 		captive.turn = int(data.get("turn", 0))
 		captive.tried_turn = int(data.get("tried", -1))
+		captive.hostage = bool(data.get("hostage", false))
 		return captive
 
 
@@ -87,15 +101,20 @@ func is_full() -> bool:
 	return captives.size() >= CAPACITY
 
 
-func capture(general: General, kind: StringName, from: StringName, turn: int) -> bool:
-	if general == null or is_full():
+## M27a: whether an enemy advisor whose side lost is taken (only when there is room).
+func roll_advisor_capture() -> bool:
+	return not is_full() and rng.randf() < ADVISOR_CAPTURE_CHANCE
+
+
+func capture(officer: Officer, kind: StringName, from: StringName, turn: int) -> bool:
+	if officer == null or is_full():
 		return false
 	var captive := Captive.new()
-	captive.general = general
+	captive.officer = officer
 	captive.kind = kind
 	captive.from = from
 	captive.turn = turn
-	general.wounded_turns = 0
+	officer.wounded_turns = 0
 	captives.append(captive)
 	changed.emit()
 	return true
@@ -107,13 +126,17 @@ static func can_bargain(captive: Captive) -> bool:
 
 
 static func recruit_chance(captive: Captive, now: int, rank: int) -> float:
-	var chance := RECRUIT_BASE - RECRUIT_PER_STAR * captive.general.stars \
+	var chance := RECRUIT_BASE - RECRUIT_PER_STAR * captive.officer.stars \
 			+ RECRUIT_PER_TURN * captive.turns_held(now) + RECRUIT_PER_RANK * rank
 	return clampf(chance, RECRUIT_MIN, RECRUIT_MAX)
 
 
 static func ransom(captive: Captive) -> Dictionary[StringName, int]:
-	var stars := captive.general.stars
+	return ransom_for(captive.officer.stars)
+
+
+## The ransom of an officer with `stars` (also our hostages', Hostages.ransom_cost).
+static func ransom_for(stars: int) -> Dictionary[StringName, int]:
 	var amounts: Dictionary[StringName, int] = {}
 	for id in BASIC:
 		amounts[id] = RANSOM_PER_STAR * stars
@@ -137,7 +160,7 @@ func check_recruit(state: KingdomState, captive: Captive) -> Result:
 		return Result.GONE
 	if captive.tried_turn == state.turn:
 		return Result.TRIED
-	if not state.generals.has_room_for(captive.general):
+	if not state.generals.has_room_for(captive.officer):
 		return Result.NO_ROOM
 	if not state.stockpile.can_afford(recruit_cost(captive)):
 		return Result.CANNOT_AFFORD
@@ -154,10 +177,13 @@ func try_recruit(state: KingdomState, captive: Captive) -> bool:
 		changed.emit()
 		return false
 	captives.erase(captive)
-	var general := captive.general
-	general.loyalty = JOIN_LOYALTY
-	general.away = false
-	state.generals.add(general)
+	var officer := captive.officer
+	officer.loyalty = JOIN_LOYALTY
+	officer.away = false
+	if officer is Advisor:
+		state.advisors.add(officer)
+	else:
+		state.generals.add(officer)
 	state.note_deed(&"officer_joined")
 	changed.emit()
 	return true
@@ -204,16 +230,17 @@ func execute(state: KingdomState, captive: Captive) -> bool:
 			if not state.diplomacy.clans.has(captive.from) or state.diplomacy.clans[captive.from].is_gone():
 				pass
 			else:
-				_relation(state, captive, EXECUTE_RELATION)
+				_relation(state, captive, EXECUTE_RELATION + (HOSTAGE_EXECUTE_RELATION if captive.hostage else 0))
 				var staff := state.clan_officers.staff(captive.from)
-				if staff.general == null:
+				if captive.officer is General and staff.general == null:
 					state.morale_effects.add(MoraleEffects.ENEMY, -EXECUTE_MORALE, captive.from, maxi(1, staff.vacancy))
 			for clan_id: StringName in state.diplomacy.clans:
 				if clan_id != captive.from and not state.diplomacy.clans[clan_id].is_gone():
-					state.diplomacy.change_relation(clan_id, EXECUTE_OTHERS, Diplomacy.MEMORY_OTHER)
+					state.diplomacy.change_relation(clan_id, EXECUTE_OTHERS + (HOSTAGE_EXECUTE_OTHERS if captive.hostage else 0),
+							Diplomacy.MEMORY_OTHER)
 		NATION:
 			_relation(state, captive, EXECUTE_RELATION)
-		BANDITS:
+		BANDITS when captive.officer is General:
 			state.morale_effects.add(MoraleEffects.ENEMY, -EventBattles.DUEL_MORALE, ClanOfficers.BANDITS,
 					EventBattles.BANDIT_WIN_TURNS)
 			state.raid_pressure.add(EventBattles.BANDIT_WIN_RAID_FACTOR, EventBattles.BANDIT_WIN_TURNS)
@@ -239,14 +266,18 @@ func _relation(state: KingdomState, captive: Captive, amount: int) -> void:
 		state.realm.diplomacy.add_memory(Realm.PLAYER, captive.from, amount)
 
 
-## A clan takes its general back if it has none yet; a nation already has a new one.
+## A clan takes its general (or advisor) back if it has none yet; a nation already has a new one.
 func _send_home(state: KingdomState, captive: Captive) -> void:
 	if captive.kind != CLAN:
 		return
 	var staff := state.clan_officers.staff(captive.from)
-	if staff.general == null:
-		captive.general.wounded_turns = 0
-		staff.general = captive.general
+	captive.officer.wounded_turns = 0
+	if captive.officer is Advisor:
+		if staff.advisor == null:
+			staff.advisor = captive.officer
+			staff.advisor_vacancy = 0
+	elif staff.general == null:
+		staff.general = captive.officer
 		staff.vacancy = 0
 
 

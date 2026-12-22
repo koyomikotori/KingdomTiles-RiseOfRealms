@@ -156,6 +156,14 @@ func _standing_text() -> String:
 		parts.append("Bất tương xâm (còn %d lượt)" % clan.pact_turns)
 	if clan.tribute_peace > 0:
 		parts.append("Đã nhận cống, không động binh (còn %d lượt)" % clan.tribute_peace)
+	# M27a: hostages either way keep them quiet.
+	for entry in _state.hostages.held_by(_clan_id):
+		parts.append("Đang giữ %s làm con tin" % entry.officer.name)
+	for captive in _state.prison.captives:
+		if captive.hostage and captive.kind == Prison.CLAN and captive.from == _clan_id:
+			parts.append("Con tin của họ trong ngục ta: %s" % captive.officer.name)
+	if _state.hostages.promised.has(_clan_id):
+		parts.append("Đã hứa nộp cống, giao vào cuối lượt")
 	var agreement := clan.agreement
 	if agreement != null:
 		parts.append("Hợp đồng (còn %d lượt)" % agreement.turns_left)

@@ -51,7 +51,7 @@ func open_body() -> void:
 func _choice_row(choice: EventChoiceData, index: int) -> Control:
 	var clan_id := _state.events.current_clan()
 	var blocked := _state.events.block_reason(_state, choice, clan_id)
-	var text := choice.text
+	var text := _state.events.fill(_state, choice.text, clan_id)
 	var cost := _state.events.cost_of(choice)
 	if not cost.is_empty():
 		text += " (−%s)" % UiFormat.amounts(cost, _resource_types)

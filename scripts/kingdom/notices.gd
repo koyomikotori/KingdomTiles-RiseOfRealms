@@ -279,7 +279,7 @@ static func _prison_lines(state: KingdomState) -> Array[String]:
 	var lines: Array[String] = []
 	for captive in state.prison.captives:
 		if captive.tried_turn != state.turn:
-			lines.append("%s %s (%s)" % [captive.general.name, captive.general.star_text(), Prison.origin_text(state, captive)])
+			lines.append("%s %s (%s)" % [captive.officer.name, captive.officer.star_text(), Prison.origin_text(state, captive)])
 	return lines
 
 

@@ -57,10 +57,15 @@ const HOME_WIN: StringName = &"home_win"
 const EDICT: StringName = &"edict"
 const LAND_LOST: StringName = &"land_lost"
 const CONSCRIPTION: StringName = &"conscription"
-const MEMORY: Dictionary[StringName, int] = {HOME_WIN: 5, EDICT: 5, LAND_LOST: -10, CONSCRIPTION: -1}
-const MEMORY_MOST: Dictionary[StringName, int] = {HOME_WIN: 10, EDICT: 10, LAND_LOST: -20, CONSCRIPTION: -20}
+## M27a: bowing to a strong clan's tribute demand.
+const TRIBUTE_PAID: StringName = &"tribute_paid"
+const HOSTAGE_SENT: StringName = &"hostage_sent"
+const MEMORY: Dictionary[StringName, int] = {HOME_WIN: 5, EDICT: 5, LAND_LOST: -10, CONSCRIPTION: -1,
+		TRIBUTE_PAID: -5, HOSTAGE_SENT: -12}
+const MEMORY_MOST: Dictionary[StringName, int] = {HOME_WIN: 10, EDICT: 10, LAND_LOST: -20, CONSCRIPTION: -20,
+		TRIBUTE_PAID: -15, HOSTAGE_SENT: -24}
 const MEMORY_NAMES: Dictionary[StringName, String] = {HOME_WIN: "Thắng trận giữ nhà", EDICT: "Hoàn thành chiếu chỉ",
-		LAND_LOST: "Mất đất", CONSCRIPTION: "Bắt lính"}
+		LAND_LOST: "Mất đất", CONSCRIPTION: "Bắt lính", TRIBUTE_PAID: "Nộp cống", HOSTAGE_SENT: "Gửi con tin"}
 
 var people := CASTLE_PEOPLE
 var order := BASE_ORDER

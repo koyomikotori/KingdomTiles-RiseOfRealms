@@ -32,3 +32,6 @@ extends Resource
 @export var min_squads_home: int = 0
 ## The player picks one of the generals at home, ready to fight, for the battle (EventWindow).
 @export var pick_general: bool = false
+@export_group("Requirements (M27a)")
+## The officer the event clan named as a hostage must still be at home (EventData.demands_hostage).
+@export var needs_hostage: bool = false

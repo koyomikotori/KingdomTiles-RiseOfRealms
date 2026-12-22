@@ -52,6 +52,9 @@ static func consequence_lines(state: KingdomState, clan_id: StringName, passage:
 	var clan := state.diplomacy.clans[clan_id]
 	var lines: Array[String] = ["Hậu quả:",
 			"  • Quan hệ với %s xuống Thù địch (tối đa %d)." % [clan.data.display_name, Wars.DECLARE_RELATION]]
+	# M27a: our hostages there die.
+	for entry in state.hostages.held_by(clan_id):
+		lines.append("  • CẢNH BÁO: %s đang làm con tin ở đây và sẽ bị giết!" % entry.officer.name)
 	if clan.agreement != null:
 		lines.append("  • Hợp đồng giao thương với họ bị hủy (mất +%d)." % Diplomacy.AGREEMENT_BASE_BONUS)
 	if clan.has_pact():

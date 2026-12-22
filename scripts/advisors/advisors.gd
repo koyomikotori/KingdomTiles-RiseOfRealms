@@ -91,7 +91,7 @@ func is_full() -> bool:
 
 
 ## Adds an advisor (recruited) and gives them the first free post. False when there is no room.
-func add(advisor: Advisor) -> bool:
+func add(advisor: Advisor, announce := true) -> bool:
 	if is_full():
 		return false
 	advisors.append(advisor)
@@ -101,7 +101,8 @@ func add(advisor: Advisor) -> bool:
 			advisor.post = post_id
 			break
 	changed.emit()
-	joined.emit(advisor)
+	if announce:
+		joined.emit(advisor)
 	return true
 
 

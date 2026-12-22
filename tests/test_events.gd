@@ -415,10 +415,10 @@ func test_land_and_war_effects() -> void:
 	for seed_value in 1000:
 		var probe := RandomNumberGenerator.new()
 		probe.seed = seed_value
-		if probe.rand_weighted(PackedFloat32Array([0.5, 0.5])) == 1:
+		if probe.rand_weighted(PackedFloat32Array([0.6, 0.4])) == 1:
 			rng.seed = seed_value
 			break
-	_resolve(state, &"tribute_demand", 1, &"north_wolves", rng)
+	_resolve(state, &"tribute_demand", 2, &"north_wolves", rng)
 	check(state.wars.at_war_with(&"north_wolves"), "Refusing tribute may start a war")
 
 
@@ -539,15 +539,15 @@ func test_shared_costs_are_fixed_when_rolled() -> void:
 	state.stockpile.add({&"food": 300, &"wood": 300, &"stone": 300})
 	var event: EventData = state.events.events[&"tribute_demand"]
 	var costs := state.events._fixed_costs(state, event)
-	check_eq(costs[0], {&"food": 36, &"wood": 36, &"stone": 36}, "12% of each")
+	check_eq(costs[0], {&"food": 60, &"wood": 60, &"stone": 60}, "20% of each basic, no rare goods in stock")
 	check(costs[1].is_empty(), "Refusing costs nothing")
 	state.events.pending = [{"event_id": &"tribute_demand", "clan_id": &"north_wolves", "costs": costs}] as Array[Dictionary]
 	state.stockpile.add({&"food": 700})
-	check_eq(state.events.cost_of(event.choices[0])[&"food"], 36, "Still what was asked when the envoy came")
+	check_eq(state.events.cost_of(event.choices[0])[&"food"], 60, "Still what was asked when the envoy came")
 	var saved := state.events.to_save()
 	var loaded := EventSystem.new()
 	loaded.load_save(JSON.parse_string(JSON.stringify(saved)))
-	check_eq(loaded.pending[0].costs[0], {&"food": 36, &"wood": 36, &"stone": 36}, "Saved with the event")
+	check_eq(loaded.pending[0].costs[0], {&"food": 60, &"wood": 60, &"stone": 60}, "Saved with the event")
 
 
 func test_paying_tribute_buys_peace() -> void:
@@ -555,7 +555,7 @@ func test_paying_tribute_buys_peace() -> void:
 	state.stockpile.add({&"food": 100, &"wood": 100, &"stone": 100})
 	var result := _resolve(state, &"tribute_demand", 0, &"north_wolves")
 	check_eq(state.diplomacy.clans[&"north_wolves"].tribute_peace, 10, "10 turns of peace")
-	check_eq(state.stockpile.get_amount(&"food"), 88, "Paid 12 food")
+	check_eq(state.stockpile.get_amount(&"food"), 80, "Paid 20 food")
 	check_eq(result.tone, &"event_good", "Peace is good news")
 	state.diplomacy.change_relation(&"north_wolves", -100)
 	check(not state.wars.clan_declares_war(&"north_wolves"), "No war while the peace holds")

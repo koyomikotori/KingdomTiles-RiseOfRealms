@@ -11,6 +11,7 @@ const ARMIES := &"armies"
 const POLICIES := &"policies"
 const RESEARCH := &"research"
 const JOBS := &"jobs"
+const HOSTAGES := &"hostages"
 
 
 ## [{key, text, officer (POINTS only)}], in the order shown.
@@ -39,6 +40,10 @@ static func items(state: KingdomState) -> Array[Dictionary]:
 	var resting := idle_generals(state)
 	if not resting.is_empty():
 		result.append({"key": JOBS, "text": "%d tướng ở nhà đang nghỉ, chưa có việc." % resting.size()})
+	# M27a: our officers still held by a clan.
+	for entry in state.hostages.abroad:
+		var where: String = state.diplomacy.clans[entry.clan].data.display_name if state.diplomacy.clans.has(entry.clan) else "nơi khác"
+		result.append({"key": HOSTAGES, "text": "%s vẫn đang làm con tin ở %s." % [entry.officer.name, where]})
 	if state.realm.active:
 		var waiting := state.realm.forces.filter(func(force: Realm.Force) -> bool: return not force.has_order()).size()
 		if waiting > 0:

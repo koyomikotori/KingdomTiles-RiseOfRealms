@@ -106,6 +106,7 @@ func open(state: KingdomState, origin: Vector2i, start_tab: String = "") -> void
 		_tabs.set_tab_hidden(_tabs.get_tab_count() - 1, not state.unlocks.is_open(Unlocks.POLICIES))
 		_prison_box = _tab_box(PRISON_TAB)
 		state.prison.changed.connect(_refresh)
+		state.hostages.changed.connect(_refresh)
 		_tabs.set_tab_hidden(_tabs.get_tab_count() - 1, not state.unlocks.is_open(Unlocks.OFFICERS))
 	_tabs.tab_changed.connect(func(tab: int) -> void: tab_shown.emit(_tabs.get_tab_title(tab)))
 	for i in _tabs.get_tab_count():
@@ -769,13 +770,12 @@ func _refresh_prison() -> void:
 	for child in _prison_box.get_children():
 		_prison_box.remove_child(child)
 		child.queue_free()
-	_prison_box.add_child(_muted("Tướng địch bị bắt sống: %d/%d. Mỗi lượt thử chiêu hàng mỗi người một lần." % [
+	_prison_box.add_child(_muted("Tù binh (tướng, mưu sĩ địch): %d/%d. Mỗi lượt thử chiêu hàng mỗi người một lần." % [
 			prison.captives.size(), Prison.CAPACITY]))
 	if prison.captives.is_empty():
 		_prison_box.add_child(_muted("Ngục đang trống."))
-		return
 	for captive in prison.captives:
-		var general := captive.general
+		var general := captive.officer
 		var buttons: Array = []
 		var recruit := _button("Chiêu hàng", _try_recruit.bind(captive))
 		var check := prison.check_recruit(_state, captive)
@@ -805,13 +805,14 @@ func _refresh_prison() -> void:
 			Prison.Result.TRIED:
 				reason = "Lượt này đã thử chiêu hàng."
 			Prison.Result.NO_ROOM:
-				reason = "Đã đủ %d tướng." % _state.generals.max_generals
+				reason = ("Đã đủ %d mưu sĩ." % _state.advisors.max_advisors) if general is Advisor \
+					else ("Đã đủ %d tướng." % _state.generals.max_generals)
 			Prison.Result.CANNOT_AFFORD:
 				reason = "Không đủ tài nguyên để chiêu hàng."
-		var text := "%s · %s · bị giam %d lượt" % [general.name + " " + general.star_text(),
-				Prison.origin_text(_state, captive), captive.turns_held(_state.turn)]
-		text += "\nVõ lực %d · Thống suất %d · Nội tại %s" % [general.might, general.command,
-				GeneralPassive.passive_name(general.passive)]
+		var text := "%s · %s · %s %d lượt" % [general.name + " " + general.star_text(),
+				Prison.origin_text(_state, captive), "con tin," if captive.hostage else "bị giam",
+				captive.turns_held(_state.turn)]
+		text += "\n" + captive_stats(general)
 		var row := _candidate_row(general, text, reason, [], Prison.recruit_cost(captive), {}, "Chiêu hàng:")
 		# Every captive's buttons on the same 2 × 2 grid of equal buttons, so the rows line up.
 		var grid := GridContainer.new()
@@ -824,21 +825,72 @@ func _refresh_prison() -> void:
 			grid.add_child(button)
 		row.add_child(grid)
 		_prison_box.add_child(row)
+	_add_hostages_abroad()
+
+
+## A captive's stats line: a general's might and command, an advisor's three stats; the passive.
+static func captive_stats(officer: Officer) -> String:
+	if officer is Advisor:
+		var advisor := officer as Advisor
+		return "Nội chính %d · Ngoại giao %d · Mưu lược %d · Nội tại %s" % [advisor.admin, advisor.diplomacy,
+				advisor.strategy, AdvisorPassive.passive_name(advisor.passive)]
+	var general := officer as General
+	return "Võ lực %d · Thống suất %d · Nội tại %s" % [general.might, general.command,
+			GeneralPassive.passive_name(general.passive)]
+
+
+## M27a: our officers held as hostages by clans, each with a ransom button.
+func _add_hostages_abroad() -> void:
+	var hostages := _state.hostages
+	if hostages.abroad.is_empty():
+		return
+	_prison_box.add_child(HSeparator.new())
+	_prison_box.add_child(_muted("Người của ta đang làm con tin: chuộc về được sau %d lượt, về thì trung thành còn một nửa. Ta tuyên chiến với nơi giữ họ thì họ bị giết." % Hostages.RANSOM_WAIT))
+	for entry in hostages.abroad:
+		var officer := entry.officer
+		var clan_name: String = _state.diplomacy.clans[entry.clan].data.display_name if _state.diplomacy.clans.has(entry.clan) else "Gia tộc"
+		var check := hostages.check_ransom(_state, entry)
+		var label := "Đón về" if entry.free else "Chuộc về"
+		var button := _button(label, _ransom_hostage.bind(entry))
+		button.disabled = check != Hostages.Result.OK
+		button.custom_minimum_size = PRISON_BUTTON_SIZE
+		var reason := "" if check == Hostages.Result.OK else Hostages.describe(check)
+		var where := "%s đã mất, được thả tự do" % clan_name if entry.free else "ở %s từ lượt %d" % [clan_name, entry.turn]
+		if check == Hostages.Result.TOO_SOON:
+			reason = "Còn %d lượt nữa mới chuộc được." % entry.turns_left(_state.turn)
+
+		var text := "%s %s · %s" % [officer.name, officer.star_text(), where]
+		var row := _candidate_row(officer, text, reason, [], Hostages.ransom_cost(entry), {}, "Tiền chuộc:")
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(button)
+		_prison_box.add_child(row)
+
+
+func _ransom_hostage(entry: Hostages.Abroad) -> void:
+	var name := entry.officer.name
+	if _state.hostages.ransom(_state, entry):
+		set_status("%s đã về." % name)
+		Sfx.play(&"level_up")
 
 
 func _execute_lines(view: RequirementView, captive: Prison.Captive) -> void:
 	match captive.kind:
 		Prison.CLAN:
-			view.note("Quan hệ với %s %d, các gia tộc khác %d; quân của họ mất nhuệ khí tới khi có tướng mới." % [
-					Prison.origin_text(_state, captive), Prison.EXECUTE_RELATION, Prison.EXECUTE_OTHERS])
+			var extra := Prison.HOSTAGE_EXECUTE_RELATION if captive.hostage else 0
+			var extra_others := Prison.HOSTAGE_EXECUTE_OTHERS if captive.hostage else 0
+			view.note("Quan hệ với %s %d, các gia tộc khác %d%s." % [Prison.origin_text(_state, captive),
+					Prison.EXECUTE_RELATION + extra, Prison.EXECUTE_OTHERS + extra_others,
+					"; quân của họ mất nhuệ khí tới khi có tướng mới" if captive.officer is General else ""])
+			if captive.hostage:
+				view.note("Chém con tin là phản bội lời giao ước: mọi gia tộc giận nặng hơn.")
 		Prison.NATION:
 			view.note("Quan hệ với %s %d." % [Prison.origin_text(_state, captive), Prison.EXECUTE_RELATION])
-		Prison.BANDITS:
+		Prison.BANDITS when captive.officer is General:
 			view.note("Đạo tặc yếu đi và ít cướp phá trong %d lượt." % EventBattles.BANDIT_WIN_TURNS)
 
 
 func _try_recruit(captive: Prison.Captive) -> void:
-	var name := captive.general.name
+	var name := captive.officer.name
 	if _state.prison.try_recruit(_state, captive):
 		set_status("%s đã quy hàng!" % name)
 		Sfx.play(&"level_up")
@@ -847,20 +899,20 @@ func _try_recruit(captive: Prison.Captive) -> void:
 
 
 func _release(captive: Prison.Captive) -> void:
-	var name := captive.general.name
+	var name := captive.officer.name
 	if _state.prison.release(_state, captive):
 		set_status("Đã thả %s." % name)
 
 
 func _ransom(captive: Prison.Captive) -> void:
-	var name := captive.general.name
+	var name := captive.officer.name
 	if _state.prison.take_ransom(_state, captive):
 		set_status("Đã nhận tiền chuộc %s." % name)
 		Sfx.play(&"coins")
 
 
 func _execute(captive: Prison.Captive) -> void:
-	var name := captive.general.name
+	var name := captive.officer.name
 	if _state.prison.execute(_state, captive):
 		set_status("Đã xử chém %s." % name)
 

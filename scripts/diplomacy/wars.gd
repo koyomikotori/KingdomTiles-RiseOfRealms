@@ -381,7 +381,8 @@ func _start_war(clan_id: StringName) -> void:
 ## (also never during a non-aggression pact, nor while it keeps the peace for a tribute, M18c).
 func clan_declares_war(clan_id: StringName) -> bool:
 	var clan := _diplomacy.clans[clan_id]
-	if not is_neighbor(clan_id) or check_declare(clan_id) != DeclareResult.OK or clan.has_pact() or clan.tribute_peace > 0:
+	if not is_neighbor(clan_id) or check_declare(clan_id) != DeclareResult.OK or clan.has_pact() \
+			or _diplomacy.keeps_peace(clan_id):
 		return false
 	_start_war(clan_id)
 	return true
@@ -425,7 +426,7 @@ func end_turn(rng: RandomNumberGenerator, turn: int = 1) -> Array[StringName]:
 ## Chance this turn that the clan declares war on its own (0 unless Tense or Hostile, and never
 ## during a non-aggression pact).
 func _declare_chance(clan_id: StringName) -> float:
-	if _diplomacy.clans[clan_id].has_pact() or _diplomacy.clans[clan_id].tribute_peace > 0:
+	if _diplomacy.clans[clan_id].has_pact() or _diplomacy.keeps_peace(clan_id):
 		return 0.0
 	var personality := _diplomacy.clans[clan_id].data.personality
 	match _diplomacy.get_tier(clan_id):

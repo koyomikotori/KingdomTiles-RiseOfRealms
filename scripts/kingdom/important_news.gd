@@ -27,6 +27,18 @@ static func build(state: KingdomState, report: Dictionary, battle: Dictionary = 
 			{"clan": clans[report.war_declared[0]].data.display_name} if not declared.is_empty() else {})
 
 
+	# M27a: hostages.
+	var hostage_news: Dictionary = report.get("hostages", {})
+	var hostage_lines: Array[String] = []
+	for line: Dictionary in hostage_news.get("killed", []):
+		hostage_lines.append("Ta khai chiến với %s: con tin %s đã bị giết!" % [_name_of(state, line.clan), line.name])
+	for line: Dictionary in hostage_news.get("returned", []):
+		hostage_lines.append("%s không còn nữa: con tin %s đã trở về." % [_name_of(state, line.clan), line.name])
+	for line: Dictionary in hostage_news.get("freed", []):
+		hostage_lines.append("%s không còn nữa: %s được tự do nhưng không còn chỗ, đón về ở ngục trong thành." % [
+				_name_of(state, line.clan), line.name])
+	_add(result, "Con tin", hostage_lines, &"news_officer")
+
 	var broke: Array = report.get("realm", {}).get("broke_away", [])
 	var broke_lines: Array[String] = []
 	for name in broke:
@@ -105,6 +117,10 @@ static func counsel_topic(news: Array[Dictionary]) -> Array:
 			if entry.get("topic", &"") == topic:
 				return [topic, entry.get("context", {})]
 	return [&"", {}]
+
+
+static func _name_of(state: KingdomState, clan_id: StringName) -> String:
+	return state.diplomacy.clans[clan_id].data.display_name if state.diplomacy.clans.has(clan_id) else "Gia tộc"
 
 
 static func _add(result: Array[Dictionary], title: String, lines: Array[String], topic: StringName = &"",

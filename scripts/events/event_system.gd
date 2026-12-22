@@ -19,7 +19,8 @@ const BANDIT_RECENT_TURNS := 3
 ## XP multiplier when an officer's own request (EventData.officer_request) is accepted (M16k-b).
 const REQUEST_BONUS := 1.5
 const PEASANT_UNITS: Array[StringName] = [&"swordsman", &"spearman", &"archer"]
-## M18c. A cost_share never asks less than this of a resource.
+## M18c. A cost_share never asks less than this of a basic resource (M27a: a rare one asks only its
+## share, nothing when there is none).
 const COST_SHARE_MIN := 10
 ## M18c. The scripted event a grateful clan sends, this many turns (lowest, highest) later.
 const CLAN_THANKS_EVENT := &"clan_thanks"
@@ -82,6 +83,9 @@ func roll(state: KingdomState, rng: RandomNumberGenerator) -> Array[Dictionary]:
 		if event.officer_request != &"":
 			var asking := request_candidates(state, event.officer_request)
 			entry["officer"] = asking[rng.randi_range(0, asking.size() - 1)].name
+		if event.demands_hostage:
+			var named := Hostages.demanded(state)
+			entry["hostage"] = named.name if named != null else ""
 		pending.append(entry)
 		added.append(entry)
 	return added
@@ -121,9 +125,19 @@ func _fixed_costs(state: KingdomState, event: EventData) -> Array:
 		var cost: Dictionary[StringName, int] = choice.cost.duplicate()
 		for resource_id in choice.cost_share:
 			var share := floori(state.stockpile.get_amount(resource_id) * choice.cost_share[resource_id])
-			cost[resource_id] = cost.get(resource_id, 0) + maxi(COST_SHARE_MIN, share)
+			if _is_basic(resource_id):
+				share = maxi(COST_SHARE_MIN, share)
+			if share > 0:
+				cost[resource_id] = cost.get(resource_id, 0) + share
 		costs.append(cost)
 	return costs
+
+
+func _is_basic(resource_id: StringName) -> bool:
+	for type in _resource_types:
+		if type.resource_id == resource_id:
+			return type.basic
+	return false
 
 
 ## What the choice of the oldest pending event costs (its cost_share fixed when rolled).
@@ -206,6 +220,18 @@ func current_officer(state: KingdomState) -> Officer:
 	return _officer_named(state, event.officer_request, pending[0].get("officer", ""))
 
 
+## M27a: the officer the oldest pending event's clan named as a hostage, while they may still be
+## sent (null otherwise).
+func current_hostage(state: KingdomState) -> Officer:
+	var hostage_name: String = pending[0].get("hostage", "") if not pending.is_empty() else ""
+	if hostage_name == "":
+		return null
+	for officer: Officer in state.generals.generals + state.advisors.advisors:
+		if officer.name == hostage_name and Hostages.can_send(state, officer):
+			return officer
+	return null
+
+
 ## The name the oldest pending event's "{officer}" stands for ("" for none).
 func current_officer_name() -> String:
 	return pending[0].get("officer", "") if not pending.is_empty() else ""
@@ -285,7 +311,7 @@ func _matching_clans(state: KingdomState, event: EventData) -> Array[StringName]
 		if event.clan_min_strength_ratio > 0.0 \
 				and state.wars.fronts[clan_id].strength < event.clan_min_strength_ratio * state.army.count_soldiers():
 			continue
-		if event.clan_no_pact and (clan.has_pact() or clan.tribute_peace > 0):
+		if event.clan_no_pact and (clan.has_pact() or state.diplomacy.keeps_peace(clan_id)):
 			continue
 		if event.clan_must_defend_clan_war and not _defends_clan_war(state, clan_id):
 			continue
@@ -357,6 +383,8 @@ func current_clan() -> StringName:
 ## The event's text with its clan's name and (M16k-b) its officer's name filled in.
 func fill(state: KingdomState, text: String, clan_id: StringName) -> String:
 	text = text.replace("{officer}", current_officer_name())
+	var hostage_name: String = pending[0].get("hostage", "") if not pending.is_empty() else ""
+	text = text.replace("{hostage}", hostage_name if hostage_name != "" else "một người của ta")
 	if clan_id == &"":
 		return text
 	var enemy := state.diplomacy.enemy_in_clan_war(clan_id)
@@ -386,6 +414,9 @@ func block_reason(state: KingdomState, choice: EventChoiceData, clan_id: StringN
 		return "Cần ít nhất %d đơn vị ở nhà." % choice.min_squads_home
 	if choice.pick_general and ready_generals(state).is_empty():
 		return "Không có tướng nào ở nhà sẵn sàng ra trận."
+	if choice.needs_hostage and current_hostage(state) == null:
+		return "Người họ đòi không còn ở nhà." if pending[0].get("hostage", "") != "" \
+				else "Không có ai để gửi làm con tin."
 	return ""
 
 
@@ -425,6 +456,7 @@ func resolve(state: KingdomState, rng: RandomNumberGenerator, index: int, genera
 		return {}
 	var officer := current_officer(state)
 	var officer_name := current_officer_name()
+	var hostage := current_hostage(state)
 	var cost := cost_of(choice)
 	pending.pop_front()
 	state.count_stat("events_answered")
@@ -447,6 +479,7 @@ func resolve(state: KingdomState, rng: RandomNumberGenerator, index: int, genera
 	_apply_war(state, rng, outcome, choice, clan_id, changes)
 	_apply_battle_effects(state, rng, outcome, clan_id, changes)
 	_apply_diplomacy(state, rng, outcome, clan_id, changes)
+	_apply_hostage(state, outcome, clan_id, hostage, changes)
 	var result := {"text": fill(state, outcome.text.replace("{officer}", officer_name), clan_id), "changes": changes,
 			"tone": &"" if outcome.battle != &"" or outcome.starts_request else tone(outcome, changes)}
 	if outcome.starts_request and officer != null:
@@ -710,6 +743,22 @@ func _apply_diplomacy(state: KingdomState, rng: RandomNumberGenerator, outcome: 
 		add_thanks(state, clan_id, rng)
 
 
+## The M27a effects: a hostage sent, lòng dân, the clan's wariness.
+func _apply_hostage(state: KingdomState, outcome: EventOutcomeData, clan_id: StringName, hostage: Officer,
+		changes: Array[String]) -> void:
+	if outcome.send_hostage and hostage != null and clan_id != &"" \
+			and state.hostages.send(state, hostage, clan_id):
+		changes.append("%s sang %s làm con tin" % [hostage.name, _clan_name(state, clan_id)])
+	if outcome.order_memory != &"" and Population.MEMORY.has(outcome.order_memory):
+		state.population.remember(outcome.order_memory)
+		changes.append("Lòng dân %+d (%s)" % [Population.MEMORY[outcome.order_memory],
+				Population.MEMORY_NAMES[outcome.order_memory]])
+	if outcome.wariness_cut > 0 and clan_id != &"" and state.diplomacy.clans.has(clan_id):
+		var clan := state.diplomacy.clans[clan_id]
+		clan.wariness = maxi(0, clan.wariness - outcome.wariness_cut)
+		changes.append("%s bớt e dè ta (−%d)" % [_clan_name(state, clan_id), outcome.wariness_cut])
+
+
 ## "Trận kế tiếp với X: quân ta −2 nhuệ khí tối đa" and the like.
 func morale_line(state: KingdomState, amount: int, enemy: bool, clan_id: StringName, turns: int) -> String:
 	var who := "quân địch" if enemy else "quân ta"
@@ -742,6 +791,8 @@ func to_save() -> Dictionary:
 		var saved := {"event_id": String(entry.event_id), "clan_id": String(entry.clan_id)}
 		if entry.has("officer"):
 			saved["officer"] = entry.officer
+		if entry.has("hostage"):
+			saved["hostage"] = entry.hostage
 		if entry.has("costs"):
 			var costs := []
 			for cost: Dictionary in entry.costs:
@@ -783,6 +834,8 @@ func load_save(data: Dictionary) -> void:
 			var loaded := {"event_id": StringName(entry.event_id), "clan_id": StringName(entry.clan_id)}
 			if entry.has("officer"):
 				loaded["officer"] = String(entry.officer)
+			if entry.has("hostage"):
+				loaded["hostage"] = String(entry.hostage)
 			if entry.has("costs"):
 				var costs := []
 				for saved_cost: Dictionary in entry.costs:

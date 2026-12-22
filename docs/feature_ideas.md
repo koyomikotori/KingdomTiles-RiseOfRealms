@@ -243,9 +243,24 @@ Tham khảo Nobunaga's Ambition, Sengoku Rance: tướng địch bắt được,
 | Milestone | Nội dung | Ghi chú |
 |---|---|---|
 | M26a | Bắt sống tướng địch (gia tộc, Thiên hạ, cướp, phản loạn), ngục giam 3 người trong thành: chiêu hàng, thả, chém, đòi chuộc | đã merge (PR #99) |
-| M26b | Tộc trưởng có tên, chân dung, thoại theo tính cách; xin quy thuận khi bị thôn tính | đã làm, chờ chơi thử (GDD §52b) |
+| M26b | Tộc trưởng có tên, chân dung, thoại theo tính cách; xin quy thuận khi bị thôn tính | đã merge (PR #100) |
 
 ### Để dành
 
 - Tướng địch: bắt và chiêu hàng; mỗi gia tộc / nước có tướng có tên, chân dung, thoại riêng.
 - Chư hầu và ngoại giao ở Phân chia thiên hạ có việc để làm mỗi lượt, có hậu quả thấy rõ.
+
+## Đợt 11 (23/12/2026): Con tin, quân công, trận và thiên hạ
+
+Chi tiết ở GDD §53.
+
+| Milestone | Nội dung | Ghi chú |
+|---|---|---|
+| M27a | Con tin và cống nạp hai chiều: gia tộc yếu có thể gửi tướng làm con tin thay hàng cống; gia tộc mạnh đòi ta nộp cống, gửi con tin họ chỉ định, hoặc khước từ | đã làm, chờ chơi thử (GDD §53a) |
+| M27b | Chiến công của bộ + đặc tính đơn vị lão luyện | |
+| M27c | Thời tiết đổi giữa trận + màn ăn mừng sau trận lớn | |
+| M27d | Hội đồng chư hầu ở Thiên hạ | |
+| M27e | Sự kiện thiên hạ lớn | |
+| M27f | Bộ trang bị | |
+| M27g | Ngày đêm + lễ hội | |
+

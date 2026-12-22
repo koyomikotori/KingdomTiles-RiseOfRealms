@@ -172,7 +172,13 @@ func after_battle(record: BattleRecord, side: int, clan_id: StringName, prison: 
 				s.general.wounded_turns = Generals.WOUND_TURNS
 	if s.advisor != null and battle_side.advisor_name == s.advisor.name:
 		result.advisor.name = s.advisor.name
-		if record.winner != side and rng.randf() < Advisors.WOUND_CHANCE:
+		# M27a: beaten by us, the advisor may be taken prisoner.
+		if prison != null and record.winner != side and prison.roll_advisor_capture() and prison.capture(s.advisor,
+				Prison.BANDITS if clan_id == BANDITS else Prison.CLAN, &"" if clan_id == BANDITS else clan_id, turn):
+			result.advisor.fate = &"captured"
+			s.advisor = null
+			s.advisor_vacancy = VACANCY_TURNS
+		elif record.winner != side and rng.randf() < Advisors.WOUND_CHANCE:
 			result.advisor.fate = &"wounded"
 			s.advisor.wounded_turns = Advisors.WOUND_TURNS
 	return result
