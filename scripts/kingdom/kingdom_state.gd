@@ -1293,6 +1293,70 @@ func get_army_upkeep() -> Dictionary[StringName, int]:
 	return total
 
 
+# --- General jobs (GDD §50c, M24c) --------------------------------------------------------
+
+## A general who may go to battle now: ready, and has not fought or sparred this turn.
+func general_free(general: General) -> bool:
+	return general.is_ready() and general.busy_turn != turn
+
+
+## Generals at home who work their job this turn (not away, not busy; wounded ones only rest).
+func working_generals(job: StringName) -> Array[General]:
+	var result: Array[General] = []
+	for general in generals.generals:
+		if general.job == job and not general.away and general.busy_turn != turn \
+				and (general.wounded_turns <= 0 or job == GeneralJobs.REST):
+			result.append(general)
+	return result
+
+
+## Patrolling generals' defense bonus for the home army (Tuần thành).
+func patrol_defense() -> float:
+	return minf(GeneralJobs.PATROL_DEFENSE_MOST, GeneralJobs.PATROL_DEFENSE * working_generals(GeneralJobs.PATROL).size())
+
+
+func patrol_order() -> int:
+	return mini(GeneralJobs.PATROL_ORDER_MOST, GeneralJobs.PATROL_ORDER * working_generals(GeneralJobs.PATROL).size())
+
+
+func _patrol_guard(side: BattleSide) -> void:
+	var bonus := patrol_defense()
+	if bonus <= 0.0:
+		return
+	for unit in side.units:
+		if unit.ally == null:
+			unit.defense_mult *= 1.0 + bonus
+
+
+## Applies every working general's job; returns {"trained": squads, "levied": soldiers, "rested":
+## wounded generals resting, who heal GeneralJobs.REST_HEALING more in Generals.end_turn}.
+func _do_jobs() -> Dictionary:
+	var report := {"trained": 0, "levied": 0, "rested": []}
+	var top: float = Experience.SQUAD_LEVEL_XP.back()
+	for general in working_generals(GeneralJobs.TRAIN):
+		for squad in army.corps_of(general):
+			if not squad.away and squad.xp < top:
+				squad.xp = minf(top, squad.xp + GeneralJobs.train_xp(general) * army.xp_rate)
+				report.trained += 1
+	for general in working_generals(GeneralJobs.LEVY):
+		var joined := population.draft(GeneralJobs.levy(general)) if reserve_on else 0
+		reserve += joined
+		report.levied += joined
+	for general in working_generals(GeneralJobs.REST):
+		if general.wounded_turns > 0:
+			report.rested.append(general)
+	if report.trained > 0:
+		army.changed.emit()
+	return report
+
+
+## Sets a general's standing job.
+func set_job(general: General, job: StringName) -> void:
+	if GeneralJobs.ALL.has(job) and generals.generals.has(general):
+		general.job = job
+		generals.changed.emit()
+
+
 # --- Reserve (GDD §50b, M24b) ---------------------------------------------------------------
 
 ## Most reserve soldiers: RESERVE_PER_CASTLE_LEVEL a castle level plus RESERVE_PER_BARRACKS_LEVEL
@@ -1614,6 +1678,7 @@ func end_turn() -> Dictionary:
 		population.uprising_started()
 	var realm_report := realm.end_turn(self)
 	var trained := _train_reserve() if reserve_on else 0
+	var jobs := _do_jobs()
 	clan_officers.end_turn(wars)
 	morale_effects.end_turn()
 	raid_pressure.end_turn()
@@ -1622,7 +1687,7 @@ func end_turn() -> Dictionary:
 	Loyalty.end_turn(self)
 	_on_officers_changed()
 	var healing := roundi(building_effect(&"wound_healing"))
-	var healed := generals.end_turn(castle_level, turn, healing)
+	var healed := generals.end_turn(castle_level, turn, healing, jobs.rested)
 	var advisors_healed := advisors.end_turn(healing)
 	_teach_officers()
 	sync_season()
@@ -1635,6 +1700,7 @@ func end_turn() -> Dictionary:
 			"buildings_supplied": buildings_supplied, "replenished": replenished, "agreements": agreements}
 	report["completed"] = completed
 	report["trained"] = trained
+	report["jobs"] = jobs
 	report["studied"] = studied
 	report["back_to_work"] = back_to_work
 	report["forged"] = forged
@@ -1718,7 +1784,7 @@ func check_expedition(general: General, advisor: Advisor, squads: Array[Army.Squ
 	if squads.size() > Expedition.MAX_SQUADS:
 		return ExpeditionResult.TOO_MANY_SQUADS
 	for officer: Officer in [general, advisor]:
-		if officer != null and not officer.is_ready():
+		if officer != null and (not officer.is_ready() or officer is General and officer.busy_turn == turn):
 			return ExpeditionResult.NOT_READY
 	for squad in squads:
 		if squad.away or not army.squads.has(squad):
@@ -1796,7 +1862,7 @@ func check_dungeon(general: General, squads: Array[Army.Squad]) -> ExpeditionRes
 	# A general takes their whole corps (GDD §50a, M24a), however big.
 	if squads.size() > (maxi(Dungeon.MAX_TEAM, Army.corps_size(general)) if general != null else Dungeon.MAX_TEAM):
 		return ExpeditionResult.TOO_MANY_SQUADS
-	if general != null and not general.is_ready():
+	if general != null and not general_free(general):
 		return ExpeditionResult.NOT_READY
 	for squad in squads:
 		if squad.away or not army.squads.has(squad):
@@ -1812,6 +1878,8 @@ func start_dungeon(mark: MapFinds.Mark, general: General, squads: Array[Army.Squ
 	dungeon = Dungeon.new()
 	dungeon.coord = mark.coord
 	dungeon.general = general
+	if general != null:
+		general.busy_turn = turn
 	dungeon.squads.assign(squads)
 	dungeon.stages = Dungeon.floors_for(castle_level)
 	dungeon.ambushes = Dungeon.waves_for(castle_level)
@@ -1962,6 +2030,8 @@ func raise_tree(officer: Officer, node: StringName) -> int:
 func check_spar(general: General) -> Spar.Result:
 	if not generals.generals.has(general):
 		return Spar.Result.AWAY
+	if general.busy_turn == turn:
+		return Spar.Result.BUSY
 	return Spar.check(general, turn)
 
 
@@ -1973,6 +2043,7 @@ func finish_spar(general: General, won: bool, bonus: float = 1.0) -> Dictionary:
 		return {}
 	var xp := Spar.xp_reward(general, won, bonus)
 	general.last_spar_turn = turn
+	general.busy_turn = turn
 	if won:
 		count_stat("spars_won")
 	var levels := general.gain_xp(xp)
@@ -2018,6 +2089,8 @@ func create_kingdom_side(enemy_clan: StringName, defending: bool = true, party: 
 	if party.is_empty():
 		side = RaidSystem.create_kingdom_side(self)
 		generals.lead(side, board, defending)
+		if defending:
+			_patrol_guard(side)
 	else:
 		side = BattleSide.new(kingdom_name)
 		side.color = player_color
@@ -2026,6 +2099,8 @@ func create_kingdom_side(enemy_clan: StringName, defending: bool = true, party: 
 				if not squad.away:
 					side.add_unit(units[squad.unit_id], squad.soldiers, squad)
 		bless_army(side)
+		if defending:
+			_patrol_guard(side)
 		var leaders := party_generals(party)
 		if not leaders.is_empty():
 			generals.lead_officer(side, leaders[0], defending)
@@ -2164,6 +2239,8 @@ func start_attack(clan_id: StringName, party: Array = []) -> BattleSimulator:
 		return null
 	wars.mark_attacked(clan_id)
 	attack_party = party.duplicate()
+	for general in party_generals(party):
+		general.busy_turn = turn
 	return create_attack(clan_id, wars.fronts[clan_id].strength, 0, party)
 
 
@@ -2182,7 +2259,7 @@ func party_ready(party: Array) -> bool:
 	for member in party:
 		if member == null:
 			anyone = anyone or not army.garrison().is_empty()
-		elif not generals.generals.has(member) or not member.is_ready():
+		elif not generals.generals.has(member) or not general_free(member):
 			return false
 		else:
 			anyone = true

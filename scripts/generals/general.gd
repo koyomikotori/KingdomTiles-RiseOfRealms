@@ -13,6 +13,10 @@ var tree: Dictionary[StringName, int] = {}
 var auto_built := false
 ## Turn of the last sparring match (Spar, M16j); far back = never.
 var last_spar_turn := -100
+## GDD §50c (M24c): the standing job at home (GeneralJobs) and the last turn the general fought or
+## sparred (no home job and no second battle that turn).
+var job: StringName = GeneralJobs.REST
+var busy_turn := -100
 ## Battle record for the end-of-game statistics (GDD §41, M18h): battles led and won, and the
 ## enemy soldiers the side this general led brought down.
 var battles_led := 0
@@ -45,7 +49,7 @@ func weapon_type() -> StringName:
 
 func to_save() -> Dictionary:
 	var data := _officer_save()
-	data.merge({"might": might, "command": command, "passive": String(passive), "tree": tree, "auto_built": auto_built, "last_spar_turn": last_spar_turn,
+	data.merge({"might": might, "command": command, "passive": String(passive), "tree": tree, "auto_built": auto_built, "last_spar_turn": last_spar_turn, "job": String(job), "busy_turn": busy_turn,
 			"battles_led": battles_led, "battles_won": battles_won, "kills": kills})
 	return data
 
@@ -69,6 +73,10 @@ static func from_save(data: Dictionary) -> General:
 	for node: String in saved_tree:
 		general.tree[StringName(node)] = int(saved_tree[node])
 	general.last_spar_turn = int(data.get("last_spar_turn", -100))
+	general.job = StringName(data.get("job", "rest"))
+	if not GeneralJobs.ALL.has(general.job):
+		general.job = GeneralJobs.REST
+	general.busy_turn = int(data.get("busy_turn", -100))
 	# Saves from before M18h have no battle record.
 	general.battles_led = int(data.get("battles_led", 0))
 	general.battles_won = int(data.get("battles_won", 0))

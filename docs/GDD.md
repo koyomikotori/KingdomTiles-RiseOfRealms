@@ -2049,16 +2049,14 @@ Người chơi thấy quản lý quân chưa đủ tầm, nhất là về cuối
 - **Hiển thị:** ô dự bị trên thanh trên cùng cạnh dân số ("dự bị/trần", tooltip +N mỗi lượt).
 - Code: `reserve_on` (tắt trong `run_tests.gd`, giữ cách hồi quân cũ cho test cũ), `reserve_cap`, `reserve_training`, `draw_reserve`, `_refill_from_reserve`, `_train_reserve`, `reserve_upkeep`. Test `tests/test_m24b_reserves.gd`.
 
-### 50c. Mỗi tướng một việc mỗi lượt (M24c)
+### 50c. Mỗi tướng một việc mỗi lượt (M24c) — đã làm, chờ chơi thử
 
-- Mỗi lượt, mỗi tướng làm một việc; xong việc thì chờ lượt sau. Việc:
-  - **Ra trận:** đánh gia tộc, thảo phạt, vào hầm ngục, ra lệnh cho đạo quân Thiên hạ (hành quân, công thành, đánh chặn, về kinh).
-  - **Luyện quân:** bộ của tướng được nhiều kinh nghiệm hơn doanh trại.
-  - **Mộ binh:** thêm lính dự bị lượt đó.
-  - **Tuần thành:** giữ nhà mạnh hơn và lòng dân thêm một chút.
-  - **Tỉ thí** cũng tính là một việc.
-  - Không giao gì thì **nghỉ**: hồi vết thương nhanh hơn.
+- Việc nhà (giữ tới khi đổi; giao ở bảng Giao quân, mỗi cột tướng có 4 nút Nghỉ / Luyện / Mộ / Tuần):
+  - **Luyện quân:** bộ của tướng +15 kinh nghiệm + 2 mỗi điểm Thống suất mỗi lượt, lên tới Tinh nhuệ.
+  - **Mộ binh:** +5 + 1 mỗi điểm Thống suất lính dự bị (lấy dân, vượt trần kho được).
+  - **Tuần thành:** lòng dân +2 mỗi tướng (tối đa +6), quân giữ nhà phòng thủ +10% mỗi tướng (tối đa 30%).
+  - **Nghỉ** (mặc định): tướng bị thương lành thêm 1 lượt mỗi lượt. Tướng bị thương chỉ nghỉ được.
+- **Ra trận:** mỗi tướng một trận mỗi lượt (đánh gia tộc, hầm ngục, thảo phạt); lượt đó bỏ việc nhà, lượt sau tự làm lại. Tỉ thí cũng tính là ra trận. Đạo quân Thiên hạ đi vắng nên không có việc nhà.
 - Giữ nhà không tính là việc: bị đánh thì ai ở nhà cũng ra trận.
-- Bảng nhắc cuối lượt nhắc tướng chưa có việc. Mưu sĩ giữ chức như cũ, không có việc mỗi lượt.
-- Bản lưu cũ: mọi đơn vị thành quân trấn thủ, đạo quân Thiên hạ đang có giữ nguyên quân của mình làm bộ của tướng đó.
-
+- Bảng nhắc cuối lượt nhắc tướng ở nhà đang nghỉ ("Xem" mở bảng Giao quân). Tab Quân đội ghi việc của từng bộ. Mưu sĩ không có việc.
+- Code: `GeneralJobs` (`scripts/generals/general_jobs.gd`), `General.job` / `busy_turn` (lưu), `KingdomState.general_free` / `working_generals` / `set_job` / `_do_jobs` / `patrol_defense` / `patrol_order`, `Spar.Result.BUSY`, `EndTurnReminder.JOBS`. Test `tests/test_m24c_jobs.gd`.

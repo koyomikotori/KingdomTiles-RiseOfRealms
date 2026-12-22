@@ -118,6 +118,7 @@ func factors(state: KingdomState) -> Array[Dictionary]:
 	if state.uprising.is_active():
 		add.call("Nổi dậy chưa dẹp", -rebel_turns)
 	add.call("Chiến tranh", maxi(WAR_MOST, WAR_ORDER * count_wars(state)))
+	add.call("Tướng tuần thành", state.patrol_order())
 	for kind in memory:
 		add.call(MEMORY_NAMES[kind], memory[kind])
 	return result

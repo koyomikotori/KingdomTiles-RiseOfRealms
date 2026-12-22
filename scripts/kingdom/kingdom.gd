@@ -644,6 +644,8 @@ func _jump_to_reminder(item: Dictionary) -> void:
 					break
 		EndTurnReminder.ARMIES:
 			_open_realm_screen()
+		EndTurnReminder.JOBS:
+			_open_corps_window()
 
 
 func _end_turn_now() -> void:

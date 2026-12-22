@@ -146,7 +146,8 @@ func _add_group(group: Dictionary) -> void:
 	var is_open: bool = _open.get(key, group.has("general"))
 	var count := "%d đơn vị · %d/%d lính" % [squads.size(), soldiers, full]
 	if group.has("general"):
-		count = "%d/%d đơn vị · %d/%d lính" % [squads.size(), Army.corps_size(group.general), soldiers, full]
+		count = "%d/%d đơn vị · %d/%d lính · %s" % [squads.size(), Army.corps_size(group.general), soldiers, full,
+				GeneralJobs.NAMES[group.general.job]]
 	var header := _fold_button("%s %s" % ["▾" if is_open else "▸", group.title],
 			count, HEADER_COLOR, null, group.get("force"), group.get("place", ""), group.has("general"))
 	header.pressed.connect(_toggle.bind(key))

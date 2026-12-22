@@ -10,6 +10,7 @@ const RECRUIT := &"recruit"
 const ARMIES := &"armies"
 const POLICIES := &"policies"
 const RESEARCH := &"research"
+const JOBS := &"jobs"
 
 
 ## [{key, text, officer (POINTS only)}], in the order shown.
@@ -35,10 +36,22 @@ static func items(state: KingdomState) -> Array[Dictionary]:
 	if state.unlocks.is_open(Unlocks.POLICIES) and state.castle_turns == 0 and Policies.LIST.keys().any(func(id: StringName) -> bool:
 			return state.policies.check_enact(state, id) == Policies.Result.OK):
 		result.append({"key": POLICIES, "text": "Còn %d ô Quốc sách trống." % state.policies.free_slots(state)})
+	var resting := idle_generals(state)
+	if not resting.is_empty():
+		result.append({"key": JOBS, "text": "%d tướng ở nhà đang nghỉ, chưa có việc." % resting.size()})
 	if state.realm.active:
 		var waiting := state.realm.forces.filter(func(force: Realm.Force) -> bool: return not force.has_order()).size()
 		if waiting > 0:
 			result.append({"key": ARMIES, "text": "%d đạo quân đang chờ lệnh." % waiting})
+	return result
+
+
+## Ready generals at home whose job is rest and who have not fought this turn (GDD §50c).
+static func idle_generals(state: KingdomState) -> Array[General]:
+	var result: Array[General] = []
+	for general in state.generals.generals:
+		if general.job == GeneralJobs.REST and state.general_free(general):
+			result.append(general)
 	return result
 
 

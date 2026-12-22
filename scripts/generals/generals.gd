@@ -239,11 +239,12 @@ func get_upkeep() -> Dictionary[StringName, int]:
 ## End of a turn: wounds heal; a new candidate list every CANDIDATE_TURNS turns. Returns the
 ## generals that recovered this turn.
 ## `extra_healing` more turns of a wound heal each turn (the Y quán, GDD §8 M14e).
-func end_turn(max_stars: int, turn: int, extra_healing: int = 0) -> Array[General]:
+func end_turn(max_stars: int, turn: int, extra_healing: int = 0, resting: Array = []) -> Array[General]:
 	var healed: Array[General] = []
 	for general in generals:
 		if general.wounded_turns > 0:
-			general.wounded_turns = maxi(0, general.wounded_turns - 1 - extra_healing)
+			var rest := GeneralJobs.REST_HEALING if resting.has(general) else 0
+			general.wounded_turns = maxi(0, general.wounded_turns - 1 - extra_healing - rest)
 			if general.wounded_turns == 0:
 				healed.append(general)
 	if turn - candidates_turn >= CANDIDATE_TURNS:

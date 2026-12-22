@@ -29,7 +29,7 @@ func _build(content: VBoxContainer) -> void:
 		_party_box.add_theme_constant_override("v_separation", 6)
 		content.add_child(_party_box)
 		# To start with: every ready general (the commander first) and the garrison.
-		var ready := state.generals.generals.filter(func(g: General) -> bool: return g.is_ready())
+		var ready := state.generals.generals.filter(func(g: General) -> bool: return state.general_free(g))
 		ready.sort_custom(func(a: General, b: General) -> bool: return a == state.generals.commander and b != a)
 		_party.assign(ready)
 		_party.append(null)
@@ -94,9 +94,12 @@ func _fill_party() -> void:
 		elif leaders.has(general):
 			text += " (phó tướng)"
 		var button := _toggle(text, _party.has(general), _flip.bind(general))
-		button.disabled = not general.is_ready()
+		button.disabled = not state.general_free(general)
 		if button.disabled:
-			button.tooltip_text = general.away_text() if general.away else "Bị thương, còn %d lượt" % general.wounded_turns
+			button.tooltip_text = general.away_text() if general.away else "Bị thương, còn %d lượt" % general.wounded_turns \
+					if general.wounded_turns > 0 else "Lượt này đã ra trận"
+			if general.is_ready():
+				button.text += " (đã ra trận)"
 		_party_box.add_child(button)
 	_party_box.add_child(_toggle("Quân trấn thủ · %d đơn vị" % state.army.garrison().size(), _party.has(null),
 			_flip.bind(null)))
