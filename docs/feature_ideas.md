@@ -234,7 +234,16 @@ Giữ cốt lõi Đợt 8, không thêm hệ thống mới phải học. Mục t
 |---|---|---|
 | M25a | Gộp đơn vị thiếu quân cùng loại, nút Tự chia quân trấn thủ cho các tướng | đã merge (PR #96, GDD §51a) |
 | M25b | Trận pháp của bộ: 4 trận pháp tự nhận theo thành phần lính, gợi ý còn thiếu gì | đã merge (PR #97, GDD §51b) |
-| M25c | Quyết sách giữa trận lớn: tối đa 2 lần dừng với 2 lựa chọn; bỏ qua trận thì máy chọn | đã làm, chờ chơi thử (GDD §51c) |
+| M25c | Quyết sách giữa trận lớn: tối đa 2 lần dừng với 2 lựa chọn; bỏ qua trận thì máy chọn | đã merge (PR #98, GDD §51c) |
+
+## Đợt 10 (22/12/2026): Tướng địch
+
+Tham khảo Nobunaga's Ambition, Sengoku Rance: tướng địch bắt được, chiêu hàng được; gia tộc có tộc trưởng có tên (GDD §52).
+
+| Milestone | Nội dung | Ghi chú |
+|---|---|---|
+| M26a | Bắt sống tướng địch (gia tộc, Thiên hạ, cướp, phản loạn), ngục giam 3 người trong thành: chiêu hàng, thả, chém, đòi chuộc | đã làm, chờ chơi thử (GDD §52a) |
+| M26b | Tộc trưởng có tên, chân dung, thoại theo tính cách; xin quy thuận khi bị thôn tính | đã chốt (GDD §52b) |
 
 ### Để dành
 

@@ -1,12 +1,16 @@
 class_name CorpsWindow
 extends ModalWindow
-## "Giao quân" (GDD §50a, M24a): one column for the garrison and one per general at home, each
-## with its squads as icons. Drag an icon to another column (with the mouse, or hold it with a
+## "Giao quân" (GDD §50a, M24a): the garrison in a column on the left, one row per general at
+## home on the right (a list that scrolls, so up to seven generals fit; M26a), each with its squads
+## as icons. Drag an icon to another column (with the mouse, or hold it with a
 ## finger), or click icons to pick them and click a column to send them there; a double click picks
 ## every squad of that type in its column. A full corps takes what fits. Changes apply at once.
 
-const COLUMN_WIDTH := 236.0
-const COLUMN_HEIGHT := 430.0
+const GARRISON_WIDTH := 300.0
+const COLUMN_HEIGHT := 470.0
+## A general's row: portrait, then the info column (name, units, formation, jobs), then the tiles.
+const INFO_WIDTH := 250.0
+const ROW_MIN_HEIGHT := 96.0
 const TILE_SIZE := Vector2(68, 72)
 const ICON_SIZE := 34
 const HOLD_TIME := 0.22
@@ -19,6 +23,8 @@ var _state: KingdomState
 ## Picked squads (Army.Squad -> true).
 var _picked := {}
 var _columns_box: HBoxContainer
+var _garrison_holder: Control
+var _rows_box: VBoxContainer
 
 
 ## One squad's icon. Drag (mouse) or hold (finger) to move it; click picks it.
@@ -105,16 +111,24 @@ const FORMATION_COLOR := Color(0.62, 0.42, 0.06)
 func open(state: KingdomState) -> void:
 	_state = state
 	var body := build_frame("Giao quân", UiPalette.ACCENT, 0.9)
-	var hint := _label("Kéo biểu tượng sang cột khác, hoặc bấm chọn rồi bấm vào cột muốn chuyển tới. Thả lên đơn vị cùng loại để gộp. Mỗi tướng làm một việc mỗi lượt.", 13)
+	var hint := _label("Kéo biểu tượng sang ô khác, hoặc bấm chọn rồi bấm vào ô muốn chuyển tới. Thả lên đơn vị cùng loại để gộp. Mỗi tướng làm một việc mỗi lượt.", 13)
 	hint.add_theme_color_override("font_color", UiPalette.MUTED)
 	body.add_child(hint)
-	var scroll := ScrollContainer.new()
-	body.add_child(scroll)
-	flex(scroll, COLUMN_HEIGHT)
 	_columns_box = HBoxContainer.new()
 	_columns_box.add_theme_constant_override("separation", 8)
-	_columns_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_columns_box)
+	body.add_child(_columns_box)
+	flex(_columns_box, COLUMN_HEIGHT)
+	_garrison_holder = MarginContainer.new()
+	_garrison_holder.custom_minimum_size.x = GARRISON_WIDTH
+	_columns_box.add_child(_garrison_holder)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_columns_box.add_child(scroll)
+	_rows_box = VBoxContainer.new()
+	_rows_box.add_theme_constant_override("separation", 6)
+	_rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_rows_box)
 	add_action("Gộp đơn vị thiếu", _merge_short)
 	add_action("Tự chia", _auto_split)
 	_refresh()
@@ -243,20 +257,78 @@ func _refresh() -> void:
 	for squad in _picked.keys():
 		if not _state.army.squads.has(squad):
 			_picked.erase(squad)
-	for child in _columns_box.get_children():
-		_columns_box.remove_child(child)
-		child.queue_free()
-	_columns_box.add_child(_column(null))
-	for general in generals_shown():
-		_columns_box.add_child(_column(general))
+	for holder: Control in [_garrison_holder, _rows_box]:
+		for child in holder.get_children():
+			holder.remove_child(child)
+			child.queue_free()
+	_garrison_holder.add_child(_column(null))
+	var shown := generals_shown()
+	for general in shown:
+		_rows_box.add_child(_general_row(general))
+	if shown.is_empty():
+		var none := _label("Chưa có tướng nào ở nhà.", 14)
+		none.add_theme_color_override("font_color", UiPalette.MUTED)
+		_rows_box.add_child(none)
 
 
+## A general's corps as one row: portrait, info and jobs, then the squads (drop target).
+func _general_row(general: General) -> Column:
+	var column := Column.new()
+	column.window = self
+	column.general = general
+	column.theme_type_variation = &"InsetPanel"
+	column.custom_minimum_size.y = ROW_MIN_HEIGHT
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.mouse_filter = Control.MOUSE_FILTER_STOP
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(row)
+	var portrait := PortraitView.new()
+	portrait.setup(general, 0.5, _state.player_color)
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(portrait)
+	var info := VBoxContainer.new()
+	info.add_theme_constant_override("separation", 2)
+	info.custom_minimum_size.x = INFO_WIDTH
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(info)
+	var title := _label("%s %s" % [general.name, general.star_text()], 14, false)
+	title.clip_text = true
+	title.add_theme_color_override("font_color", general.name_color())
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info.add_child(title)
+	var soldiers := 0
+	for squad in _squads_of(general):
+		soldiers += squad.soldiers
+	var count_text := "%d/%d đơn vị · %d lính" % [_state.army.corps_of(general).size(), Army.corps_size(general), soldiers]
+	if general == _state.generals.commander:
+		count_text = "♛ " + count_text
+	var count := _label(count_text, 12, false)
+	count.add_theme_color_override("font_color", FULL_COLOR if not _state.army.has_room(general) else UiPalette.MUTED)
+	count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info.add_child(count)
+	_add_formation(info, general)
+	_add_jobs(info, general)
+	var tiles := HFlowContainer.new()
+	tiles.add_theme_constant_override("h_separation", 4)
+	tiles.add_theme_constant_override("v_separation", 4)
+	tiles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tiles.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(tiles)
+	for squad in _squads_of(general):
+		tiles.add_child(_tile(squad))
+	return column
+
+
+## The garrison's column.
 func _column(general: General) -> Column:
 	var column := Column.new()
 	column.window = self
 	column.general = general
 	column.theme_type_variation = &"InsetPanel"
-	column.custom_minimum_size.x = COLUMN_WIDTH
+	column.custom_minimum_size.x = GARRISON_WIDTH
 	column.mouse_filter = Control.MOUSE_FILTER_STOP
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
@@ -325,7 +397,7 @@ func _add_formation(box: VBoxContainer, general: General) -> void:
 		text = "Trận pháp %s: %s" % [CorpsFormation.NAMES[formation], CorpsFormation.describe(formation)]
 	else:
 		text = "Chưa có trận pháp."
-	var line := _label(text, 13)
+	var line := _label(text, 12)
 	line.add_theme_color_override("font_color", FORMATION_COLOR if formation != CorpsFormation.NONE else UiPalette.MUTED)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(line)
@@ -343,8 +415,8 @@ func _add_jobs(box: VBoxContainer, general: General) -> void:
 		button.button_pressed = general.job == job
 		button.focus_mode = Control.FOCUS_NONE
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.custom_minimum_size.y = 30
-		button.add_theme_font_size_override("font_size", 13)
+		button.custom_minimum_size.y = 26
+		button.add_theme_font_size_override("font_size", 12)
 		if general.job == job:
 			for part in ["font_pressed_color", "font_hover_pressed_color"]:
 				button.add_theme_color_override(part, JOB_COLOR)

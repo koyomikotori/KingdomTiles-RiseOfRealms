@@ -61,6 +61,7 @@ const PAGES := [
 		"Trong bảng Giao quân: thả một đơn vị lên đơn vị cùng loại đang thiếu quân để gộp; \"Gộp đơn vị thiếu\" gộp hết một lần, \"Tự chia\" đưa quân trấn thủ cho các tướng còn chỗ.",
 		"Bộ từ 3 đơn vị có trận pháp theo thành phần lính: Thiết kỵ (nửa bộ là kỵ binh, xung kích mạnh hơn), Vạn tiễn (nửa bộ bắn xa, bắn mạnh hơn), Thiết bích (nửa bộ là thương / đao thuẫn, phòng thủ tốt hơn), hoặc Tam tài (đủ tiền, trung, hậu quân, nhuệ khí cao hơn). Bảng Giao quân ghi trận pháp của từng bộ.",
 		"Trận lớn (đánh gia tộc, bị xâm lược, Thiên hạ) đôi khi dừng (tối đa 2 lần) để bạn chọn quyết sách: tướng ngã, kỵ binh địch vòng ra sau, tiền quân lung lay, quân địch sắp vỡ. Lệnh chưa chắc thành: cách liều mạnh hơn nhưng dễ hỏng hơn, hỏng thì quân ta mất chút nhuệ khí. Bỏ qua trận thì máy chọn thay (kém hơn một chút); có thể để máy luôn chọn trong Cài đặt.",
+		"Thắng trận mà tướng địch ngã thì đôi khi bắt sống được (cả tướng gia tộc, các nước, thủ lĩnh cướp, tướng phản loạn). Ngục trong thành giữ 3 người: mỗi lượt thử chiêu hàng một lần (tốn nửa giá chuộc, thành hay không vẫn mất), giam càng lâu càng dễ; tướng gia tộc / các nước còn có thể thả, đòi chuộc; ai cũng có thể chém.",
 		"Mưu sĩ giữ chức vụ trong triều để tăng kinh tế, ngoại giao, và tự dùng mưu kế trong trận: mưu kế mở màn dùng ngay lúc vào trận, mưu kế định kỳ thử mỗi 5 giây, mưu kế theo tình huống dùng khi điều kiện xảy ra (đơn vị ta vỡ, địch đổi hàng, tướng ta ngã…). Mưu sĩ cũng có nội tại riêng và cây kỹ năng ở tab Kỹ năng: 3 gốc Nội chính / Ngoại giao / Mưu lược, học thêm mưu kế ở nhánh Mưu kế.",
 		"# Trận đánh",
 		"Trận đánh diễn ra tự động. Bạn có thể tăng tốc, bỏ qua hoặc rút lui (giữ lại một phần quân).",
@@ -69,6 +70,7 @@ const PAGES := [
 	["Tướng sĩ", [
 		"# Tướng và mưu sĩ",
 		"Tab Tướng sĩ liệt kê tướng và mưu sĩ; bấm vào một người để mở Phủ tướng sĩ: danh sách mọi người bên trái (chấm đỏ = còn điểm hoặc đột phá được), ở giữa các tab Tổng quan / Kỹ năng / Trang bị, bên phải Giao việc (tổng tướng, chức vụ, quân sư, sa thải). Bấm tên khác trong danh sách hoặc phím ← / → để đổi người. Tướng sĩ càng nhiều sao càng giỏi và có hình, hào quang riêng.",
+		"Số tướng nuôi được bằng 1 + cấp thành (2 ở cấp 1, tối đa 7 ở cấp 6; Thiên hạ 12).",
 		"Lò rèn chế tạo trang bị; thắng trận cũng có thể nhặt được trang bị, kể cả đồ Huyền thoại có tên riêng.",
 		"# Đột phá",
 		"Tướng sĩ đã đạt cấp tối đa có thể đột phá để nâng thêm cấp và trần chỉ số. Cần tài nguyên và Bí kíp (thắng thảo phạt hoặc mua ở chợ đen).",

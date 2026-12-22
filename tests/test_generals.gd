@@ -78,9 +78,10 @@ func test_recruiting_pays_and_the_first_general_commands() -> void:
 	check_eq(state.generals.recruit(state.stockpile, 0), Generals.RecruitResult.OK, "Hired")
 	check_eq(state.stockpile.get_amount(&"food"), food - 30, "1★ costs 30 food")
 	check(state.generals.commander == first, "First general commands")
+	state.castle_level = 2
 	state.generals.add(state.generals.generate(1))
 	state.generals.add(state.generals.generate(1))
-	check_eq(state.generals.recruit(state.stockpile, 0), Generals.RecruitResult.NO_ROOM, "At most 3")
+	check_eq(state.generals.recruit(state.stockpile, 0), Generals.RecruitResult.NO_ROOM, "At most 1 + castle level")
 	var upkeep := state.get_army_upkeep()
 	check_eq(upkeep.get(&"food", 0), 6, "3 x 2 food upkeep")
 	var sources := state.get_income_breakdown()[&"food"].map(func(e: Dictionary) -> StringName: return e.source)

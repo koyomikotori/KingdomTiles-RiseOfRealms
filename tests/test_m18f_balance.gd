@@ -66,6 +66,7 @@ func test_every_town_of_ours_holds_five_squads() -> void:
 
 func test_a_general_stands_in_for_an_absent_commander() -> void:
 	var state := _state()
+	state.castle_level = 3
 	var commander := state.generals.generate(5)
 	state.generals.add(commander)
 	var low := state.generals.generate(2)

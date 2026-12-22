@@ -269,9 +269,18 @@ static func _army_items(state: KingdomState, report: Dictionary) -> Array[Dictio
 	return [_item(&"danger", "Thành chính nguy hiểm", danger, true), _item(&"anger", "Dân oán than", anger, true),
 			_item(&"uprising", "Thảo phạt", uprising, true), _item(&"dungeon", "Hầm ngục", dungeons, true),
 			_item(&"deserted", "Lính bỏ trốn", deserted, true), _item(&"morale", "Nhuệ khí tối đa", morale),
-			_item(&"bandits", "Đạo tặc", bandits),
+			_item(&"bandits", "Đạo tặc", bandits), _item(&"prison", "Ngục", _prison_lines(state)),
 			_item(&"replenished", "Bổ sung quân", replenished), _item(&"wounded", "Tướng sĩ bị thương", wounded),
 			_item(&"healed", "Vừa lành vết thương", healed), _item(&"candidates", "Ứng viên mới", candidates)]
+
+
+## Captives one may still try to win over this turn (GDD §52a, M26a).
+static func _prison_lines(state: KingdomState) -> Array[String]:
+	var lines: Array[String] = []
+	for captive in state.prison.captives:
+		if captive.tried_turn != state.turn:
+			lines.append("%s %s (%s)" % [captive.general.name, captive.general.star_text(), Prison.origin_text(state, captive)])
+	return lines
 
 
 static func _officers(state: KingdomState) -> Array[Officer]:

@@ -12,9 +12,15 @@ signal departed(general: General)
 
 enum RecruitResult { OK, NO_ROOM, CANNOT_AFFORD, GONE }
 
-const MAX_GENERALS := 3
-## The cap in this game: MAX_GENERALS, Realm.MAX_GENERALS in the realm phase (set by KingdomState).
-var max_generals := MAX_GENERALS
+## Generals the kingdom may keep: GENERALS_BASE + the castle level, at most MAX_GENERALS (7 at castle
+## level 6, M26a); Realm.MAX_GENERALS in the realm phase (set by KingdomState.sync_general_cap).
+const GENERALS_BASE := 1
+const MAX_GENERALS := 7
+var max_generals := GENERALS_BASE + 1
+
+
+static func cap_for(castle_level: int) -> int:
+	return mini(MAX_GENERALS, GENERALS_BASE + castle_level)
 const CANDIDATES := 3
 ## Turns between two new candidate lists.
 const CANDIDATE_TURNS := 5

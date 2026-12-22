@@ -85,6 +85,7 @@ const TEST_FILES := [
 	"res://tests/test_m25a_merge.gd",
 	"res://tests/test_m25b_formations.gd",
 	"res://tests/test_m25c_decisions.gd",
+	"res://tests/test_m26a_captives.gd",
 ]
 
 

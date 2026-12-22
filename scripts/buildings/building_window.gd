@@ -30,6 +30,9 @@ enum Action { NONE, UPGRADE, MOVE, DEMOLISH, CUSTOM, CANCEL_UPGRADE }
 
 const FORGE_TAB := "Rèn"
 const POLICY_TAB := "Quốc sách"
+## Captured enemy generals (GDD §52a, M26a).
+const PRISON_TAB := "Ngục"
+const PRISON_BUTTON_SIZE := Vector2(124, 40)
 const RESEARCH_TAB := "Nghiên cứu"
 
 var _state: KingdomState
@@ -46,6 +49,7 @@ var _upgrade_view: RequirementView
 var _upgrade_button: Button
 ## What CUSTOM does once confirmed (recruit, refresh, appoint, dismiss).
 var _recruit_box: VBoxContainer
+var _prison_box: VBoxContainer
 ## The castle's national policies (GDD §47d, M21d).
 var _policy_box: VBoxContainer
 ## The Học quán's techniques (GDD §47e, M21e).
@@ -100,6 +104,9 @@ func open(state: KingdomState, origin: Vector2i, start_tab: String = "") -> void
 		# Tabs that have not opened yet (Unlocks, M23d).
 		_tabs.set_tab_hidden(_tabs.get_tab_count() - 2, not state.unlocks.is_open(Unlocks.OFFICERS))
 		_tabs.set_tab_hidden(_tabs.get_tab_count() - 1, not state.unlocks.is_open(Unlocks.POLICIES))
+		_prison_box = _tab_box(PRISON_TAB)
+		state.prison.changed.connect(_refresh)
+		_tabs.set_tab_hidden(_tabs.get_tab_count() - 1, not state.unlocks.is_open(Unlocks.OFFICERS))
 	_tabs.tab_changed.connect(func(tab: int) -> void: tab_shown.emit(_tabs.get_tab_title(tab)))
 	for i in _tabs.get_tab_count():
 		if _tabs.get_tab_title(i) == start_tab:
@@ -241,6 +248,7 @@ func _refresh() -> void:
 		return
 	_refresh_generals()
 	_refresh_policies()
+	_refresh_prison()
 	_refresh_castle_upgrade()
 
 
@@ -337,6 +345,8 @@ func _fill_castle_gains(view: RequirementView, next: CastleLevelData) -> void:
 	view.gain("+1 chỗ cho mỗi loại công trình, +1 đội thợ")
 	view.gain("Công trình nâng được tới cấp %d" % next.level)
 	view.gain("Tuyển tướng và mưu sĩ tới %d sao" % next.level)
+	if not _state.realm.active and Generals.cap_for(next.level) > Generals.cap_for(next.level - 1):
+		view.gain("Nuôi tối đa %d tướng" % Generals.cap_for(next.level))
 	# M20a: the land tab's next-turn pieces and hold slot.
 	var preview := KingdomState.PREVIEW_CASTLE_LEVELS.find(next.level)
 	if preview >= 0:
@@ -752,6 +762,109 @@ func _ask_repeal(id: StringName) -> void:
 			view.note("Không hoàn lại chi phí ban hành."), POLICY_TAB, "Bãi bỏ", true)
 
 
+# --- Prison (castle only, GDD §52a, M26a) ---------------------------------------------------
+
+func _refresh_prison() -> void:
+	var prison := _state.prison
+	for child in _prison_box.get_children():
+		_prison_box.remove_child(child)
+		child.queue_free()
+	_prison_box.add_child(_muted("Tướng địch bị bắt sống: %d/%d. Mỗi lượt thử chiêu hàng mỗi người một lần." % [
+			prison.captives.size(), Prison.CAPACITY]))
+	if prison.captives.is_empty():
+		_prison_box.add_child(_muted("Ngục đang trống."))
+		return
+	for captive in prison.captives:
+		var general := captive.general
+		var buttons: Array = []
+		var recruit := _button("Chiêu hàng", _try_recruit.bind(captive))
+		var check := prison.check_recruit(_state, captive)
+		recruit.disabled = check != Prison.Result.OK
+		buttons.append(recruit)
+		if Prison.can_bargain(captive):
+			var bargain := prison.check_bargain(_state, captive) == Prison.Result.OK
+			var ransom := Prison.ransom(captive)
+			var release := _button("Thả", _ask_custom.bind("Thả %s về?" % general.name, _release.bind(captive),
+					func(view: RequirementView) -> void:
+						view.note("Quan hệ với %s +%d." % [Prison.origin_text(_state, captive), Prison.RELEASE_RELATION]), "Thả tù binh", "Thả"))
+			release.disabled = not bargain
+			buttons.append(release)
+			var ransom_button := _button("Đòi chuộc", _ask_custom.bind("Đòi chuộc %s?" % general.name, _ransom.bind(captive),
+					func(view: RequirementView) -> void:
+						view.amounts("Thu về:", ransom, true), "Đòi chuộc", "Đòi chuộc"))
+			ransom_button.disabled = not bargain
+			buttons.append(ransom_button)
+		var execute := _button("Chém", _ask_custom.bind("Chém %s?" % general.name, _execute.bind(captive),
+				_execute_lines.bind(captive), "Xử chém", "Chém", true))
+		buttons.append(execute)
+		for button: Button in buttons:
+			button.custom_minimum_size = PRISON_BUTTON_SIZE
+			button.size_flags_horizontal = Control.SIZE_FILL
+		var reason := ""
+		match check:
+			Prison.Result.TRIED:
+				reason = "Lượt này đã thử chiêu hàng."
+			Prison.Result.NO_ROOM:
+				reason = "Đã đủ %d tướng." % _state.generals.max_generals
+			Prison.Result.CANNOT_AFFORD:
+				reason = "Không đủ tài nguyên để chiêu hàng."
+		var text := "%s · %s · bị giam %d lượt" % [general.name + " " + general.star_text(),
+				Prison.origin_text(_state, captive), captive.turns_held(_state.turn)]
+		text += "\nVõ lực %d · Thống suất %d · Nội tại %s" % [general.might, general.command,
+				GeneralPassive.passive_name(general.passive)]
+		var row := _candidate_row(general, text, reason, [], Prison.recruit_cost(captive), {}, "Chiêu hàng:")
+		# Every captive's buttons on the same 2 × 2 grid of equal buttons, so the rows line up.
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 6)
+		grid.add_theme_constant_override("v_separation", 6)
+		grid.custom_minimum_size.x = PRISON_BUTTON_SIZE.x * 2 + 6
+		grid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		for button: Button in buttons:
+			grid.add_child(button)
+		row.add_child(grid)
+		_prison_box.add_child(row)
+
+
+func _execute_lines(view: RequirementView, captive: Prison.Captive) -> void:
+	match captive.kind:
+		Prison.CLAN:
+			view.note("Quan hệ với %s %d, các gia tộc khác %d; quân của họ mất nhuệ khí tới khi có tướng mới." % [
+					Prison.origin_text(_state, captive), Prison.EXECUTE_RELATION, Prison.EXECUTE_OTHERS])
+		Prison.NATION:
+			view.note("Quan hệ với %s %d." % [Prison.origin_text(_state, captive), Prison.EXECUTE_RELATION])
+		Prison.BANDITS:
+			view.note("Đạo tặc yếu đi và ít cướp phá trong %d lượt." % EventBattles.BANDIT_WIN_TURNS)
+
+
+func _try_recruit(captive: Prison.Captive) -> void:
+	var name := captive.general.name
+	if _state.prison.try_recruit(_state, captive):
+		set_status("%s đã quy hàng!" % name)
+		Sfx.play(&"level_up")
+	else:
+		set_status("%s không chịu quy hàng." % name, false)
+
+
+func _release(captive: Prison.Captive) -> void:
+	var name := captive.general.name
+	if _state.prison.release(_state, captive):
+		set_status("Đã thả %s." % name)
+
+
+func _ransom(captive: Prison.Captive) -> void:
+	var name := captive.general.name
+	if _state.prison.take_ransom(_state, captive):
+		set_status("Đã nhận tiền chuộc %s." % name)
+		Sfx.play(&"coins")
+
+
+func _execute(captive: Prison.Captive) -> void:
+	var name := captive.general.name
+	if _state.prison.execute(_state, captive):
+		set_status("Đã xử chém %s." % name)
+
+
 # --- Generals (castle only) ---------------------------------------------------------------
 
 func _refresh_generals() -> void:
@@ -817,7 +930,8 @@ func _general_row(general: General, extra: String, buttons: Array, cost: Diction
 ## Portrait, then the text and a muted line, then the buttons.
 ## `cost` / `upkeep` show as resource chips (green or red by the stockpile) under the text.
 func _candidate_row(officer: Officer, text: String, extra: String, buttons: Array,
-		cost: Dictionary[StringName, int] = {}, upkeep: Dictionary[StringName, int] = {}) -> Control:
+		cost: Dictionary[StringName, int] = {}, upkeep: Dictionary[StringName, int] = {},
+		cost_caption := "Giá:") -> Control:
 	var portrait := PortraitView.new()
 	portrait.setup(officer, CANDIDATE_PORTRAIT_SCALE)
 	var column := VBoxContainer.new()
@@ -828,7 +942,7 @@ func _candidate_row(officer: Officer, text: String, extra: String, buttons: Arra
 	column.add_child(_muted(LifeWish.line(officer)))
 	if not cost.is_empty():
 		var view := RequirementView.new()
-		view.costs(cost, _state.stockpile, "Giá:")
+		view.costs(cost, _state.stockpile, cost_caption)
 		view.amounts("Nuôi mỗi lượt:", upkeep)
 		column.add_child(view)
 	if extra != "":

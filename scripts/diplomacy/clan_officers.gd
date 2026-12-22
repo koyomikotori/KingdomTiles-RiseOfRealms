@@ -140,13 +140,29 @@ func lead(side: BattleSide, clan_id: StringName, wars: Wars, level: int) -> void
 ## After a battle the clan fought on `side`: a fallen general may die, else is wounded; a beaten
 ## advisor may be wounded. Returns {"general": {"name", "fate"}, "advisor": {"name", "fate"}}
 ## with fate &"none" | &"dead" | &"wounded" (name "" when they did not fight).
-func after_battle(record: BattleRecord, side: int, clan_id: StringName) -> Dictionary:
+## `prison` (M26a): a general fallen in a battle we won may be captured (Prison.roll_fate).
+func after_battle(record: BattleRecord, side: int, clan_id: StringName, prison: Prison = null,
+		turn: int = 0) -> Dictionary:
 	var battle_side := record.sides[side]
 	var s := staff(clan_id)
 	var result := {"general": {"name": "", "fate": &"none"}, "advisor": {"name": "", "fate": &"none"}}
 	if s.general != null and battle_side.general_name == s.general.name:
 		result.general.name = s.general.name
-		if battle_side.general_fallen:
+		if battle_side.general_fallen and prison != null and record.winner != side:
+			var fate := prison.roll_fate()
+			if fate == &"captured" and prison.capture(s.general,
+					Prison.BANDITS if clan_id == BANDITS else Prison.CLAN, &"" if clan_id == BANDITS else clan_id, turn):
+				result.general.fate = &"captured"
+				s.general = null
+				s.vacancy = VACANCY_TURNS
+			elif fate == &"dead":
+				result.general.fate = &"dead"
+				s.general = null
+				s.vacancy = VACANCY_TURNS
+			else:
+				result.general.fate = &"wounded"
+				s.general.wounded_turns = Generals.WOUND_TURNS
+		elif battle_side.general_fallen:
 			if rng.randf() < Generals.DEATH_CHANCE:
 				result.general.fate = &"dead"
 				s.general = null
