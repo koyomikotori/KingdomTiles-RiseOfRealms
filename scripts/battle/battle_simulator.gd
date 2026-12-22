@@ -23,6 +23,8 @@ extends RefCounted
 const TICK := 0.1
 const SNAPSHOT_INTERVAL := 0.5
 const GUN_TIME := 0.5
+## A second gun volley (Tinh binh, M27b) follows the first after this long.
+const EXTRA_GUN_DELAY := 1.0
 const FIRST_ARROW_TIME := 1.5
 const CONTACT_TIME := 3.0
 const TIME_LIMIT := 120.0
@@ -120,7 +122,8 @@ func _init(attacker: BattleSide, defender: BattleSide, seed_value: int) -> void:
 	record = BattleRecord.new(attacker, defender)
 	for side in _sides:
 		for unit in side.units:
-			unit.next_volley_at = FIRST_ARROW_TIME
+			unit.next_volley_at = 0.0 if unit.opening_volley else FIRST_ARROW_TIME
+			unit.next_gun_at = GUN_TIME
 	_snapshot()
 	if attacker.alive_total() == 0 or defender.alive_total() == 0:
 		var winner := BattleRecord.ATTACKER if defender.alive_total() == 0 else BattleRecord.DEFENDER
@@ -160,7 +163,7 @@ func step() -> void:
 			var drop := _sides[s].enemy_morale_drop
 			if drop > 0.0:
 				for unit in _sides[1 - s].units:
-					if not unit.data.steadfast:
+					if not unit.is_steadfast():
 						unit.morale = maxf(MIN_START_MORALE, unit.morale - drop)
 		# Resting brings morale back to where the battle began, stratagems included (M20c).
 		for side in _sides:
@@ -273,7 +276,7 @@ func flank(side: int) -> int:
 	for i in sent:
 		var unit := _sides[side].units[i]
 		unit.has_flanked = true
-		unit.flank_at = maxf(time, CONTACT_TIME) + maxf(MIN_FLANK_TIME, FLANK_TIME - _sides[side].flank_time_cut)
+		unit.flank_at = maxf(time, CONTACT_TIME) + maxf(MIN_FLANK_TIME, FLANK_TIME - _sides[side].flank_time_cut - unit.flank_cut)
 		record.events.append({"time": time, "type": &"flank", "side": side, "unit": i})
 	if not sent.is_empty():
 		_moved[side] = true
@@ -335,7 +338,7 @@ func use_skill(side: int) -> bool:
 			var enemy := _sides[1 - side]
 			var front := enemy.front_row()
 			for unit in enemy.units:
-				if unit.is_active() and not unit.is_flanking() and unit.row == front and not unit.data.steadfast:
+				if unit.is_active() and not unit.is_flanking() and unit.row == front and not unit.is_steadfast():
 					unit.morale -= amount
 		GeneralSkill.RALLY:
 			for unit in battle_side.units:
@@ -528,7 +531,7 @@ func _apply_decision(s: int, situation: StringName, choice: int, power: float, a
 	if not success:
 		# The order goes wrong: nothing gained, the ranks waver.
 		for unit in ours.units:
-			if unit.is_active() and not unit.data.steadfast:
+			if unit.is_active() and not unit.is_steadfast():
 				unit.morale = maxf(MIN_START_MORALE, unit.morale - BattleDecision.FAIL_MORALE)
 		return
 	match [situation, choice]:
@@ -555,7 +558,7 @@ func _apply_decision(s: int, situation: StringName, choice: int, power: float, a
 			for unit in enemy.units:
 				if unit.is_active() and unit.is_flanking():
 					unit.soldiers = maxf(0.0, unit.soldiers - unit.soldiers * share)
-					if not unit.data.steadfast:
+					if not unit.is_steadfast():
 						unit.morale = maxf(0.0, unit.morale - BattleDecision.FOCUS_MORALE * power)
 		[BattleDecision.ENEMY_BREAKING, 0]:
 			for unit in ours.units:
@@ -563,7 +566,7 @@ func _apply_decision(s: int, situation: StringName, choice: int, power: float, a
 					_timed_bonus(unit, &"attack", BattleDecision.PURSUE_ATTACK * power, BattleDecision.EFFECT_TIME)
 		[BattleDecision.ENEMY_BREAKING, 1]:
 			for unit in enemy.units:
-				if unit.is_active() and not unit.data.steadfast:
+				if unit.is_active() and not unit.is_steadfast():
 					unit.morale = maxf(0.0, unit.morale - BattleDecision.PRESS_MORALE * power)
 		[BattleDecision.GENERAL_FALLEN, 0]:
 			for unit in ours.units:
@@ -573,7 +576,7 @@ func _apply_decision(s: int, situation: StringName, choice: int, power: float, a
 			for unit in ours.units:
 				if unit.is_active():
 					_timed_bonus(unit, &"attack", BattleDecision.REVENGE_ATTACK * power, BattleDecision.EFFECT_TIME)
-					if not unit.data.steadfast:
+					if not unit.is_steadfast():
 						unit.morale = maxf(MIN_START_MORALE, unit.morale - BattleDecision.REVENGE_MORALE)
 
 
@@ -684,12 +687,14 @@ func _use_stratagem(s: int, stratagem: StratagemData, chained: bool = false) -> 
 		power += side.situation_power
 	var on_enemy := stratagem.targets_enemy()
 	for unit in targets:
+		if on_enemy and unit.fire_immune and stratagem.stratagem_id == Advisors.FIRE_ATTACK:
+			continue  # Thuẫn tường (M27b)
 		var loss := (stratagem.soldier_loss_base + stratagem.soldier_loss_per_point * points) * power
 		var before := unit.soldiers
 		unit.soldiers = maxf(0.0, unit.soldiers * (1.0 - minf(0.9, loss)))
 		if on_enemy:
 			side.stratagem_kills += before - unit.soldiers
-		if not (on_enemy and unit.data.steadfast):  # Tĩnh tâm (M16f)
+		if not (on_enemy and unit.is_steadfast()):  # Tĩnh tâm (M16f)
 			unit.morale += (stratagem.morale_base + stratagem.morale_per_point * points) * power
 		unit.attack_mult += (stratagem.attack_base + stratagem.attack_per_point * points) * power
 		unit.defense_mult += (stratagem.defense_base + stratagem.defense_per_point * points) * power
@@ -735,12 +740,15 @@ func _fire_guns(s: int) -> void:
 		return
 	for i in _sides[s].units.size():
 		var unit := _sides[s].units[i]
-		if unit.is_active() and unit.data.attack_kind == UnitData.AttackKind.GUN and not unit.has_fired:
+		if unit.is_active() and unit.data.attack_kind == UnitData.AttackKind.GUN and unit.gun_shots > 0 \
+				and time + 0.0001 >= unit.next_gun_at and not (unit.has_fired and _is_in_melee(s, unit)):
 			unit.has_fired = true
+			unit.gun_shots -= 1
+			unit.next_gun_at = time + EXTRA_GUN_DELAY
 			_ranged_attack(s, unit, GUN_FACTOR, unit.data.volley_all_rows)
 			record.events.append({"time": time, "type": &"gun_volley", "side": s, "unit": i,
 					"all_rows": unit.data.volley_all_rows})
-			if unit.data.melee_after_volley:
+			if unit.data.melee_after_volley and unit.gun_shots <= 0:
 				unit.row = UnitData.Row.FRONT
 
 
@@ -751,7 +759,8 @@ func _fire_arrows(s: int) -> void:
 			continue
 		if time + 0.0001 < unit.next_volley_at or _is_in_melee(s, unit):
 			continue
-		unit.next_volley_at += unit.data.reload_time
+		unit.next_volley_at = maxf(unit.next_volley_at, FIRST_ARROW_TIME if unit.volleys == 0 else 0.0) \
+				+ unit.data.reload_time * maxf(0.3, 1.0 - unit.reload_cut)
 		_ranged_attack(s, unit, ARROW_FACTOR, true)
 		unit.volleys += 1
 		record.events.append({"time": time, "type": &"arrow_volley", "side": s, "unit": i})
@@ -761,24 +770,30 @@ func _fire_arrows(s: int) -> void:
 
 ## Arrows rain on every row; bullets hit the front row. Damage within a row is split by soldiers.
 func _ranged_attack(s: int, source: BattleSide.Unit, factor: float, spread_over_rows: bool) -> void:
-	factor *= shooting_factor(s, source.data)
+	factor *= shooting_factor(s, source.data, source) * source.shot_mult
 	var targets := _pick_targets(1 - s, spread_over_rows)
 	for target_index in targets:
 		var target := _sides[1 - s].units[target_index]
 		var armor := target.data.armor * target.defense_mult * (1.0 - minf(0.9, source.data.armor_pierce + source.pierce_bonus))
 		var ratio := _ratio(source.range_attack(), armor)
-		_hit(1 - s, target_index, source, source.alive() * source.data.damage_per_soldier * ratio * factor * targets[target_index],
-				&"ranged")
+		var cut := 1.0 - minf(0.9, target.ranged_cut)
+		_hit(1 - s, target_index, source, source.alive() * source.data.damage_per_soldier * ratio * factor * cut
+				* targets[target_index], &"ranged")
+		if source.shot_morale > 0.0 and not target.is_steadfast():
+			target.morale -= source.shot_morale
 
 
 ## What the field and the weather do to side `s`'s shooting with `data` (M21b, BattleField).
-func shooting_factor(s: int, data: UnitData) -> float:
+func shooting_factor(s: int, data: UnitData, unit: BattleSide.Unit = null) -> float:
 	var factor := 1.0
+	var weatherproof := unit != null and unit.weatherproof
 	var gun := data.attack_kind == UnitData.AttackKind.GUN
 	if record.terrain == BattleField.Terrain.FOREST and not gun:
 		factor *= BattleField.FOREST_ARROWS
 	elif record.terrain == BattleField.Terrain.HILL and s == BattleRecord.DEFENDER:
 		factor *= BattleField.HILL_SHOOTING
+	if weatherproof:  # Liên nỏ (M27b)
+		return factor
 	match record.weather:
 		BattleField.Weather.RAIN:
 			factor *= BattleField.RAIN_GUNS if gun else BattleField.RAIN_ARROWS
@@ -855,7 +870,7 @@ func _target_info(side: int, targets: Dictionary) -> Dictionary:
 		info.shares.append(targets[target_index])
 		info.defenses.append(target.melee_defense() * ground)
 		info.cavalry.append(target.data.is_cavalry)
-		info.resists.append(target.data.charge_resist)
+		info.resists.append(minf(0.95, target.data.charge_resist + target.charge_resist_bonus))
 	return info
 
 
@@ -877,7 +892,7 @@ func _strike(s: int, i: int, unit: BattleSide.Unit, targets: Dictionary) -> void
 	var alive := unit.alive() * (SWAP_PENALTY if unit.is_moving() else 1.0)
 	var base_attack := unit.melee_attack()
 	var pierce := 1.0 - unit.defense_pierce
-	var charge_attack := unit.data.charge_attack * unit.charge_mult
+	var charge_attack := (unit.data.charge_attack + unit.charge_flat) * unit.charge_mult
 	if unit.data.is_cavalry:
 		charge_attack *= cavalry_charge_factor()
 	if charging and flanking:
@@ -891,13 +906,19 @@ func _strike(s: int, i: int, unit: BattleSide.Unit, targets: Dictionary) -> void
 		var defense: float = targets.defenses[t] * pierce
 		var attack := base_attack
 		if targets.cavalry[t]:
-			attack *= 1.0 + unit.data.charge_resist
+			attack *= 1.0 + unit.data.charge_resist + unit.cavalry_bonus
 		var casualties := alive * _ratio(attack, defense) * MELEE_RATE * TICK
 		_sides[1 - s].units[ids[t]].last_melee = time
 		_hit(1 - s, ids[t], unit, casualties * per_soldier * targets.shares[t])
 		if charging:
-			var shock: float = alive * _ratio(charge_attack, defense) * CHARGE_FACTOR * (1.0 - targets.resists[t])
+			var resist: float = 0.0 if unit.unblockable else targets.resists[t]
+			var shock: float = alive * _ratio(charge_attack, defense) * CHARGE_FACTOR * (1.0 - resist)
 			_hit(1 - s, ids[t], unit, shock * per_soldier * targets.shares[t], &"charge")
+			# Trọng kỵ / Khinh kỵ (M27b): the blow shakes them.
+			var shaken := unit.charge_morale + (unit.flank_shock if flanking else 0.0)
+			var target := _sides[1 - s].units[ids[t]]
+			if shaken > 0.0 and not target.is_steadfast():
+				target.morale -= shaken
 
 
 ## The enemy's rear row, for riders that went round: {unit_index: share} by soldiers.
@@ -984,13 +1005,30 @@ func _update_morale(s: int, i: int) -> void:
 		if time >= unit.hold_until:
 			unit.morale -= (quarters_lost - unit.morale_steps) * MORALE_LOSS_PER_QUARTER
 		unit.morale_steps = quarters_lost
-	if unit.alive() > 0 and unit.morale <= 0.0 and not unit.unbreakable:
+	if unit.alive() > 0 and unit.morale <= 0.0 and not unit.unbreakable and time >= unit.unbreakable_until:
 		unit.broken = true
 		record.events.append({"time": time, "type": &"broken", "side": s, "unit": i})
+		_enemy_broke(1 - s)
+
+
+## M27b: an enemy unit of side `s`'s foe broke: Cuồng chiến / La hán gain morale, Đột trận lifts
+## its whole front row.
+func _enemy_broke(s: int) -> void:
+	var side := _sides[s]
+	var front := side.front_row()
+	var lift := 0.0
+	for unit in side.units:
+		if unit.is_active():
+			unit.morale += unit.rout_morale
+			lift += unit.rout_front_morale
+	if lift > 0.0:
+		for unit in side.units:
+			if unit.is_active() and unit.row == front and not unit.is_flanking():
+				unit.morale += lift
 
 
 ## The commander falls once their bodyguard breaks or dies: every other unit of the side loses
-## Generals.FALL_MORALE_LOSS morale (GDD §8, M11d); steadfast units (Tĩnh tâm, M16f) lose none.
+## Generals.FALL_MORALE_LOSS morale (GDD §8, M11d); steadfast units (Tĩnh tâm, Kiên giáp, M16f) lose none.
 func _check_general(s: int) -> void:
 	var side := _sides[s]
 	if side.general_fallen:
@@ -1001,7 +1039,7 @@ func _check_general(s: int) -> void:
 			side.general_fallen = true
 			record.events.append({"time": time, "type": &"general_fallen", "side": s, "unit": i})
 			for other in side.units:
-				if other != unit and other.is_active() and not other.data.steadfast:
+				if other != unit and other.is_active() and not other.is_steadfast():
 					other.morale -= Generals.FALL_MORALE_LOSS * side.fall_loss_mult
 			return
 

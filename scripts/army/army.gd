@@ -22,6 +22,10 @@ class Squad:
 	var general: General = null
 	## The saved corps (an index in the generals list) until link_corps; -1 = none.
 	var corps_index := -1
+	## The veteran trait path chosen at Tinh nhuệ (UnitTraits, M27b); NONE = not chosen.
+	var trait_path := UnitTraits.NONE
+	## The realm army (Realm.Force) it marches with, or null; set by Realm, not saved.
+	var force: RefCounted = null
 
 	func _init(p_unit_id: StringName, p_soldiers: int, p_xp: float = 0.0) -> void:
 		unit_id = p_unit_id
@@ -30,6 +34,12 @@ class Squad:
 
 	func level() -> int:
 		return Experience.squad_level(xp)
+
+	## Whose honors it fights under (M27b): the general of its realm army, else of its corps.
+	func leader() -> General:
+		if force != null and force.get("general") != null:
+			return force.get("general")
+		return general
 
 
 var squads: Array[Squad] = []
@@ -106,6 +116,11 @@ func merge(into: Squad, from: Squad, full: int) -> int:
 		return 0
 	var moved := mini(from.soldiers, full - into.soldiers)
 	var total := into.soldiers + moved
+	# M27b: the bigger squad's trait path stays.
+	if from.soldiers > into.soldiers and from.trait_path != UnitTraits.NONE:
+		into.trait_path = from.trait_path
+	elif into.trait_path == UnitTraits.NONE:
+		into.trait_path = from.trait_path
 	into.xp = (into.xp * into.soldiers + from.xp * moved) / total
 	into.soldiers = total
 	from.soldiers -= moved
@@ -208,7 +223,8 @@ func to_save(generals: Array[General] = []) -> Array:
 	var result: Array = []
 	for squad in squads:
 		result.append({"unit": String(squad.unit_id), "soldiers": squad.soldiers, "xp": squad.xp, "away": squad.away,
-				"row": squad.row, "corps": generals.find(squad.general) if squad.general != null else -1})
+				"row": squad.row, "corps": generals.find(squad.general) if squad.general != null else -1,
+				"trait": squad.trait_path})
 	return result
 
 
@@ -221,4 +237,5 @@ func load_save(data: Array, units: Dictionary[StringName, UnitData]) -> void:
 			squads.back().away = bool(entry.get("away", false))
 			squads.back().row = clampi(int(entry.get("row", -1)), -1, UnitData.Row.BACK)
 			squads.back().corps_index = int(entry.get("corps", -1))
+			squads.back().trait_path = int(entry.get("trait", UnitTraits.NONE))
 	changed.emit()

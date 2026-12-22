@@ -17,6 +17,8 @@ var open_button: Button
 ## "Giao quân cho tướng", shown while the kingdom has generals.
 var corps_button: Button
 signal disband_requested(squad: Army.Squad)
+## M27b: open a squad's veteran trait paths (pick one at Tinh nhuệ).
+signal trait_requested(squad: Army.Squad)
 
 const HEADER_COLOR := UiPalette.HEADER
 const WARNING_COLOR := UiPalette.WARNING
@@ -175,7 +177,8 @@ func _add_type(group_key: String, unit: UnitData, squads: Array[Army.Squad]) -> 
 		soldiers += squad.soldiers
 	var full := unit.squad_size * squads.size()
 	var is_open: bool = _open.get(key, false)
-	var button := _fold_button("%s %s" % ["▾" if is_open else "▸", unit.display_name],
+	var pending := squads.any(func(squad: Army.Squad) -> bool: return UnitTraits.is_pending(squad, unit))
+	var button := _fold_button("%s %s%s" % ["▾" if is_open else "▸", "! " if pending else "", unit.display_name],
 			"×%d · %d/%d" % [squads.size(), soldiers, full], unit.tier_color(false), unit)
 	button.pressed.connect(_toggle.bind(key))
 	button.tooltip_text = "%s: %d đơn vị, %d/%d lính. Bấm để %s." % [unit.display_name, squads.size(), soldiers, full,
@@ -206,6 +209,19 @@ func _squad_row(unit: UnitData, squad: Army.Squad, at_home: bool) -> HBoxContain
 	label.add_theme_color_override("font_color", WARNING_COLOR if squad.soldiers < unit.squad_size else UiPalette.TEXT)
 	info.add_child(label)
 	info.add_child(_bar(Experience.squad_progress(squad.xp), XP_COLOR))
+	# M27b: the veteran trait, or "!" to pick one.
+	var path := UnitTraits.path_name(squad, unit)
+	if UnitTraits.is_pending(squad, unit) or path != "":
+		var trait_button := Button.new()
+		trait_button.flat = path != ""
+		trait_button.text = "! Chọn đặc tính" if path == "" else "%s (%d/3)" % [path, UnitTraits.steps(squad)]
+		trait_button.focus_mode = Control.FOCUS_NONE
+		trait_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		trait_button.add_theme_font_size_override("font_size", 12)
+		if path == "":
+			trait_button.add_theme_color_override("font_color", UiPalette.ACCENT)
+		trait_button.pressed.connect(func() -> void: trait_requested.emit(squad))
+		info.add_child(trait_button)
 	if at_home:
 		var button := Button.new()
 		button.text = "Giải tán"

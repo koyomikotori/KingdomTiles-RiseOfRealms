@@ -60,6 +60,7 @@ static func apply_to_army(army: Army, record: BattleRecord, side: int, lose_ever
 	var casualties: Dictionary[StringName, int] = {}
 	var scattered: Dictionary[StringName, int] = {}
 	var retreat_losses: Dictionary[StringName, int] = {}
+	var corps := Honors.corps_in(record, side)
 	for unit in record.sides[side].units:
 		if unit.ally != null or unit.is_general_guard or unit.deputy != null:
 			continue
@@ -75,4 +76,5 @@ static func apply_to_army(army: Army, record: BattleRecord, side: int, lose_ever
 			army.set_soldiers(unit.squad, keep)
 			if keep > 0:
 				army.add_xp(unit.squad, Experience.squad_battle_xp(unit.kills, won))
-	return {"casualties": casualties, "scattered": scattered, "retreat_losses": retreat_losses}
+	return {"casualties": casualties, "scattered": scattered, "retreat_losses": retreat_losses,
+			"honors": Honors.after_battle(army, corps, won)}
