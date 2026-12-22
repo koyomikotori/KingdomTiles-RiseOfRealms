@@ -223,7 +223,7 @@ Tham khảo Sengoku Rance. Đã chốt: quân gắn với tướng, lính từ q
 | Milestone | Nội dung | Ghi chú |
 |---|---|---|
 | M24a | Bộ của tướng: mỗi tướng cầm 3–6 đơn vị (sao, Thống suất), quân trấn thủ, đi đánh chọn nhiều bộ, thảo phạt / hầm ngục / đạo quân chọn theo tướng | đã làm, chờ chơi thử (GDD §50a) |
-| M24b | Quân dự bị: doanh trại luyện dân thành lính, bù quân và tuyển từ dự bị | đã chốt (GDD §50b) |
+| M24b | Quân dự bị: doanh trại luyện dân thành lính, bù quân và tuyển từ dự bị | đã làm, chờ chơi thử (GDD §50b) |
 | M24c | Mỗi tướng một việc mỗi lượt: ra trận, luyện quân, mộ binh, tuần thành, tỉ thí, nghỉ | đã chốt (GDD §50c) |
 
 ### Để dành
