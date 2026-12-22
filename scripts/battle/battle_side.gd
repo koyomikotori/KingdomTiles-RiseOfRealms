@@ -71,6 +71,31 @@ class Unit:
 	## Bách bộ xuyên dương adds this share of armor pierce to its shots.
 	var unbreakable := false
 	var pierce_bonus := 0.0
+	## Veteran traits (UnitTraits, M27b).
+	var charge_flat := 0.0
+	var charge_resist_bonus := 0.0
+	var cavalry_bonus := 0.0
+	var rout_morale := 0.0
+	var rout_front_morale := 0.0
+	var steady := false
+	var ranged_cut := 0.0
+	var fire_immune := false
+	var flank_cut := 0.0
+	var flank_shock := 0.0
+	var charge_morale := 0.0
+	var shot_mult := 1.0
+	var reload_cut := 0.0
+	var opening_volley := false
+	var weatherproof := false
+	var shot_morale := 0.0
+	## Gun volleys left and when the next may fire (a second one with Tinh binh).
+	var gun_shots := 1
+	var next_gun_at := 0.0
+	var extra_volleys := 0
+	var unblockable := false
+	var stay_back := false
+	## Cannot break before this battle time (Kim cương).
+	var unbreakable_until := 0.0
 
 	func _init(p_data: UnitData, count: int, p_squad: Army.Squad) -> void:
 		data = p_data
@@ -91,6 +116,15 @@ class Unit:
 				attack_bonus = bonus
 			defense_bonus = bonus
 			morale += bonus
+			# M27b: the general's corps honors, then the squad's veteran traits.
+			var honor := Honors.level(squad.leader())
+			morale += Honors.MORALE[honor]
+			if honor >= Honors.WINS.size():
+				attack_bonus += Honors.TOP_BONUS
+				defense_bonus += Honors.TOP_BONUS
+				if p_data.is_ranged():
+					range_bonus += Honors.TOP_BONUS
+			UnitTraits.apply(self, squad)
 
 	func melee_attack() -> float:
 		return (data.melee_attack + attack_bonus) * attack_mult
@@ -126,8 +160,14 @@ class Unit:
 	## archers after their last volley.
 	func has_closed_in() -> bool:
 		if data.melee_after_volley:
-			return has_fired
-		return data.charge_after_volleys > 0 and volleys >= data.charge_after_volleys
+			return has_fired and gun_shots <= 0
+		return not stay_back and data.charge_after_volleys > 0 \
+				and volleys >= data.charge_after_volleys + extra_volleys
+
+	## Keeps its morale when its general falls and against the enemy's stratagems (Tĩnh tâm, Kiên
+	## giáp).
+	func is_steadfast() -> bool:
+		return data.steadfast or steady
 
 
 var display_name: String

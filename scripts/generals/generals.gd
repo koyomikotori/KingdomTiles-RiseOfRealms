@@ -177,6 +177,7 @@ func add(general: General, announce := true) -> bool:
 ## `announce` false (sent away as a hostage, M27a): no `departed`.
 func dismiss(general: General, announce := true) -> void:
 	generals.erase(general)
+	Honors.clear(general)
 	if commander == general:
 		commander = null
 	changed.emit()

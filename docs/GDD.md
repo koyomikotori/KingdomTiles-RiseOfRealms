@@ -2125,9 +2125,9 @@ Thứ tự đã chốt (người chơi đưa con tin / cống nạp lên đầu)
 | M27f | Bộ trang bị |
 | M27g | Ngày đêm + lễ hội |
 
-Đã chốt cho M27b: chiến công gắn với bộ của tướng (tên hiệu theo thành phần lính, +nhuệ khí cả bộ; mất khi tướng tử trận / rời đi hoặc bộ bị diệt sạch); đơn vị lên Tinh nhuệ chọn 1 trong 2 đặc tính theo loại lính (dấu chấm than ở tab quân); gộp hay bổ sung lính làm tụt cấp vẫn giữ đặc tính (gộp thì giữ đặc tính của đơn vị đông lính hơn).
+Đã chốt cho M27b (chi tiết ở §53b): chiến công gắn với bộ của tướng (tên hiệu theo thành phần lính, +nhuệ khí cả bộ; mất khi tướng tử trận / rời đi hoặc bộ bị diệt sạch); đơn vị lên Tinh nhuệ chọn 1 trong 2 đặc tính theo loại lính (dấu chấm than ở tab quân); gộp hay bổ sung lính làm tụt cấp vẫn giữ đặc tính (gộp thì giữ đặc tính của đơn vị đông lính hơn).
 
-### 53a. Con tin và cống nạp (M27a) — đã làm, chờ chơi thử
+### 53a. Con tin và cống nạp (M27a) — đã merge (PR #101)
 
 Ta đòi gia tộc yếu cống nạp (M18c, `Tribute`):
 - Họ chịu nộp thì hàng không đến ngay mà vào cuối lượt (`Hostages.promised`).
@@ -2150,4 +2150,32 @@ Gia tộc mạnh đòi ta cống nạp (sự kiện `tribute_demand`), họ ch�
 - Mỗi lần bấm kết thúc lượt có nhắc "X vẫn đang làm con tin ở Y" (bảng nhắc việc), hộp thoại tuyên chiến cảnh báo con tin sẽ bị giết.
 - Ta tuyên chiến với gia tộc đang giữ con tin: con tin bị giết (báo trong tin quan trọng).
 - Gia tộc đó bị thôn tính (bởi ta hay gia tộc khác): con tin về nhà ngay nếu còn chỗ, không thì được thả tự do, đón về miễn phí ở tab Ngục.
+
+### 53b. Chiến công của bộ và đặc tính lão luyện (M27b) — đã làm, chờ chơi thử
+
+**Danh hiệu (đi theo tướng):**
+
+| Bậc | Trận thắng cùng bộ | Thưởng cho cả bộ |
+|---|---|---|
+| 1 "… doanh" | 5 | +1 nhuệ khí |
+| 2 "… quân" | 15 | +2 nhuệ khí, mở bước 2 đặc tính |
+| 3 "… thiên quân" | 30 | +3 nhuệ khí, +1 công / thủ (và bắn), mở bước 3 |
+
+- Một trận thắng tính cho mọi tướng có đơn vị của bộ mình trong trận. Ở Thiên hạ, đơn vị trong một đạo quân thuộc về tướng nắm đạo quân đó (danh hiệu, nhuệ khí và bước đặc tính đều theo tướng này); giải tán đạo quân thì về lại bộ cũ.
+- Tên đặt lúc lên bậc 1 theo loại lính đông nhất (ít nhất nửa bộ): Thiết Kiếm, Trường Thương, Đằng Bài, Long Kỵ, Thần Tiễn, Cường Nỏ, Hỏa Lôi, Phi Kỵ, La Hán; còn lại là Hổ Báo.
+- Mất hết khi tướng tử trận, bị sa thải, đi làm con tin, hoặc sau một trận bộ không còn đơn vị nào. Người chơi tự rút quân ra thì vẫn giữ.
+
+**Đặc tính:** đơn vị lên Tinh nhuệ chọn 1 trong 2 hướng (dấu ! ở tab Quân đội, nhắc khi kết thúc lượt). Bước 1 có ngay; bước 2 / 3 khi tướng giữ bộ có danh hiệu bậc 2 / 3. Tụt cấp vẫn giữ; gộp thì giữ hướng của đơn vị đông hơn.
+
+| Loại | Hướng A (bước 1 / 2 / 3) | Hướng B (bước 1 / 2 / 3) |
+|---|---|---|
+| Kiếm | Cuồng chiến: công +3 / công +3 / mỗi đơn vị địch vỡ trận +8 nhuệ khí | Kiên giáp: thủ +3 / thủ +3 / không mất nhuệ khí khi tướng ngã hay trúng mưu kế địch |
+| Thương | Phá kỵ: giảm 30% xung kích địch / thêm 30% / +50% sát thương lên kỵ binh | Tiến thương: công +3 / thủ +2 / xung kích +6 |
+| Đao thuẫn | Thuẫn tường: giảm 25% sát thương tên đạn / thêm 25% / không dính hỏa công | Đột trận: công +3 / phá 15% phòng thủ / mỗi đơn vị địch vỡ: cả hàng trước +5 nhuệ khí |
+| Kỵ binh | Trọng kỵ: xung kích +25% / +25% / đơn vị trúng xung kích mất 8 nhuệ khí | Khinh kỵ: bọc hậu sớm 2 giây / thêm 2 giây / hàng bị bọc hậu mất 10 nhuệ khí |
+| Cung | Bách bộ: bắn +3 / bắn +3 / mỗi loạt +25% sát thương | Tốc xạ: nạp nhanh 15% / thêm 15% / bắn ngay một loạt lúc vào trận |
+| Nỏ | Xuyên giáp: phá 15% giáp / thêm 15% / trúng tên mất 2 nhuệ khí mỗi loạt | Liên nỏ: nạp nhanh 15% / thêm 15% / mưa, gió, sương không làm giảm sát thương |
+| Hỏa khí | Pháo thủ: mỗi loạt +20% / thêm 20% / trúng đạn mất 5 nhuệ khí | Tinh binh: thủ +3 / công +3 / thêm một loạt bắn |
+| Kỵ cung | Du kích: bắn +3 / bắn thêm 1 loạt trước khi xông vào / xung kích không bị chặn | Xạ kỵ: nạp nhanh 15% / bắn +3 / chỉ bắn, không xông vào |
+| Võ tăng | Kim cương: thủ +3 / thủ +3 / không vỡ trận 15 giây đầu | La hán: công +3 / công +3 / mỗi đơn vị địch vỡ +10 nhuệ khí |
 

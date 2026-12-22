@@ -267,6 +267,7 @@ func _ready() -> void:
 	army_panel.recruit_window_requested.connect(_open_recruit_window)
 	army_panel.corps_window_requested.connect(_open_corps_window)
 	army_panel.disband_requested.connect(_on_disband_requested)
+	army_panel.trait_requested.connect(_open_traits)
 	tabs.tab_changed.connect(func(_tab: int) -> void: _clear_selection())
 	end_turn_button.pressed.connect(_on_end_turn_pressed)
 	diplomacy_button.pressed.connect(_open_world_map)
@@ -549,6 +550,13 @@ func _open_corps_window() -> void:
 	window.open(state)
 
 
+## M27b: a squad's veteran trait paths.
+func _open_traits(squad: Army.Squad) -> void:
+	var window := TraitWindow.new()
+	$UI.add_child(window)
+	window.open(state, squad)
+
+
 func _on_disband_requested(squad: Army.Squad) -> void:
 	var unit: UnitData = state.units[squad.unit_id]
 	ConfirmWindow.ask($UI, "Giải tán đơn vị", "Giải tán %s (%d lính, %s)?" % [unit.display_name, squad.soldiers,
@@ -654,6 +662,8 @@ func _jump_to_reminder(item: Dictionary) -> void:
 			_open_corps_window()
 		EndTurnReminder.HOSTAGES:
 			_open_building(_castle_origin(), BuildingWindow.PRISON_TAB)
+		EndTurnReminder.TRAITS:
+			_open_traits(item.squad)
 
 
 func _end_turn_now() -> void:
@@ -889,6 +899,18 @@ func _ally_lines(result: Dictionary) -> Array[String]:
 	for clan_id: StringName in result.helpers:
 		var entry: Dictionary = result.helpers[clan_id]
 		lines.append("%s gửi %d lính sang giúp đối phương, mất %d." % [_clan_name(clan_id), entry.sent, entry.lost])
+	lines.append_array(honor_lines(result))
+	return lines
+
+
+## M27b: corps honors won or lost in the battle (BattleOutcome.apply_to_army's "honors").
+static func honor_lines(result: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	var honors: Dictionary = result.get("honors", {})
+	for raised: Dictionary in honors.get("raised", []):
+		lines.append("Bộ của %s được phong danh hiệu %s (bậc %d)!" % [raised.general.name, raised.title, raised.level])
+	for general: General in honors.get("lost", []):
+		lines.append("Bộ của %s bị đánh tan, mất danh hiệu." % general.name)
 	return lines
 
 

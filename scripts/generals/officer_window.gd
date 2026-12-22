@@ -251,6 +251,14 @@ func _list_row(officer: Officer) -> Control:
 
 
 ## "Tổng tướng" / "Dự bị", the post or "Quân sư", then away or wounded.
+## M27b: the general's corps honor title and wins, with the next level's goal.
+static func honor_text(general: General) -> String:
+	var title := Honors.title(general)
+	var next := Honors.next_wins(general)
+	var wins := "%d trận thắng cùng bộ" % general.honor_wins + (" (bậc sau: %d)" % next if next > 0 else "")
+	return ("Danh hiệu: %s · %s" % [title, wins]) if title != "" else ("Chiến công: " + wins)
+
+
 static func role_text(state: KingdomState, officer: Officer) -> String:
 	var role := ""
 	if officer is General:
@@ -281,6 +289,12 @@ func _fill_side() -> void:
 	var role := _label(role_text(_state, _officer), 14)
 	role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_side.add_child(role)
+	if _officer is General:
+		var honor := _label(honor_text(_officer as General), 13)
+		honor.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		honor.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		honor.add_theme_color_override("font_color", UiPalette.ACCENT if Honors.level(_officer) > 0 else MUTED_COLOR)
+		_side.add_child(honor)
 	if _state.unlocks.is_open(Unlocks.GAMES):
 		_add_spar()
 	_add_reward()

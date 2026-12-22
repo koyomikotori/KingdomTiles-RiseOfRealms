@@ -485,9 +485,11 @@ func regroup(state: KingdomState, force: Force, squads: Array[Army.Squad]) -> Re
 func _assign_squads(state: KingdomState, force: Force, squads: Array[Army.Squad]) -> void:
 	for squad in force.squads:
 		_set_away(squad, false)
+		squad.force = null
 	force.squads.assign(squads)
 	for squad in squads:
 		_set_away(squad, true, "theo đạo quân %s" % force.general.name)
+		squad.force = force
 	state.army.changed.emit()
 
 
@@ -497,6 +499,7 @@ func disband(state: KingdomState, force: Force, anywhere: bool = false) -> Resul
 		return Result.NOT_AT_CAPITAL
 	for squad in force.squads:
 		_set_away(squad, false)
+		squad.force = null
 	if force.general != null:
 		_set_away(force.general, false)
 	if force.advisor != null:
@@ -1831,6 +1834,7 @@ func load_save(data: Dictionary, state: KingdomState) -> void:
 		_set_away(force.general, true, "dẫn đạo quân")
 		for squad in force.squads:
 			_set_away(squad, true, "theo đạo quân %s" % force.general.name)
+			squad.force = force
 		var advisor_index := int(entry.get("advisor", -1))
 		if advisor_index >= 0 and advisor_index < state.advisors.advisors.size():
 			force.advisor = state.advisors.advisors[advisor_index]

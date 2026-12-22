@@ -90,4 +90,5 @@ static func apply_outcome(state: KingdomState, raid: RaidData, record: BattleRec
 				resources_lost[resource_id] = amount
 		state.stockpile.spend(resources_lost)
 	return {"record": record, "won": won, "casualties": losses.casualties, "scattered": losses.scattered,
-			"retreat_losses": losses.retreat_losses, "resources_lost": resources_lost, "reward": reward}
+			"retreat_losses": losses.retreat_losses, "resources_lost": resources_lost, "reward": reward,
+			"honors": losses.honors}

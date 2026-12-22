@@ -12,6 +12,7 @@ const POLICIES := &"policies"
 const RESEARCH := &"research"
 const JOBS := &"jobs"
 const HOSTAGES := &"hostages"
+const TRAITS := &"traits"
 
 
 ## [{key, text, officer (POINTS only)}], in the order shown.
@@ -41,6 +42,9 @@ static func items(state: KingdomState) -> Array[Dictionary]:
 	if not resting.is_empty():
 		result.append({"key": JOBS, "text": "%d tướng ở nhà đang nghỉ, chưa có việc." % resting.size()})
 	# M27a: our officers still held by a clan.
+	var pending := pending_trait(state)
+	if pending != null:
+		result.append({"key": TRAITS, "squad": pending, "text": "Có đơn vị Tinh nhuệ chưa chọn đặc tính."})
 	for entry in state.hostages.abroad:
 		var where: String = state.diplomacy.clans[entry.clan].data.display_name if state.diplomacy.clans.has(entry.clan) else "nơi khác"
 		result.append({"key": HOSTAGES, "text": "%s vẫn đang làm con tin ở %s." % [entry.officer.name, where]})
@@ -49,6 +53,14 @@ static func items(state: KingdomState) -> Array[Dictionary]:
 		if waiting > 0:
 			result.append({"key": ARMIES, "text": "%d đạo quân đang chờ lệnh." % waiting})
 	return result
+
+
+## M27b: the first squad at Tinh nhuệ with no trait path yet, or null.
+static func pending_trait(state: KingdomState) -> Army.Squad:
+	for squad in state.army.squads:
+		if UnitTraits.is_pending(squad, state.units.get(squad.unit_id)):
+			return squad
+	return null
 
 
 ## Ready generals at home whose job is rest and who have not fought this turn (GDD §50c).

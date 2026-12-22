@@ -22,6 +22,10 @@ var busy_turn := -100
 var battles_led := 0
 var battles_won := 0
 var kills := 0
+## Corps honors (Honors, GDD §53b, M27b): wins with their corps and the title's prefix ("" until
+## the first level is named).
+var honor_wins := 0
+var honor_name := ""
 
 
 ## Võ lực and Thống suất with the worn items (might / command are the general's own points).
@@ -50,7 +54,8 @@ func weapon_type() -> StringName:
 func to_save() -> Dictionary:
 	var data := _officer_save()
 	data.merge({"might": might, "command": command, "passive": String(passive), "tree": tree, "auto_built": auto_built, "last_spar_turn": last_spar_turn, "job": String(job), "busy_turn": busy_turn,
-			"battles_led": battles_led, "battles_won": battles_won, "kills": kills})
+			"battles_led": battles_led, "battles_won": battles_won, "kills": kills,
+			"honor_wins": honor_wins, "honor_name": honor_name})
 	return data
 
 
@@ -81,4 +86,6 @@ static func from_save(data: Dictionary) -> General:
 	general.battles_led = int(data.get("battles_led", 0))
 	general.battles_won = int(data.get("battles_won", 0))
 	general.kills = int(data.get("kills", 0))
+	general.honor_wins = int(data.get("honor_wins", 0))
+	general.honor_name = String(data.get("honor_name", ""))
 	return general
