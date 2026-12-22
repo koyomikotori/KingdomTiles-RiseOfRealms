@@ -45,3 +45,5 @@ func _on_propose_pressed() -> void:
 	var result := state.alliances.propose_pact(state.rng, clan_id)
 	var signed := result == Alliances.PactResult.OK
 	set_status(Alliances.describe_pact(result) + (" Quan hệ +%d." % Diplomacy.PACT_BASE_BONUS if signed else ""), signed)
+	if result in [Alliances.PactResult.OK, Alliances.PactResult.DECLINED]:
+		leader_says(&"pact_yes" if signed else &"pact_no")

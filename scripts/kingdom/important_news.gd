@@ -19,6 +19,10 @@ static func build(state: KingdomState, report: Dictionary, battle: Dictionary = 
 	var declared: Array[String] = []
 	for clan_id: StringName in report.get("war_declared", []):
 		declared.append("%s đã tuyên chiến với vương quốc!" % clans[clan_id].data.display_name)
+		# M26b: their leader's words.
+		var words := state.clan_leaders.line(state, clan_id, &"they_declare")
+		if not words.is_empty():
+			declared.append("%s: “%s”" % [state.clan_leaders.title_of(state, clan_id), words])
 	_add(result, "Bị tuyên chiến", declared, &"news_war",
 			{"clan": clans[report.war_declared[0]].data.display_name} if not declared.is_empty() else {})
 

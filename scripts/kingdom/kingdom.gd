@@ -74,6 +74,8 @@ var _resource_popup_text: Label
 var _resource_popup_id: StringName = &""
 ## Open post-battle report; blocks kingdom input while shown.
 var _battle_report: BattleReport
+## M26b: {clan, joins} of a clan just annexed, shown after its battle report.
+var _leader_offer: Dictionary = {}
 ## Battle being played; the battle screen swallows input itself.
 var _battle_screen: BattleScreen
 ## Open world map; it swallows input itself.
@@ -810,6 +812,7 @@ func _show_attack_report(clan_id: StringName, result: Dictionary) -> void:
 	report.add_counsel(_counsel(&"annexed", context) if result.annexed
 			else _battle_counsel(result, &"attack_won", &"attack_lost", context))
 	_battle_report = report
+	_leader_offer = result.get("leader", {})
 	report.closed.connect(_on_battle_report_closed)
 
 
@@ -1080,7 +1083,22 @@ func _open_world_map() -> void:
 
 func _on_battle_report_closed() -> void:
 	_battle_report = null
+	if not _leader_offer.is_empty():
+		_show_leader(_leader_offer)
+		_leader_offer = {}
+		return
 	_continue_turn_start()
+
+
+## M26b (GDD §52b): the annexed clan's leader says goodbye, or asks to serve.
+func _show_leader(offer: Dictionary) -> void:
+	var window := LeaderWindow.new()
+	$UI.add_child(window)
+	window.open(state, offer.clan, offer.joins)
+	window.closed.connect(func() -> void:
+		_refresh_economy()
+		_autosave()
+		_continue_turn_start())
 
 
 ## After the turn's battle: the important report (once a turn, when there is news), then answer

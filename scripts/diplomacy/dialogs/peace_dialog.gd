@@ -59,3 +59,5 @@ func _refresh() -> void:
 func _on_peace_pressed() -> void:
 	var result := state.wars.propose_peace(state.rng, state.stockpile, clan_id, _tribute())
 	set_status(Wars.describe_peace(result), result == Wars.PeaceResult.OK)
+	if result in [Wars.PeaceResult.OK, Wars.PeaceResult.DECLINED]:
+		leader_says(&"peace_yes" if result == Wars.PeaceResult.OK else &"peace_no")

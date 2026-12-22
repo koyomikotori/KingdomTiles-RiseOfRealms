@@ -60,6 +60,8 @@ func _refresh() -> void:
 func _on_propose_pressed() -> void:
 	var result := state.alliances.propose_alliance(state.rng, clan_id)
 	set_status(Alliances.describe_alliance(result), result == Alliances.AllianceResult.OK)
+	if result in [Alliances.AllianceResult.OK, Alliances.AllianceResult.DECLINED]:
+		leader_says(&"alliance_yes" if result == Alliances.AllianceResult.OK else &"alliance_no")
 
 
 ## Breaking an alliance costs a lot of relation: the first click asks for confirmation.

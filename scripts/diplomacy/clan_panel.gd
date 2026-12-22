@@ -25,6 +25,8 @@ var _dialog: DiplomacyDialog
 var _hint: Label
 var _details: VBoxContainer
 var _name_label: Label
+var _leader_portrait: PortraitView
+var _leader_label: Label
 var _description: Label
 var _info: Label
 var _relation_bar: ProgressBar
@@ -82,6 +84,13 @@ func refresh() -> void:
 	var data := clan.data
 	_name_label.text = data.display_name
 	_name_label.add_theme_color_override("font_color", UiPalette.ink(data.color))
+	var front_now := _wars.fronts[_clan_id]
+	_leader_portrait.visible = not front_now.annexed
+	_leader_label.visible = not front_now.annexed
+	if not front_now.annexed:
+		_leader_portrait.setup(_state.clan_leaders.leader_of(_state, _clan_id), 0.6, data.color)
+		_leader_portrait.queue_redraw()
+		_leader_label.text = _state.clan_leaders.title_of(_state, _clan_id)
 	_description.text = data.description
 	var front := _wars.fronts[_clan_id]
 	_info.text = "%s · %s · Quân: %d/%d lính" % [_distance_text(), ClanData.PERSONALITY_NAMES[data.personality],
@@ -334,7 +343,19 @@ func _update_peace(button: Button, reason: Label) -> void:
 
 func _build_details() -> void:
 	_name_label = _label("", 20)
-	_details.add_child(_name_label)
+	# M26b: the clan leader's portrait and name beside the clan's name.
+	_leader_portrait = PortraitView.new()
+	_leader_label = _label("", 14)
+	var names := VBoxContainer.new()
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	names.alignment = BoxContainer.ALIGNMENT_CENTER
+	names.add_child(_name_label)
+	names.add_child(_leader_label)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	head.add_child(_leader_portrait)
+	head.add_child(names)
+	_details.add_child(head)
 	_description = _label("", 13)
 	_description.add_theme_color_override("font_color", MUTED_COLOR)
 	_details.add_child(_description)

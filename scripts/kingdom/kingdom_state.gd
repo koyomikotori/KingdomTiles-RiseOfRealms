@@ -105,6 +105,8 @@ var game_stats := GameStats.new()
 var renown := Renown.new()
 ## Captured enemy generals (GDD §52a, M26a).
 var prison := Prison.new()
+## Named clan leaders (GDD §52b, M26b).
+var clan_leaders := ClanLeaders.new()
 var edicts := Edicts.new()
 ## The national policies in force (GDD §47d, M21d).
 var policies := Policies.new()
@@ -190,6 +192,7 @@ func _init(p_board: BoardData, p_hand: PieceHand, p_terrains: Dictionary[StringN
 	edicts.rng.seed = seed_value + 14
 	finds.rng.seed = seed_value + 15
 	prison.rng.seed = seed_value + 16
+	clan_leaders.rng.seed = seed_value + 17
 	policies.changed.connect(_apply_origin)
 	research.changed.connect(_apply_origin)
 	diplomacy.dealt.connect(_on_dealt)
@@ -505,7 +508,7 @@ func to_save() -> Dictionary:
 			"hand": hand.to_save(), "hand_extra": hand.extra_to_save(), "land_features": true, "stockpile": stockpile.to_save(), "army": army.to_save(generals.generals), "corps": true,
 			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(), "renown": renown.to_save(), "edicts": edicts.to_save(), "policies": policies.to_save(), "research": research.to_save(), "population": population.to_save(), "reserve": reserve,
 			"events": events.to_save(), "generals": generals.to_save(), "advisors": advisors.to_save(),
-			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "prison": prison.to_save(), "clan_wars": clan_wars.to_save(), "finds": finds.to_save(), "unlocks": unlocks.to_save(),
+			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "prison": prison.to_save(), "clan_leaders": clan_leaders.to_save(), "clan_wars": clan_wars.to_save(), "finds": finds.to_save(), "unlocks": unlocks.to_save(),
 			"difficulty": difficulty, "kingdom_name": kingdom_name, "player_color": player_color.to_html(false), "ruler": ruler.to_save(), "counselor": counselor,
 			"tutorial": tutorial.to_save(), "clan_layout": clan_layout, "scrolls": scrolls, "black_market": black_market.to_save(), "morale_effects": morale_effects.to_save(), "raid_pressure": raid_pressure.to_save(), "uprising": uprising.to_save(), "realm": realm.to_save(self), "expedition": expedition.to_save(self) if expedition != null else {}}
 
@@ -566,6 +569,7 @@ func load_save(data: Dictionary) -> void:
 	clan_officers.load_save(data.get("clan_officers", {}))
 	# Saves from before M26a: an empty prison.
 	prison.load_save(data.get("prison", []))
+	clan_leaders.load_save(data.get("clan_leaders", {}))
 	# Saves from before M19a: no clan wars.
 	clan_wars.load_save(data.get("clan_wars", {}), diplomacy)
 	# Saves from before M16c have no scrolls.
@@ -2443,7 +2447,7 @@ func finish_attack(clan_id: StringName, record: BattleRecord) -> Dictionary:
 				compensation[resource_id] = amount
 		stockpile.spend(compensation)
 	result.merge({"record": record, "won": won, "clan_id": clan_id, "enemy_lost": enemy_lost,
-			"loot": loot, "compensation": compensation, "annexed": annexed, "general": general, "advisor": advisor,
+			"loot": loot, "compensation": compensation, "annexed": annexed, "leader": {"clan": clan_id, "joins": clan_leaders.roll_join(self, clan_id)} if annexed else {}, "general": general, "advisor": advisor,
 			"item": equipment.roll_loot(true, stockpile) if won else {},
 			"enemy_officers": enemy_officers})
 	return result
