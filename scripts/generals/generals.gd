@@ -368,6 +368,20 @@ static func duel_side(general: General, side_name: String, color: Color, luck: f
 static func _arm_guard(side: BattleSide, general: General, ours: bool) -> BattleSide.Unit:
 	var guard: BattleSide.Unit = side.units.back()
 	guard.is_general_guard = true
+	_strengthen_guard(guard, general)
+	side.general_name = general.name
+	side.general_look = general.look
+	side.general_officer = general
+	side.general_stars = general.stars
+	side.general_weapon = general.weapon_type()
+	side.skill = GeneralSkill.of(general, ours)
+	side.skill_power = GeneralSkill.power(side.skill, GeneralTree.rank(general, GeneralTree.SKILL))
+	side.skill_uses = GeneralTree.UNRIVALED_USES if GeneralTree.has(general, GeneralTree.UNRIVALED) else 1
+	return guard
+
+
+## Võ lực, Thống suất, items, the tree and the passive on a general's bodyguard.
+static func _strengthen_guard(guard: BattleSide.Unit, general: General) -> void:
 	# Loyalty (M21f) makes their stats count for more or less.
 	var might := general.total_might() * Loyalty.scale(general)
 	var command := general.total_command() * Loyalty.scale(general)
@@ -381,14 +395,6 @@ static func _arm_guard(side: BattleSide, general: General, ours: bool) -> Battle
 		guard.charge_mult += WEAPON_CHARGE.get(weapon.weapon_type, 0.0) * points
 		guard.defense_mult += WEAPON_DEFENSE.get(weapon.weapon_type, 0.0) * points
 		guard.defense_pierce = WEAPON_PIERCE.get(weapon.weapon_type, 0.0) * points
-	side.general_name = general.name
-	side.general_look = general.look
-	side.general_officer = general
-	side.general_stars = general.stars
-	side.general_weapon = general.weapon_type()
-	side.skill = GeneralSkill.of(general, ours)
-	side.skill_power = GeneralSkill.power(side.skill, GeneralTree.rank(general, GeneralTree.SKILL))
-	side.skill_uses = GeneralTree.UNRIVALED_USES if GeneralTree.has(general, GeneralTree.UNRIVALED) else 1
 	# The tree and passive on the bodyguard itself (M20e).
 	if GeneralTree.has(general, GeneralTree.VALOR):
 		guard.attack_mult += GeneralTree.VALOR_ATTACK
@@ -401,7 +407,44 @@ static func _arm_guard(side: BattleSide, general: General, ours: bool) -> Battle
 		GeneralPassive.UNYIELDING:
 			guard.unbreakable = true
 			guard.defense_mult += amount
-	return guard
+
+
+## A deputy general in a battle another general leads (GDD §50a, M24a): their bodyguard joins, and
+## their passive works on their own corps' units (the side-wide passives and the skill are the
+## commander's).
+func add_deputy(side: BattleSide, general: General, defending: bool = false) -> void:
+	var amount := GeneralPassive.value(general.passive, GeneralTree.rank(general, GeneralTree.PASSIVE),
+			GeneralTree.passive_scale(general))
+	for unit in side.units:
+		if unit.squad != null and unit.squad.general == general:
+			_apply_passive(unit, general.passive, amount, general, defending)
+	side.add_unit(guard_unit, guards_of(general))
+	var guard: BattleSide.Unit = side.units.back()
+	guard.deputy = general
+	_strengthen_guard(guard, general)
+
+
+## After a battle a deputy fought on `side`: their bodyguard broken or wiped out means they fell
+## (death_chance, else wounded). Shaped like after_battle_of's result.
+func after_deputy(general: General, record: BattleRecord, side: int) -> Dictionary:
+	var guard: BattleSide.Unit = null
+	for unit in record.sides[side].units:
+		if unit.deputy == general:
+			guard = unit
+	if guard == null:
+		return {"name": "", "fate": &"none", "xp": 0, "levels": 0}
+	var fate := &"none"
+	if guard.broken or guard.alive() == 0:
+		if rng.randf() < death_chance(general, survival):
+			dismiss(general)
+			return {"name": general.name, "fate": &"dead", "xp": 0, "levels": 0}
+		general.wounded_turns = wound_turns(general)
+		fate = &"wounded"
+	var xp := roundi(Experience.general_battle_xp(guard.kills, record.winner == side) * (1.0 + general.item_effect(&"general_xp")))
+	var levels := general.gain_xp(xp)
+	Loyalty.after_battle(general, record.winner == side, fate == &"wounded")
+	changed.emit()
+	return {"name": general.name, "fate": fate, "xp": xp, "levels": levels, "turns": general.wounded_turns}
 
 
 ## After a battle the commander led on `side`: if they fell, death_chance() they died (with the

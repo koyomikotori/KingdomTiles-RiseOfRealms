@@ -18,6 +18,10 @@ class Squad:
 	var duty := ""
 	## Its row in battle (UnitData.Row) as the player last arranged it; -1 = its unit type's (M20c).
 	var row := -1
+	## The general whose corps it is in (GDD §50a, M24a); null = the garrison.
+	var general: General = null
+	## The saved corps (an index in the generals list) until link_corps; -1 = none.
+	var corps_index := -1
 
 	func _init(p_unit_id: StringName, p_soldiers: int, p_xp: float = 0.0) -> void:
 		unit_id = p_unit_id
@@ -37,6 +41,75 @@ func add_squad(unit_id: StringName, soldiers: int) -> void:
 	if soldiers > 0:
 		squads.append(Squad.new(unit_id, soldiers))
 		changed.emit()
+
+
+# --- Corps (GDD §50a, M24a) ----------------------------------------------------------------
+
+## Squads a general leads by stars (index = stars); every CORPS_COMMAND_STEP Thống suất adds one.
+const CORPS_BY_STARS: Array[int] = [3, 3, 3, 4, 4, 5, 6]
+const CORPS_COMMAND_STEP := 5
+
+
+static func corps_size(general: General) -> int:
+	return CORPS_BY_STARS[clampi(general.stars, 0, CORPS_BY_STARS.size() - 1)] \
+			+ general.total_command() / CORPS_COMMAND_STEP
+
+
+func corps_of(general: General) -> Array[Squad]:
+	var result: Array[Squad] = []
+	for squad in squads:
+		if squad.general == general:
+			result.append(squad)
+	return result
+
+
+## The squads at home that no general leads.
+func garrison() -> Array[Squad]:
+	return corps_of(null).filter(func(squad: Squad) -> bool: return not squad.away)
+
+
+func has_room(general: General) -> bool:
+	return general == null or corps_of(general).size() < corps_size(general)
+
+
+## Moves a squad at home into `general`'s corps (null: the garrison). False when it is away or the
+## corps is full.
+func can_assign(squad: Squad, general: General) -> bool:
+	return squads.has(squad) and not squad.away and (squad.general == general or has_room(general))
+
+
+func assign(squad: Squad, general: General) -> bool:
+	if not can_assign(squad, general):
+		return false
+	squad.general = general
+	changed.emit()
+	return true
+
+
+## Moves every squad it can (in order, while the corps has room). Returns how many moved.
+func assign_many(moving: Array, general: General) -> int:
+	var moved := 0
+	for squad: Squad in moving:
+		if squad.general != general and can_assign(squad, general):
+			squad.general = general
+			moved += 1
+	if moved > 0:
+		changed.emit()
+	return moved
+
+
+## The general left: their squads join the garrison.
+func release(general: General) -> void:
+	for squad in corps_of(general):
+		squad.general = null
+	changed.emit()
+
+
+## After a load: the saved corps indexes become generals.
+func link_corps(generals: Array[General]) -> void:
+	for squad in squads:
+		squad.general = generals[squad.corps_index] if squad.corps_index >= 0 and squad.corps_index < generals.size() else null
+		squad.corps_index = -1
 
 
 ## Sets a squad's soldier count; squads that reach 0 are removed.
@@ -108,11 +181,12 @@ func get_upkeep(units: Dictionary[StringName, UnitData]) -> Dictionary[StringNam
 	return total
 
 
-func to_save() -> Array:
+## `generals`: the kingdom's list, to save each squad's corps by index.
+func to_save(generals: Array[General] = []) -> Array:
 	var result: Array = []
 	for squad in squads:
 		result.append({"unit": String(squad.unit_id), "soldiers": squad.soldiers, "xp": squad.xp, "away": squad.away,
-				"row": squad.row})
+				"row": squad.row, "corps": generals.find(squad.general) if squad.general != null else -1})
 	return result
 
 
@@ -124,4 +198,5 @@ func load_save(data: Array, units: Dictionary[StringName, UnitData]) -> void:
 			squads.append(Squad.new(StringName(entry.unit), int(entry.soldiers), float(entry.xp)))
 			squads.back().away = bool(entry.get("away", false))
 			squads.back().row = clampi(int(entry.get("row", -1)), -1, UnitData.Row.BACK)
+			squads.back().corps_index = int(entry.get("corps", -1))
 	changed.emit()

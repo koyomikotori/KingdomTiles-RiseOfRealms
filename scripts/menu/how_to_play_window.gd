@@ -56,6 +56,7 @@ const PAGES := [
 		"Đơn vị thiếu quân tự bổ sung dần mỗi lượt nhờ Doanh trại.",
 		"# Tướng sĩ",
 		"Tướng chỉ huy cả đạo quân (tổng tướng), cộng sức đánh và sĩ khí. Tướng có thể bị thương hoặc tử trận.",
+		"Mỗi tướng cầm một bộ quân: 1–2★ 3 đơn vị, 3–4★ 4, 5★ 5, 6★ 6, cứ 5 Thống suất thêm 1. Giao quân ở tab Quân đội (nút Giao quân cho tướng: kéo biểu tượng sang cột của tướng), hoặc chọn bộ nhận khi tuyển lính. Đơn vị chưa giao là quân trấn thủ. Bị đánh ở nhà thì mọi quân ở nhà cùng ra trận; đi đánh gia tộc thì chọn các bộ đi (tướng chọn trước là chủ tướng, sau là phó tướng); thảo phạt, hầm ngục và đạo quân Thiên hạ thì chọn tướng, cả bộ đi theo.",
 		"Mưu sĩ giữ chức vụ trong triều để tăng kinh tế, ngoại giao, và tự dùng mưu kế trong trận: mưu kế mở màn dùng ngay lúc vào trận, mưu kế định kỳ thử mỗi 5 giây, mưu kế theo tình huống dùng khi điều kiện xảy ra (đơn vị ta vỡ, địch đổi hàng, tướng ta ngã…). Mưu sĩ cũng có nội tại riêng và cây kỹ năng ở tab Kỹ năng: 3 gốc Nội chính / Ngoại giao / Mưu lược, học thêm mưu kế ở nhánh Mưu kế.",
 		"# Trận đánh",
 		"Trận đánh diễn ra tự động. Bạn có thể tăng tốc, bỏ qua hoặc rút lui (giữ lại một phần quân).",

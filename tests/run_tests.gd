@@ -79,6 +79,7 @@ const TEST_FILES := [
 	"res://tests/test_m23b_land_match.gd",
 	"res://tests/test_m23c_finds.gd",
 	"res://tests/test_m23d_unlocks.gd",
+	"res://tests/test_m24a_corps.gd",
 ]
 
 

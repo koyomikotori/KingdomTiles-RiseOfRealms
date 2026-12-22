@@ -4,12 +4,18 @@ extends CatalogWindow
 ## Đao thuẫn / Kỵ binh / Cung / Nỏ / Hỏa khí) with their sprite, stats, special rules, cost, upkeep
 ## and the buildings they need. Names are colored by tier; types whose buildings are missing are
 ## faded. Recruiting is instant; the window stays open to recruit more. "Tuyển ×2" / "×5" recruit
-## several squads at once (M18g), locked unless every one of them can be paid and housed.
+## several squads at once (M18g), locked unless every one of them can be paid and housed. With
+## generals, "Vào" picks the corps new squads join (GDD §50a, M24a; the garrison by default, or it
+## when that corps is full).
 const FIGURE_SCALE := 5
 ## The batch buttons beside "Tuyển".
 const BATCHES: Array[int] = [2, 5]
 
 var _batch_buttons: Dictionary[int, Button] = {}
+## Where new squads go: null (the garrison) or a general; the choice is kept while the game runs.
+static var _target: General = null
+var _corps_option: OptionButton
+var _corps_targets: Array = []
 
 var _state: KingdomState
 var _resource_types: Array[ResourceTypeData] = ResourceTypeData.load_all()
@@ -24,6 +30,13 @@ func open(state: KingdomState) -> void:
 		var button := add_action("Tuyển ×%d" % count, func() -> void: recruit_many(_selected, count))
 		button.custom_minimum_size.x = 120
 		_batch_buttons[count] = button
+	if not state.generals.generals.is_empty():
+		_corps_option = OptionButton.new()
+		_corps_option.focus_mode = Control.FOCUS_NONE
+		_corps_option.custom_minimum_size = Vector2(200, 44)
+		_corps_option.item_selected.connect(func(index: int) -> void: _target = _corps_targets[index])
+		_actions.add_child(_corps_option)
+		_actions.move_child(_corps_option, 0)
 	refresh()
 	state.stockpile.changed.connect(refresh)
 	state.army.changed.connect(refresh)
@@ -127,6 +140,8 @@ func _block_reason(id: StringName) -> String:
 
 func refresh() -> void:
 	super.refresh()
+	if _corps_option != null:
+		_fill_corps_option()
 	for count in _batch_buttons:
 		var button := _batch_buttons[count]
 		var fits := _selected != &"" and _block_reason(_selected) == "" and _state.affordable_recruits(_selected) >= count
@@ -143,7 +158,7 @@ func recruit_many(id: StringName, count: int) -> void:
 	if done == 0:
 		set_status("Không đủ tài nguyên, dân hoặc chỗ cho %d đơn vị." % count, false)
 		return
-	set_status("Đã tuyển %d đơn vị %s (+%d lính)." % [done, unit.display_name, unit.squad_size * done])
+	set_status("Đã tuyển %d đơn vị %s (+%d lính)." % [done, unit.display_name, unit.squad_size * done] + _place_new(done))
 	Sfx.play(&"recruit")
 	refresh()
 
@@ -152,8 +167,37 @@ func _on_action(id: StringName) -> void:
 	var unit := _state.units[id]
 	var result := _state.recruit(id)
 	if result == RecruitmentRules.Result.OK:
-		set_status("Đã tuyển 1 đơn vị %s (+%d lính)." % [unit.display_name, unit.squad_size])
+		set_status("Đã tuyển 1 đơn vị %s (+%d lính)." % [unit.display_name, unit.squad_size] + _place_new(1))
 		Sfx.play(&"recruit")
 	else:
 		set_status(RecruitmentRules.describe(result, unit, _state.buildings, _state.terrains), false)
 	refresh()
+
+
+func _fill_corps_option() -> void:
+	_corps_option.clear()
+	_corps_targets = [null]
+	_corps_option.add_item("Vào: Quân trấn thủ")
+	for general in _state.generals.generals:
+		if general.away:
+			continue
+		_corps_targets.append(general)
+		_corps_option.add_item("Vào: Bộ %s (%d/%d)" % [general.name, _state.army.corps_of(general).size(),
+				Army.corps_size(general)])
+	if not _corps_targets.has(_target):
+		_target = null
+	_corps_option.select(_corps_targets.find(_target))
+
+
+## Puts the `count` newest squads in the chosen corps while it has room; the text to add to the
+## status when some stay in the garrison.
+func _place_new(count: int) -> String:
+	if _target == null or not _state.generals.generals.has(_target):
+		return ""
+	var squads := _state.army.squads
+	var left := 0
+	for i in count:
+		if not _state.army.assign(squads[squads.size() - 1 - i], _target):
+			left += 1
+	return " Bộ %s đã đủ, %d đơn vị vào quân trấn thủ." % [_target.name, left] if left > 0 else ""
+

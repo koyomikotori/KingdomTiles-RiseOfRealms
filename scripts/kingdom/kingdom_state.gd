@@ -197,7 +197,9 @@ func _init(p_board: BoardData, p_hand: PieceHand, p_terrains: Dictionary[StringN
 	advisors.joined.connect(func(_advisor: Advisor) -> void:
 		game_stats.add("advisors_joined")
 		note_deed(&"officer_joined"))
-	generals.departed.connect(func(general: General) -> void: game_stats.note_departed(general))
+	generals.departed.connect(func(general: General) -> void:
+		game_stats.note_departed(general)
+		army.release(general))
 
 
 ## An officer's lifelong wish came true (LifeWish, M21f).
@@ -437,8 +439,8 @@ func count_stat(key: String, amount: int = 1) -> void:
 
 
 ## Generals.after_battle, counting a commander who fell (M18b).
-func general_after_battle(record: BattleRecord, side: int) -> Dictionary:
-	var result := generals.after_battle(record, side)
+func general_after_battle(record: BattleRecord, side: int, leader: General = null) -> Dictionary:
+	var result := generals.after_battle_of(leader, record, side) if leader != null else generals.after_battle(record, side)
 	if result.get("fate", &"none") == &"dead":
 		count_stat("commanders_lost")
 	return result
@@ -477,7 +479,7 @@ func setup_new_game(settings: Dictionary) -> void:
 func to_save() -> Dictionary:
 	return {"turn": turn, "buildings_supplied": buildings_supplied, "castle_level": castle_level,
 			"castle_turns": castle_turns, "board": board.to_save(),
-			"hand": hand.to_save(), "hand_extra": hand.extra_to_save(), "land_features": true, "stockpile": stockpile.to_save(), "army": army.to_save(),
+			"hand": hand.to_save(), "hand_extra": hand.extra_to_save(), "land_features": true, "stockpile": stockpile.to_save(), "army": army.to_save(generals.generals), "corps": true,
 			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(), "renown": renown.to_save(), "edicts": edicts.to_save(), "policies": policies.to_save(), "research": research.to_save(), "population": population.to_save(),
 			"events": events.to_save(), "generals": generals.to_save(), "advisors": advisors.to_save(),
 			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "clan_wars": clan_wars.to_save(), "finds": finds.to_save(), "unlocks": unlocks.to_save(),
@@ -556,6 +558,12 @@ func load_save(data: Dictionary) -> void:
 	expedition = Expedition.from_save(saved_expedition, self) if not saved_expedition.is_empty() else null
 	# Saves from before M18f have no realm phase.
 	realm.load_save(data.get("realm", {}), self)
+	army.link_corps(generals.generals)
+	# Saves from before M24a: a realm army's squads are its general's corps.
+	if not data.get("corps", false):
+		for force in realm.forces:
+			for squad in force.squads:
+				squad.general = force.general
 	generals.max_generals = Realm.MAX_GENERALS if realm.active else Generals.MAX_GENERALS
 	advisors.max_advisors = Realm.MAX_ADVISORS if realm.active else Advisors.MAX_ADVISORS
 	renown.load_save(data.get("renown", {}), self)
@@ -1679,7 +1687,8 @@ func open_find_event(mark: MapFinds.Mark) -> void:
 func check_dungeon(general: General, squads: Array[Army.Squad]) -> ExpeditionResult:
 	if squads.is_empty():
 		return ExpeditionResult.NO_SQUADS
-	if squads.size() > Dungeon.MAX_TEAM:
+	# A general takes their whole corps (GDD §50a, M24a), however big.
+	if squads.size() > (maxi(Dungeon.MAX_TEAM, Army.corps_size(general)) if general != null else Dungeon.MAX_TEAM):
 		return ExpeditionResult.TOO_MANY_SQUADS
 	if general != null and not general.is_ready():
 		return ExpeditionResult.NOT_READY
@@ -1898,9 +1907,24 @@ func _thank_for_expedition() -> void:
 
 ## The kingdom's army led by its commander (with their bodyguard), plus the soldiers its allies
 ## send against `enemy_clan` (&"" for bandits). `defending`: a raid or invasion, not an attack.
-func create_kingdom_side(enemy_clan: StringName, defending: bool = true) -> BattleSide:
-	var side := RaidSystem.create_kingdom_side(self)
-	generals.lead(side, board, defending)
+func create_kingdom_side(enemy_clan: StringName, defending: bool = true, party: Array = []) -> BattleSide:
+	var side: BattleSide
+	if party.is_empty():
+		side = RaidSystem.create_kingdom_side(self)
+		generals.lead(side, board, defending)
+	else:
+		side = BattleSide.new(kingdom_name)
+		side.color = player_color
+		for member in party:
+			for squad in army.garrison() if member == null else army.corps_of(member):
+				if not squad.away:
+					side.add_unit(units[squad.unit_id], squad.soldiers, squad)
+		bless_army(side)
+		var leaders := party_generals(party)
+		if not leaders.is_empty():
+			generals.lead_officer(side, leaders[0], defending)
+		for deputy in leaders.slice(1):
+			generals.add_deputy(side, deputy, defending)
 	advisors.assist(side, defending)
 	alliances.add_allies(side, enemy_clan, units)
 	return side
@@ -1953,6 +1977,9 @@ func _replenish() -> Dictionary[StringName, int]:
 
 
 # --- War (GDD §9.6) -----------------------------------------------------------------------
+
+## The party of the attack being fought (start_attack), for finish_attack. Not saved.
+var attack_party: Array = []
 
 ## Starting territory: cells beyond this count make the clans wary.
 const START_TERRITORY := 16
@@ -2022,21 +2049,46 @@ func finish_invasion(clan_id: StringName, record: BattleRecord) -> Dictionary:
 ## Starts the player's attack on a clan at war: the whole army (and the allies' soldiers) against
 ## the clan's whole army and the soldiers its friends send.
 ## Returns null (and changes nothing) unless Wars.check_attack() is OK.
-func start_attack(clan_id: StringName) -> BattleSimulator:
-	if wars.check_attack(clan_id, army.count_squads() > 0) != Wars.AttackResult.OK:
+## `party` (GDD §50a, M24a): the generals whose corps go, the first leading, and null for the
+## garrison; empty = the whole army at home, as before corps.
+func start_attack(clan_id: StringName, party: Array = []) -> BattleSimulator:
+	if wars.check_attack(clan_id, army.count_squads() > 0 if party.is_empty() else party_ready(party)) != Wars.AttackResult.OK:
 		return null
 	wars.mark_attacked(clan_id)
-	return create_attack(clan_id, wars.fronts[clan_id].strength)
+	attack_party = party.duplicate()
+	return create_attack(clan_id, wars.fronts[clan_id].strength, 0, party)
+
+
+## The generals of an attack party, in order (the first leads).
+static func party_generals(party: Array) -> Array[General]:
+	var result: Array[General] = []
+	for member in party:
+		if member is General:
+			result.append(member)
+	return result
+
+
+## The party can attack: every general is ready, and someone goes (a general, or a garrison squad).
+func party_ready(party: Array) -> bool:
+	var anyone := false
+	for member in party:
+		if member == null:
+			anyone = anyone or not army.garrison().is_empty()
+		elif not generals.generals.has(member) or not member.is_ready():
+			return false
+		else:
+			anyone = true
+	return anyone
 
 
 ## The kingdom's whole army against `soldiers` of the clan (plus its officers and the friends who
 ## help it), with the morale effects applied. Used by start_attack and the surprise attack event
 ## (M16e, EventBattles), where the caught-out clan also gets `enemy_morale`.
-func create_attack(clan_id: StringName, soldiers: int, enemy_morale: int = 0) -> BattleSimulator:
+func create_attack(clan_id: StringName, soldiers: int, enemy_morale: int = 0, party: Array = []) -> BattleSimulator:
 	var defenders := wars.create_clan_side(clan_id, soldiers, units)
 	clan_officers.lead(defenders, clan_id, wars, difficulty)
 	alliances.add_friends(defenders, clan_id, units)
-	var attackers := create_kingdom_side(clan_id, false)
+	var attackers := create_kingdom_side(clan_id, false, party)
 	morale_effects.apply(attackers, defenders, clan_id)
 	for unit in defenders.units:
 		if unit.ally == null:
@@ -2055,9 +2107,21 @@ func finish_attack(clan_id: StringName, record: BattleRecord) -> Dictionary:
 	record_battle(record, BattleRecord.ATTACKER)
 	morale_effects.after_battle(clan_id)
 	generals.survival = building_effect(&"commander_survival")
-	var general := general_after_battle(record, BattleRecord.ATTACKER)
+	var leaders := party_generals(attack_party)
+	attack_party = []
+	var chief_title := "Chủ tướng" if not leaders.is_empty() and leaders[0] != generals.commander else ""
+	var general := general_after_battle(record, BattleRecord.ATTACKER, leaders[0] if not leaders.is_empty() else null)
+	if not chief_title.is_empty():
+		general["title"] = chief_title
+	var deputies: Array[Dictionary] = []
+	for deputy in leaders.slice(1):
+		var fate := generals.after_deputy(deputy, record, BattleRecord.ATTACKER)
+		if fate.fate == &"dead":
+			count_stat("commanders_lost")
+		deputies.append(fate)
 	var advisor := advisors.after_battle(record, BattleRecord.ATTACKER)
 	var result := BattleOutcome.apply_to_army(army, record, BattleRecord.ATTACKER, true, building_effect(&"retreat_keep"))
+	result["deputies"] = deputies
 	result.merge(alliances.apply_battle(record, BattleRecord.ATTACKER))
 	var enemy_lost := BattleOutcome.soldiers_lost(record, BattleRecord.DEFENDER)
 	wars.lose_soldiers(clan_id, enemy_lost)
