@@ -1293,6 +1293,85 @@ func get_army_upkeep() -> Dictionary[StringName, int]:
 	return total
 
 
+# --- Merging and auto-split (GDD §51a, M25a) ---------------------------------------------
+
+## Merges understrength squads of one unit type inside each group at home (the garrison, each
+## general's corps): the weakest fill the strongest not yet full. Returns how many squads left.
+func merge_short() -> int:
+	var before := army.squads.size()
+	var groups: Array = [null]
+	for general in generals.generals:
+		if not general.away:
+			groups.append(general)
+	for group in groups:
+		var by_unit: Dictionary = {}
+		for squad in army.corps_of(group):
+			if not squad.away:
+				by_unit.get_or_add(squad.unit_id, []).append(squad)
+		for unit_id: StringName in by_unit:
+			var list: Array = by_unit[unit_id]
+			var full: int = units[unit_id].squad_size
+			list.sort_custom(func(a: Army.Squad, b: Army.Squad) -> bool: return a.soldiers > b.soldiers)
+			var i := 0
+			var j := list.size() - 1
+			while i < j:
+				if list[i].soldiers >= full:
+					i += 1
+					continue
+				army.merge(list[i], list[j], full)
+				if list[j].soldiers <= 0:
+					j -= 1
+	return before - army.squads.size()
+
+
+## Gives garrison squads to generals at home with room, a squad at a time and general by general
+## (the commander first): each takes one of the row its corps has fewest of, the strongest first.
+## Returns how many squads moved.
+func auto_split() -> int:
+	var takers: Array[General] = []
+	for general in generals.generals:
+		if not general.away:
+			takers.append(general)
+	if takers.has(generals.commander):
+		takers.erase(generals.commander)
+		takers.push_front(generals.commander)
+	var pool := army.garrison()
+	pool.sort_custom(func(a: Army.Squad, b: Army.Squad) -> bool:
+		return a.soldiers * (1.0 + a.xp / 100.0) > b.soldiers * (1.0 + b.xp / 100.0))
+	var moved := 0
+	var progress := true
+	while progress and not pool.is_empty():
+		progress = false
+		for general in takers:
+			if pool.is_empty() or not army.has_room(general):
+				continue
+			var counts := [0, 0, 0]
+			for squad in army.corps_of(general):
+				counts[squad_row(squad)] += 1
+			var pick: Army.Squad = null
+			var order := [0, 1, 2]
+			order.sort_custom(func(a: int, b: int) -> bool: return counts[a] < counts[b] or counts[a] == counts[b] and a < b)
+			for row: int in order:
+				for squad: Army.Squad in pool:
+					if squad_row(squad) == row:
+						pick = squad
+						break
+				if pick != null:
+					break
+			if pick == null:
+				pick = pool[0]
+			if army.assign(pick, general):
+				pool.erase(pick)
+				moved += 1
+				progress = true
+	return moved
+
+
+## The battle row a squad stands in (its own, or its unit type's).
+func squad_row(squad: Army.Squad) -> int:
+	return squad.row if squad.row >= 0 else int(units[squad.unit_id].row)
+
+
 # --- General jobs (GDD §50c, M24c) --------------------------------------------------------
 
 ## A general who may go to battle now: ready, and has not fought or sparred this turn.

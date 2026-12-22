@@ -60,11 +60,17 @@ class Tile:
 		force_drag({"corps_squads": moved}, window.drag_preview(squad, moved.size()))
 
 	func _can_drop_data(at: Vector2, data: Variant) -> bool:
+		if window.merge_source(squad, data) != null:
+			return true
 		var column := _column()
 		return column != null and column._can_drop_data(at, data)
 
 	func _drop_data(at: Vector2, data: Variant) -> void:
-		_column()._drop_data(at, data)
+		var from := window.merge_source(squad, data)
+		if from != null:
+			window.merge(squad, from)
+		else:
+			_column()._drop_data(at, data)
 
 	func _column() -> Column:
 		var node := get_parent()
@@ -97,7 +103,7 @@ const JOB_COLOR := Color(1.0, 0.84, 0.35)
 func open(state: KingdomState) -> void:
 	_state = state
 	var body := build_frame("Giao quân", UiPalette.ACCENT, 0.9)
-	var hint := _label("Kéo biểu tượng sang cột khác, hoặc bấm chọn rồi bấm vào cột muốn chuyển tới. Mỗi tướng làm một việc mỗi lượt.", 13)
+	var hint := _label("Kéo biểu tượng sang cột khác, hoặc bấm chọn rồi bấm vào cột muốn chuyển tới. Thả lên đơn vị cùng loại để gộp. Mỗi tướng làm một việc mỗi lượt.", 13)
 	hint.add_theme_color_override("font_color", UiPalette.MUTED)
 	body.add_child(hint)
 	var scroll := ScrollContainer.new()
@@ -107,6 +113,8 @@ func open(state: KingdomState) -> void:
 	_columns_box.add_theme_constant_override("separation", 8)
 	_columns_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_columns_box)
+	add_action("Gộp đơn vị thiếu", _merge_short)
+	add_action("Tự chia", _auto_split)
 	_refresh()
 
 
@@ -169,6 +177,35 @@ func move_to(squads: Array, general: General) -> void:
 		set_status("Bộ %s đã đủ, còn %d đơn vị chưa chuyển." % [general.name, wanted], false)
 	elif moved > 0:
 		set_status("")
+	_picked.clear()
+	_refresh()
+
+
+## The one dragged squad that can merge into `into` (same type, `into` not full), else null.
+func merge_source(into: Army.Squad, data: Variant) -> Army.Squad:
+	if not (data is Dictionary and data.has("corps_squads")) or data.corps_squads.size() != 1:
+		return null
+	var from: Army.Squad = data.corps_squads[0]
+	return from if _state.army.can_merge(into, from, _state.units[into.unit_id].squad_size) else null
+
+
+func merge(into: Army.Squad, from: Army.Squad) -> void:
+	_state.army.merge(into, from, _state.units[into.unit_id].squad_size)
+	set_status("")
+	_picked.clear()
+	_refresh()
+
+
+func _merge_short() -> void:
+	var gone := _state.merge_short()
+	set_status("Đã gộp, bớt %d đơn vị." % gone if gone > 0 else "Không có đơn vị nào để gộp.", gone > 0)
+	_picked.clear()
+	_refresh()
+
+
+func _auto_split() -> void:
+	var moved := _state.auto_split()
+	set_status("Đã chia %d đơn vị cho các tướng." % moved if moved > 0 else "Không còn tướng nào còn chỗ, hoặc hết quân trấn thủ.", moved > 0)
 	_picked.clear()
 	_refresh()
 

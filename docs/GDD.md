@@ -2060,3 +2060,22 @@ Người chơi thấy quản lý quân chưa đủ tầm, nhất là về cuối
 - Giữ nhà không tính là việc: bị đánh thì ai ở nhà cũng ra trận.
 - Bảng nhắc cuối lượt nhắc tướng ở nhà đang nghỉ ("Xem" mở bảng Giao quân). Tab Quân đội ghi việc của từng bộ. Mưu sĩ không có việc.
 - Code: `GeneralJobs` (`scripts/generals/general_jobs.gd`), `General.job` / `busy_turn` (lưu), `KingdomState.general_free` / `working_generals` / `set_job` / `_do_jobs` / `patrol_defense` / `patrol_order`, `Spar.Result.BUSY`, `EndTurnReminder.JOBS`. Test `tests/test_m24c_jobs.gd`.
+
+## 51. Đợt 9: Quân có ý nghĩa trong trận (M25a–c, 22/12/2026)
+
+Giữ cốt lõi Đợt 8 (bộ của tướng, quân dự bị, việc của tướng). Không thêm hệ thống mới phải học; chia quân phải có ý nghĩa trong trận, và người chơi có lý do để không bỏ qua mọi trận. Nâng bậc đơn vị, chiến công của bộ và tướng địch có tên để sau.
+
+### 51a. Gộp và tự chia quân (M25a) — đã làm, chờ chơi thử
+
+- **Gộp:** kéo một đơn vị thả lên đơn vị cùng loại đang thiếu quân (trong bảng Giao quân) thì lính chuyển sang cho đủ; đơn vị kia hết lính thì mất, còn thừa thì giữ lại. Kinh nghiệm tính trung bình theo số lính. Nút "Gộp đơn vị thiếu" gộp mọi đơn vị cùng loại trong từng cột (trấn thủ, từng bộ). Chỉ quân ở nhà.
+- **Tự chia:** nút "Tự chia" đưa quân trấn thủ cho các tướng còn chỗ, lần lượt từng tướng (tổng tướng trước), mỗi lần lấy đơn vị thuộc hàng (tiền / trung / hậu) bộ đó đang ít nhất, mạnh nhất trước.
+
+### 51b. Trận pháp của bộ (M25b)
+
+- Mỗi bộ tự nhận một trận pháp theo thành phần lính (không cần chọn): Tam tài (đủ tiền, trung, hậu: nhuệ khí), Thiết kỵ (nhiều kỵ binh: xung kích), Vạn tiễn (nhiều cung nỏ: bắn), Thiết bích (nhiều thương, đao thuẫn: phòng thủ). Số liệu chốt khi làm.
+- Cột tướng trong bảng Giao quân ghi trận pháp đang có hoặc còn thiếu gì.
+
+### 51c. Quyết định giữa trận (M25c)
+
+- Mỗi trận 1–2 lần dừng với 2 lựa chọn theo tình huống (kỵ binh địch vòng sau, tiền quân sắp vỡ…); chọn đúng lúc có lợi rõ.
+- Bỏ qua trận: các lựa chọn hiện thành bảng nhanh. Để máy chọn thì máy chọn an toàn, kém hơn người chọn một chút.
