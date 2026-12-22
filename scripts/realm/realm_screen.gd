@@ -568,8 +568,6 @@ func _fill_force(force: Realm.Force) -> void:
 			Sfx.play(&"click")
 			_refresh()))
 	_panel.add_child(_buttons_row(buttons))
-	if not force.has_order():
-		_panel.add_child(_line("Bấm trấn kề trên bản đồ: vòng xanh để hành quân, vòng đỏ để công thành.", 13, UiPalette.MUTED))
 	if force.town != Realm.HOME_CAPITAL and force.order != Realm.HOME:
 		var home := _button("Về kinh đô", func() -> void:
 			var result := realm.order_home(force, _state.turn)

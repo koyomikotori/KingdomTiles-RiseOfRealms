@@ -20,6 +20,9 @@ class Unit:
 	var ally: ClanData
 	## The commander's bodyguard (Generals.lead): when it breaks or dies, the general falls.
 	var is_general_guard := false
+	## A deputy general's bodyguard (GDD §50a, M24a): that general (a General), else null. Its fall
+	## wounds the deputy but not the side's commander.
+	var deputy: Officer
 	## Battle multipliers (1.0 = unit data as is), raised by the commander (Generals.lead).
 	var attack_mult := 1.0
 	var charge_mult := 1.0

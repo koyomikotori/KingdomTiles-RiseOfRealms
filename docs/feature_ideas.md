@@ -214,12 +214,19 @@ Chi tiết ở GDD §48.
 | M23a | Bỏ thảo nguyên, nông trại cấp 3 thành Trang trại | xong, đã duyệt (GDD §49a) |
 | M23b | Đặt đất vui hơn: mỗi cạnh chạm đất cùng loại +1 tài nguyên ngay, đủ vùng 3×3 thưởng lớn; mảnh thừa đổi ra tài nguyên | xong, đã duyệt (GDD §49b) |
 | M23c | Chuyện trên bản đồ: đất hoang có điểm khám phá; đất của ta sau vài lượt có thể hiện dấu chấm than sự kiện, ô kho báu, hầm ngục (ý của người chơi) | xong (GDD §49c) |
-| M23d | Mở khóa dần cho người mới, hướng dẫn còn khoảng 6 bước, có nút mở hết | xong, đã duyệt (GDD §49d) |
+| M23d | Mở khóa dần cho người mới, hướng dẫn còn khoảng 6 bước, có nút mở hết | đã merge (PR #92, GDD §49d) |
 
-### Để dành: quân đội cuối ván và Phân chia thiên hạ
+## Đợt 8 (22/12/2026): Quản lý quân
 
-Người chơi thấy: quản lý quân chưa đủ tầm về cuối ván; chư hầu và ngoại giao ở Phân chia thiên hạ chưa tới. Tham khảo Sengoku Rance và các game cùng kiểu (cần tìm hiểu kỹ trước khi thiết kế), các hướng để bàn:
-- Quân gắn với tướng (mỗi tướng một đội, nâng quân số của tướng) thay cho quản lý từng đơn vị lẻ.
-- Mỗi lượt có số hành động giới hạn, phải chọn đánh, chiêu mộ, ngoại giao hay phát triển.
-- Bắt và chiêu hàng tướng địch; mỗi nước có tướng và chuyện riêng.
-- Chư hầu và ngoại giao có việc để làm mỗi lượt, có hậu quả thấy rõ.
+Tham khảo Sengoku Rance. Đã chốt: quân gắn với tướng, lính từ quân dự bị, mỗi tướng một việc mỗi lượt (GDD §50).
+
+| Milestone | Nội dung | Ghi chú |
+|---|---|---|
+| M24a | Bộ của tướng: mỗi tướng cầm 3–6 đơn vị (sao, Thống suất), quân trấn thủ, đi đánh chọn nhiều bộ, thảo phạt / hầm ngục / đạo quân chọn theo tướng | đã làm, chờ chơi thử (GDD §50a) |
+| M24b | Quân dự bị: doanh trại luyện dân thành lính, bù quân và tuyển từ dự bị | đã chốt (GDD §50b) |
+| M24c | Mỗi tướng một việc mỗi lượt: ra trận, luyện quân, mộ binh, tuần thành, tỉ thí, nghỉ | đã chốt (GDD §50c) |
+
+### Để dành
+
+- Tướng địch: bắt và chiêu hàng; mỗi gia tộc / nước có tướng có tên, chân dung, thoại riêng.
+- Chư hầu và ngoại giao ở Phân chia thiên hạ có việc để làm mỗi lượt, có hậu quả thấy rõ.

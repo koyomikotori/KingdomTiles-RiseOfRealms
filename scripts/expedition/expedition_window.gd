@@ -1,9 +1,9 @@
 class_name ExpeditionWindow
 extends ModalWindow
 ## Tapping the uprising zone (GDD §15 M14i). With no expedition out: "Quân địch" (the zone, its
-## stages and ambushes, the rebel general's chance, the rewards) and "Cử quân" (one general, one
-## advisor, up to Expedition.MAX_SQUADS squads; "Tiến hành thảo phạt" sends them and closes the
-## window). With one on the way: its progress, and the replays of the stages fought so far.
+## stages and ambushes, the rebel general's chance, the rewards) and "Cử quân" (one general and
+## their whole corps (GDD §50a, M24a), or no general and up to Expedition.MAX_SQUADS garrison
+## squads; one advisor; "Tiến hành thảo phạt" sends them and closes the window). With one on the way: its progress, and the replays of the stages fought so far.
 
 ## "Xem lại ải N": the kingdom scene opens the replay of that stage (`index` = N - 1).
 signal replay_requested(index: int)
@@ -81,13 +81,6 @@ func _fill_enemy_tab(box: VBoxContainer) -> void:
 		box.add_child(_label("• Ải %d: mỗi trận khoảng %d–%d đơn vị cướp (%s), %d%% gặp tướng nổi loạn cuối ải." % [
 				stage + 1, maxi(1, units - 1) * scale, mini(Expedition.MAX_ENEMY_UNITS, units + 1) * scale, Experience.SQUAD_LEVEL_NAMES[level],
 				roundi(Expedition.boss_chance(stage, uprising.cleared) * 100)], 14))
-	box.add_child(HSeparator.new())
-	box.add_child(_muted(("Đánh liên tục: đơn vị bỏ chạy hoặc bị tiêu diệt là mất luôn; hết mỗi ải cả đội hồi phục. Thua một "
-			+ "trận là cả đội tan: tướng ngã ngựa có thể tử trận, mưu sĩ có thể bị thương.")))
-	var per_stage := roundi(Expedition.STAGE_RESOURCES * uprising.size_factor())
-	box.add_child(_label(("Phần thưởng khi về: mỗi trận thắng tướng sĩ +%d, lính +%d kinh nghiệm; mỗi ải vượt qua %d × số thứ "
-			+ "tự ải mỗi loại lương thực / gỗ / đá và một món trang bị (ải sau dễ ra đồ hiếm). Vùng càng to thưởng càng nhiều.") % [
-			Expedition.WIN_OFFICER_XP, Expedition.WIN_SQUAD_XP, per_stage], 14))
 
 
 ## The general, advisor and squad choices.
@@ -102,8 +95,10 @@ func _refresh_pick() -> void:
 		_general = null
 		_refresh_pick()))
 	for general in _state.generals.generals:
-		var button := _choice("%s %s" % [general.name, general.star_text()], _general == general, func() -> void:
+		var button := _choice("%s %s · %d đơn vị" % [general.name, general.star_text(), _state.army.corps_of(general).size()],
+				_general == general, func() -> void:
 			_general = general
+			_chosen = _state.army.corps_of(general)
 			_refresh_pick())
 		button.disabled = not general.is_ready()
 		generals.add_child(button)
@@ -128,16 +123,23 @@ func _refresh_pick() -> void:
 		var duel := _check_box("Nhận lời thách đấu của tướng nổi loạn", _accept_duels)
 		duel.toggled.connect(func(on: bool) -> void: _accept_duels = on)
 		_pick_box.add_child(duel)
-		_pick_box.add_child(_muted(("Mỗi ải có %d%% tướng nổi loạn ra thách đấu tay đôi, người thua tử trận. Thắng: ải sau quân "
-				+ "nổi loạn %+d nhuệ khí tối đa; thua: ải sau quân ta %+d. Không nhận: quân ta %+d trong ải đó.") % [
-				roundi(Expedition.DUEL_CHANCE * 100), -Expedition.DUEL_MORALE, -Expedition.DUEL_MORALE,
-				Expedition.DECLINE_MORALE]))
 	_count_label = _label("", 15, false)
 	_pick_box.add_child(_count_label)
 	var squads := GridContainer.new()
 	squads.columns = 2
 	_pick_box.add_child(squads)
-	for squad in _state.army.squads:
+	if _general != null:
+		# The general takes their whole corps.
+		for squad in _chosen:
+			var unit := _state.units[squad.unit_id]
+			squads.add_child(_label("• %s (%d/%d lính)" % [unit.display_name, squad.soldiers, unit.squad_size], 15, false))
+		if _chosen.is_empty():
+			_pick_box.add_child(_muted("Bộ của %s chưa có đơn vị nào: giao quân ở tab Quân đội." % _general.name))
+		_count_label.text = "Bộ của %s (%d đơn vị):" % [_general.name, _chosen.size()]
+		_finish_pick()
+		return
+	_chosen = _chosen.filter(func(s: Army.Squad) -> bool: return s.general == null)
+	for squad in _state.army.garrison():
 		var unit := _state.units[squad.unit_id]
 		var box := _check_box("%s (%d/%d lính)" % [unit.display_name, squad.soldiers, unit.squad_size], _chosen.has(squad))
 		box.disabled = squad.away or (not _chosen.has(squad) and _chosen.size() >= Expedition.MAX_SQUADS)
@@ -148,8 +150,11 @@ func _refresh_pick() -> void:
 				_chosen.erase(squad)
 			_refresh_pick())
 		squads.add_child(box)
-	_count_label.text = "Lính (%d/%d đơn vị):" % [_chosen.size(), Expedition.MAX_SQUADS]
-	_pick_box.add_child(_muted("Lính đi vắng vẫn tốn phí nuôi, không đánh trận ở nhà và không tự bổ sung quân."))
+	_count_label.text = "Quân trấn thủ (%d/%d đơn vị):" % [_chosen.size(), Expedition.MAX_SQUADS]
+	_finish_pick()
+
+
+func _finish_pick() -> void:
 	var result := _state.check_expedition(_general, _advisor, _chosen)
 	_send_button.disabled = result != KingdomState.ExpeditionResult.OK
 	set_status("" if result == KingdomState.ExpeditionResult.OK else KingdomState.describe_expedition(result), true)

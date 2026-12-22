@@ -259,6 +259,7 @@ func _ready() -> void:
 	state.advisors.changed.connect(_queue_economy_refresh)
 	army_panel.setup(units, _resource_types)
 	army_panel.recruit_window_requested.connect(_open_recruit_window)
+	army_panel.corps_window_requested.connect(_open_corps_window)
 	army_panel.disband_requested.connect(_on_disband_requested)
 	tabs.tab_changed.connect(func(_tab: int) -> void: _clear_selection())
 	end_turn_button.pressed.connect(_on_end_turn_pressed)
@@ -535,6 +536,13 @@ func _open_recruit_window() -> void:
 	window.open(state)
 
 
+func _open_corps_window() -> void:
+	_clear_selection()
+	var window := CorpsWindow.new()
+	$UI.add_child(window)
+	window.open(state)
+
+
 func _on_disband_requested(squad: Army.Squad) -> void:
 	var unit: UnitData = state.units[squad.unit_id]
 	ConfirmWindow.ask($UI, "Giải tán đơn vị", "Giải tán %s (%d lính, %s)?" % [unit.display_name, squad.soldiers,
@@ -743,8 +751,8 @@ func _play_invasion(clan_id: StringName, simulator: BattleSimulator) -> void:
 
 
 ## The player attacks a clan (from the world map): whole army against theirs.
-func _attack_clan(clan_id: StringName) -> void:
-	var simulator := state.start_attack(clan_id)
+func _attack_clan(clan_id: StringName, party: Array = []) -> void:
+	var simulator := state.start_attack(clan_id, party)
 	if simulator == null:
 		return
 	if _world_map != null:
@@ -846,6 +854,12 @@ func _ally_lines(result: Dictionary) -> Array[String]:
 			lines.append("%s %s đã tử trận, mất luôn trang bị đang đeo!" % [rank, general.name])
 		&"wounded":
 			lines.append("%s %s ngã ngựa, bị thương, nghỉ %d lượt." % [rank, general.name, general.get("turns", Generals.WOUND_TURNS)])
+	for deputy: Dictionary in result.get("deputies", []):
+		match deputy.get("fate", &"none"):
+			&"dead":
+				lines.append("Phó tướng %s đã tử trận, mất luôn trang bị đang đeo!" % deputy.name)
+			&"wounded":
+				lines.append("Phó tướng %s ngã ngựa, bị thương, nghỉ %d lượt." % [deputy.name, deputy.get("turns", Generals.WOUND_TURNS)])
 	var advisor: Dictionary = result.get("advisor", {})
 	if advisor.get("fate", &"none") == &"wounded":
 		lines.append("Mưu sĩ %s bị thương khi rút chạy, nghỉ %d lượt." % [advisor.name, Advisors.WOUND_TURNS])
@@ -1097,8 +1111,7 @@ func _continue_turn_start() -> void:
 			_clear_selection()
 			var report_window := ImportantReportWindow.new()
 			$UI.add_child(report_window)
-			var worst := ImportantNews.counsel_topic(news)
-			report_window.open(news, _counsel(worst[0], worst[1]) if worst[0] != &"" else [] as Array[Dictionary])
+			report_window.open(news, _news_counsel(news))
 			report_window.closed.connect(_continue_turn_start)
 			return
 	state.events.drop_stale(state)
@@ -1209,6 +1222,15 @@ func _show_end_game_if_any() -> void:
 
 
 ## The counselors' lines on `topic` (Counsel, M16i), with the kingdom's name in the context.
+## The counselor's line for the worst news, or none when no news has a topic (a ternary with
+## `[] as Array[Dictionary]` came out untyped and crashed ImportantReportWindow.open).
+func _news_counsel(news: Array[Dictionary]) -> Array[Dictionary]:
+	var worst := ImportantNews.counsel_topic(news)
+	if worst[0] == &"":
+		return []
+	return _counsel(worst[0], worst[1])
+
+
 func _counsel(topic: StringName, context: Dictionary = {}) -> Array[Dictionary]:
 	return Counsel.lines(topic, state.counselor, Counsel.context(state, context))
 
@@ -1416,7 +1438,8 @@ func _shape_name(piece: LandPiece) -> String:
 func _rebuild_piece_cards() -> void:
 	_rebuild_hold_section()
 	_leftover_view.clear()
-	_leftover_view.amounts("Không đặt thì đổi thành:", state.leftover_yield(), true)
+	# Only the resources the unplaced pieces turn into: the player learns the rest by playing.
+	_leftover_view.amounts("", state.leftover_yield(), true)
 	for child in piece_list.get_children():
 		piece_list.remove_child(child)
 		child.queue_free()

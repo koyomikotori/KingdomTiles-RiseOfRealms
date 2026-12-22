@@ -1,0 +1,296 @@
+class_name CorpsWindow
+extends ModalWindow
+## "Giao quân" (GDD §50a, M24a): one column for the garrison and one per general at home, each
+## with its squads as icons. Drag an icon to another column (with the mouse, or hold it with a
+## finger), or click icons to pick them and click a column to send them there; a double click picks
+## every squad of that type in its column. A full corps takes what fits. Changes apply at once.
+
+const COLUMN_WIDTH := 236.0
+const COLUMN_HEIGHT := 430.0
+const TILE_SIZE := Vector2(68, 72)
+const ICON_SIZE := 34
+const HOLD_TIME := 0.22
+const DRAG_SLOP := 10.0
+const PREVIEW_ICON := 48
+const PICKED_COLOR := Color(1.0, 0.85, 0.35)
+const FULL_COLOR := Color(0.85, 0.3, 0.25)
+
+var _state: KingdomState
+## Picked squads (Army.Squad -> true).
+var _picked := {}
+var _columns_box: HBoxContainer
+
+
+## One squad's icon. Drag (mouse) or hold (finger) to move it; click picks it.
+class Tile:
+	extends Button
+	var window: CorpsWindow
+	var squad: Army.Squad
+	var _press_at := -1.0
+	var _press_pos := Vector2.ZERO
+	var _dragging := false
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				_dragging = false
+				_press_at = -1.0
+				if event.double_click:
+					window.pick_type(squad)
+				else:
+					_press_at = Time.get_ticks_msec() / 1000.0
+					_press_pos = event.position
+			elif _press_at >= 0.0:
+				_press_at = -1.0
+				if not _dragging:
+					window.toggle_pick(squad)
+			accept_event()
+		elif event is InputEventMouseMotion and _press_at >= 0.0 and not Touch.active \
+				and event.position.distance_to(_press_pos) > DRAG_SLOP:
+			_start_drag()
+
+	func _process(_delta: float) -> void:
+		if _press_at >= 0.0 and Time.get_ticks_msec() / 1000.0 - _press_at >= HOLD_TIME:
+			_start_drag()
+
+	func _start_drag() -> void:
+		_press_at = -1.0
+		_dragging = true
+		var moved := window.dragged_with(squad)
+		force_drag({"corps_squads": moved}, window.drag_preview(squad, moved.size()))
+
+	func _can_drop_data(at: Vector2, data: Variant) -> bool:
+		var column := _column()
+		return column != null and column._can_drop_data(at, data)
+
+	func _drop_data(at: Vector2, data: Variant) -> void:
+		_column()._drop_data(at, data)
+
+	func _column() -> Column:
+		var node := get_parent()
+		while node != null and not node is Column:
+			node = node.get_parent()
+		return node as Column
+
+
+## A column (the garrison or a general's corps): drop icons here, or click it to send the picked ones.
+class Column:
+	extends PanelContainer
+	var window: CorpsWindow
+	var general: General
+
+	func _can_drop_data(_at: Vector2, data: Variant) -> bool:
+		return data is Dictionary and data.has("corps_squads") and window.has_room_for(general, data.corps_squads)
+
+	func _drop_data(_at: Vector2, data: Variant) -> void:
+		window.move_to(data.corps_squads, general)
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+			window.move_picked(general)
+
+
+func open(state: KingdomState) -> void:
+	_state = state
+	var body := build_frame("Giao quân", UiPalette.ACCENT, 0.9)
+	var hint := _label("Kéo biểu tượng sang cột khác, hoặc bấm chọn rồi bấm vào cột muốn chuyển tới.", 13)
+	hint.add_theme_color_override("font_color", UiPalette.MUTED)
+	body.add_child(hint)
+	var scroll := ScrollContainer.new()
+	body.add_child(scroll)
+	flex(scroll, COLUMN_HEIGHT)
+	_columns_box = HBoxContainer.new()
+	_columns_box.add_theme_constant_override("separation", 8)
+	_columns_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_columns_box)
+	_refresh()
+
+
+## The generals whose corps can change: at home, the commander first.
+func generals_shown() -> Array[General]:
+	var result: Array[General] = []
+	for general in _state.generals.generals:
+		if not general.away:
+			result.append(general)
+	var commander := _state.generals.commander
+	if result.has(commander):
+		result.erase(commander)
+		result.push_front(commander)
+	return result
+
+
+func dragged_with(squad: Army.Squad) -> Array:
+	if _picked.has(squad):
+		return _picked.keys()
+	return [squad]
+
+
+func toggle_pick(squad: Army.Squad) -> void:
+	if _picked.has(squad):
+		_picked.erase(squad)
+	else:
+		_picked[squad] = true
+	_refresh()
+
+
+## Picks every squad of `squad`'s type in its column (or drops them when they all are picked).
+func pick_type(squad: Army.Squad) -> void:
+	var same := _squads_of(squad.general).filter(func(s: Army.Squad) -> bool: return s.unit_id == squad.unit_id)
+	var all_picked := same.all(func(s: Army.Squad) -> bool: return _picked.has(s))
+	for s: Army.Squad in same:
+		if all_picked:
+			_picked.erase(s)
+		else:
+			_picked[s] = true
+	_refresh()
+
+
+## Room for at least one of `squads` that is not already there.
+func has_room_for(general: General, squads: Array) -> bool:
+	if general == null:
+		return true
+	var coming := squads.filter(func(s: Army.Squad) -> bool: return s.general != general).size()
+	return coming == 0 or _state.army.has_room(general)
+
+
+func move_picked(general: General) -> void:
+	if not _picked.is_empty():
+		move_to(_picked.keys(), general)
+
+
+func move_to(squads: Array, general: General) -> void:
+	var moved := _state.army.assign_many(squads, general)
+	var wanted := squads.filter(func(s: Army.Squad) -> bool: return s.general != general).size()
+	if wanted > 0:
+		set_status("Bộ %s đã đủ, còn %d đơn vị chưa chuyển." % [general.name, wanted], false)
+	elif moved > 0:
+		set_status("")
+	_picked.clear()
+	_refresh()
+
+
+func drag_preview(squad: Army.Squad, count: int) -> Control:
+	var holder := Control.new()
+	var icon := TextureRect.new()
+	icon.texture = ArmyDetailWindow.unit_texture(_state.units[squad.unit_id])
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.size = Vector2(PREVIEW_ICON, PREVIEW_ICON)
+	icon.position = -icon.size * 0.5
+	icon.modulate.a = 0.9
+	holder.add_child(icon)
+	if count > 1:
+		var label := Label.new()
+		label.text = "×%d" % count
+		label.add_theme_color_override("font_color", PICKED_COLOR)
+		label.add_theme_color_override("font_outline_color", Color.BLACK)
+		label.add_theme_constant_override("outline_size", 6)
+		label.position = Vector2(PREVIEW_ICON * 0.3, PREVIEW_ICON * 0.1)
+		holder.add_child(label)
+	return holder
+
+
+func _squads_of(general: General) -> Array[Army.Squad]:
+	return _state.army.garrison() if general == null else _state.army.corps_of(general).filter(
+			func(s: Army.Squad) -> bool: return not s.away)
+
+
+func _refresh() -> void:
+	for squad in _picked.keys():
+		if not _state.army.squads.has(squad):
+			_picked.erase(squad)
+	for child in _columns_box.get_children():
+		_columns_box.remove_child(child)
+		child.queue_free()
+	_columns_box.add_child(_column(null))
+	for general in generals_shown():
+		_columns_box.add_child(_column(general))
+
+
+func _column(general: General) -> Column:
+	var column := Column.new()
+	column.window = self
+	column.general = general
+	column.theme_type_variation = &"InsetPanel"
+	column.custom_minimum_size.x = COLUMN_WIDTH
+	column.mouse_filter = Control.MOUSE_FILTER_STOP
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(box)
+	var squads := _squads_of(general)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.custom_minimum_size.y = 52
+	box.add_child(head)
+	if general != null:
+		var portrait := PortraitView.new()
+		portrait.setup(general, 0.5, _state.player_color)
+		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		head.add_child(portrait)
+	var info := VBoxContainer.new()
+	info.add_theme_constant_override("separation", 0)
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(info)
+	var title := _label("Quân trấn thủ" if general == null else "%s %s" % [general.name, general.star_text()], 14, false)
+	title.clip_text = true
+	title.add_theme_color_override("font_color", UiPalette.HEADER if general == null else general.name_color())
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info.add_child(title)
+	var soldiers := 0
+	for squad in squads:
+		soldiers += squad.soldiers
+	var count_text := "%d đơn vị · %d lính" % [squads.size(), soldiers]
+	if general != null:
+		var size := Army.corps_size(general)
+		count_text = "%d/%d đơn vị · %d lính" % [_state.army.corps_of(general).size(), size, soldiers]
+		if general == _state.generals.commander:
+			count_text = "♛ " + count_text
+	var count := _label(count_text, 12, false)
+	var full := general != null and not _state.army.has_room(general)
+	count.add_theme_color_override("font_color", FULL_COLOR if full else UiPalette.MUTED)
+	count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info.add_child(count)
+	var tiles := HFlowContainer.new()
+	tiles.add_theme_constant_override("h_separation", 4)
+	tiles.add_theme_constant_override("v_separation", 4)
+	tiles.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(tiles)
+	for squad in squads:
+		tiles.add_child(_tile(squad))
+	if squads.is_empty():
+		var empty := _label("(trống)", 13, false)
+		empty.add_theme_color_override("font_color", UiPalette.MUTED)
+		empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(empty)
+	return column
+
+
+func _tile(squad: Army.Squad) -> Tile:
+	var unit: UnitData = _state.units[squad.unit_id]
+	var tile := Tile.new()
+	tile.window = self
+	tile.squad = squad
+	var level := squad.level()
+	tile.text = "%d/%d%s" % [squad.soldiers, unit.squad_size, Experience.SQUAD_LEVEL_MARKS[level] if level > 0 else ""]
+	tile.tooltip_text = "%s · %s" % [unit.display_name, Experience.SQUAD_LEVEL_NAMES[level]]
+	tile.set_meta(&"mouse_drags", true)
+	tile.icon = ArmyDetailWindow.unit_texture(unit)
+	tile.expand_icon = true
+	tile.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tile.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	tile.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tile.add_theme_constant_override("icon_max_width", ICON_SIZE)
+	tile.add_theme_font_size_override("font_size", 12)
+	tile.custom_minimum_size = TILE_SIZE
+	tile.focus_mode = Control.FOCUS_NONE
+	if _picked.has(squad):
+		tile.add_theme_color_override("font_color", PICKED_COLOR)
+		tile.modulate = Color(1.2, 1.12, 0.8)
+	elif squad.soldiers < unit.squad_size:
+		tile.add_theme_color_override("font_color", UiPalette.WARNING_ON_WOOD)
+	return tile

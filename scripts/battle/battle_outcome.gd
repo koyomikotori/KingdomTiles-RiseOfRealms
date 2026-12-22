@@ -25,7 +25,7 @@ static func soldiers_kept(unit: BattleSide.Unit, won: bool, retreated: bool, los
 static func soldiers_lost(record: BattleRecord, side: int, lose_everything: bool = false) -> int:
 	var lost := 0
 	for unit in record.sides[side].units:
-		if unit.ally == null and not unit.is_general_guard:
+		if unit.ally == null and not unit.is_general_guard and unit.deputy == null:
 			lost += unit_lost(record, side, unit, lose_everything)
 	return lost
 
@@ -61,7 +61,7 @@ static func apply_to_army(army: Army, record: BattleRecord, side: int, lose_ever
 	var scattered: Dictionary[StringName, int] = {}
 	var retreat_losses: Dictionary[StringName, int] = {}
 	for unit in record.sides[side].units:
-		if unit.ally != null or unit.is_general_guard:
+		if unit.ally != null or unit.is_general_guard or unit.deputy != null:
 			continue
 		var unit_id := unit.data.unit_id
 		if unit.lost() > 0:

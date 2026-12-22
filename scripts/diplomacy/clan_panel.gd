@@ -7,7 +7,7 @@ extends VBoxContainer
 ## (touch-ready).
 
 ## The player confirmed an attack on this clan; the kingdom scene runs the battle.
-signal attack_requested(clan_id: StringName)
+signal attack_requested(clan_id: StringName, party: Array)
 
 const MUTED_COLOR := UiPalette.MUTED
 const WARNING_COLOR := UiPalette.WARNING
@@ -70,7 +70,7 @@ func open_dialog(dialog: DiplomacyDialog) -> void:
 	dialog.open(_state, _resource_types, _clan_id)
 	dialog.closed.connect(func() -> void: _dialog = null)
 	if dialog is AttackDialog:
-		dialog.attack_confirmed.connect(func(id: StringName) -> void: attack_requested.emit(id))
+		dialog.attack_confirmed.connect(func(id: StringName, party: Array) -> void: attack_requested.emit(id, party))
 
 
 func refresh() -> void:

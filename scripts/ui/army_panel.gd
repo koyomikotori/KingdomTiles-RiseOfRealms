@@ -2,15 +2,20 @@ class_name ArmyPanel
 extends VBoxContainer
 ## Army tab (GDD §8, M12d; regrouped in M18f-b1b, GDD §35b): a long "Tuyển lính" button that opens
 ## the RecruitWindow in the middle of the screen, the squad room, commander and strategist, then the
-## squads in folding groups: "Ở nhà", one per realm army (general, town) and the expedition.
+## squads in folding groups: "Quân trấn thủ", one per general's corps at home (GDD §50a, M24a), one
+## per realm army (general, town) and the expedition. "Giao quân" (with generals) opens the
+## CorpsWindow; squads at home have "Giải tán".
 ## Inside a group the squads are folded by unit type (icon, count, soldiers out of full, a strength
 ## bar); opening a type lists its squads with their level, XP and, at home, a disband button. Only
 ## the home group starts open; what is open is kept while the game runs.
 
 signal recruit_window_requested
+signal corps_window_requested
 
 ## The long button on top (the tutorial points at it, M18a).
 var open_button: Button
+## "Giao quân cho tướng", shown while the kingdom has generals.
+var corps_button: Button
 signal disband_requested(squad: Army.Squad)
 
 const HEADER_COLOR := UiPalette.HEADER
@@ -41,6 +46,12 @@ func setup(units: Array[UnitData], resource_types: Array[ResourceTypeData]) -> v
 	open.custom_minimum_size = Vector2(0, 44)
 	open.pressed.connect(func() -> void: recruit_window_requested.emit())
 	add_child(open)
+	corps_button = Button.new()
+	corps_button.text = "Giao quân cho tướng"
+	corps_button.focus_mode = Control.FOCUS_NONE
+	corps_button.custom_minimum_size = Vector2(0, 40)
+	corps_button.pressed.connect(func() -> void: corps_window_requested.emit())
+	add_child(corps_button)
 	_summary_label = Label.new()
 	_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_summary_label.add_theme_font_size_override("font_size", 13)
@@ -54,37 +65,12 @@ func setup(units: Array[UnitData], resource_types: Array[ResourceTypeData]) -> v
 func refresh(state: KingdomState) -> void:
 	_state = state
 	var upkeep := UiFormat.amounts(state.get_army_upkeep(), _resource_types)
-	var replenish := "Tự bổ sung %d%% quân mỗi lượt (doanh trại cấp cao hồi nhanh hơn)." % roundi(state.replenish_fraction() * 100) \
-			if state.can_replenish() else "Cần doanh trại để bổ sung quân."
-	var commander := state.generals.commander
-	var leader := "Tổng tướng: chưa có (tuyển ở thành chính, tab Chiêu hiền)."
-	if commander != null:
-		leader = "Tổng tướng: %s %s · Võ lực %d · Thống suất %d%s" % [commander.name, commander.star_text(),
-				commander.might, commander.command,
-				"" if commander.is_ready() else " · " + commander.away_text() if commander.away else " · bị thương, còn %d lượt" % commander.wounded_turns]
-	var stand_in := state.generals.stand_in()
-	if stand_in != null:
-		leader += "\nTạm chỉ huy ở nhà: %s %s" % [stand_in.name, stand_in.star_text()]
-	if state.can_replenish():
-		replenish += " Huấn luyện +%d kinh nghiệm mỗi lượt, tới %s." % [roundi(state.training_xp()),
-				Experience.SQUAD_LEVEL_NAMES.back() if state.elite_training()
-				else Experience.SQUAD_LEVEL_NAMES[Experience.TRAINING_MAX_LEVEL]]
-	var strategist := "Mưu sĩ Quân sự: chưa có (giao chức ở tab Tướng sĩ)."
-	var advisor := state.advisors.holder(&"military")
-	if advisor != null:
-		strategist = "Mưu sĩ Quân sự: %s %s · Mưu lược %d · %d mưu kế%s" % [advisor.name, advisor.star_text(),
-				advisor.strategy, advisor.stratagems.size(),
-				"" if advisor.is_ready() else " · " + advisor.away_text() if advisor.away else " · bị thương, còn %d lượt" % advisor.wounded_turns]
-	var lines: Array[String] = [replenish]
-	# Officers are not open yet (Unlocks, M23d): only name the ones the kingdom has.
 	var officers_open := state.unlocks.is_open(Unlocks.OFFICERS)
-	if officers_open or commander != null:
-		lines.append(leader)
-	if officers_open or advisor != null:
-		lines.append(strategist)
-	_summary_label.text = "Đơn vị: %d/%d · %d lính · Nuôi quân%s: %s/lượt\n%s" % [
+	# Only the counts and the upkeep (user feedback: no explanations, players learn by playing).
+	_summary_label.text = "Đơn vị: %d/%d · %d lính · Nuôi quân%s: %s/lượt" % [
 			state.army.count_squads(), state.get_squad_capacity(), state.army.count_soldiers(),
-			", tướng, mưu sĩ" if officers_open else "", upkeep if not upkeep.is_empty() else "0", "\n".join(lines)]
+			", tướng, mưu sĩ" if officers_open else "", upkeep if not upkeep.is_empty() else "0"]
+	corps_button.visible = not state.generals.generals.is_empty()
 	_rebuild()
 
 
@@ -99,12 +85,29 @@ static func groups_of(state: KingdomState) -> Array[Dictionary]:
 			for squad in force.squads:
 				in_armies[squad] = true
 	var expedition: Array[Army.Squad] = []
+	var corps := {}  # General -> Array[Army.Squad] at home
 	for squad in state.army.squads:
 		if not squad.away:
-			home.append(squad)
+			if squad.general == null:
+				home.append(squad)
+			else:
+				if not corps.has(squad.general):
+					corps[squad.general] = []
+				corps[squad.general].append(squad)
 		elif not in_armies.has(squad):
 			expedition.append(squad)
-	result.append({"key": HOME_GROUP, "title": "Ở nhà", "squads": home})
+	result.append({"key": HOME_GROUP, "title": "Quân trấn thủ" if not state.generals.generals.is_empty() else "Ở nhà",
+			"squads": home})
+	var leading := {}
+	for force in state.realm.forces:
+		leading[force.general] = true
+	for general in state.generals.generals:
+		if leading.has(general):
+			continue
+		var squads: Array[Army.Squad] = []
+		squads.assign(corps.get(general, []))
+		result.append({"key": "corps:%d" % general.get_instance_id(), "title": "Bộ %s %s" % [general.name, general.star_text()],
+				"squads": squads, "general": general})
 	if state.realm.active:
 		for force in state.realm.forces:
 			var general := force.general
@@ -133,22 +136,26 @@ func _rebuild() -> void:
 func _add_group(group: Dictionary) -> void:
 	var key: String = group.key
 	var squads: Array = group.squads
-	if squads.is_empty() and key != HOME_GROUP:
+	if squads.is_empty() and key != HOME_GROUP and not group.has("general"):
 		return
 	var soldiers := 0
 	var full := 0
 	for squad: Army.Squad in squads:
 		soldiers += squad.soldiers
 		full += _state.units[squad.unit_id].squad_size
-	var is_open: bool = _open.get(key, false)
+	var is_open: bool = _open.get(key, group.has("general"))
+	var count := "%d đơn vị · %d/%d lính" % [squads.size(), soldiers, full]
+	if group.has("general"):
+		count = "%d/%d đơn vị · %d/%d lính" % [squads.size(), Army.corps_size(group.general), soldiers, full]
 	var header := _fold_button("%s %s" % ["▾" if is_open else "▸", group.title],
-			"%d đơn vị · %d/%d lính" % [squads.size(), soldiers, full], HEADER_COLOR, null, group.get("force"), group.get("place", ""))
+			count, HEADER_COLOR, null, group.get("force"), group.get("place", ""), group.has("general"))
 	header.pressed.connect(_toggle.bind(key))
 	_groups.add_child(header)
 	if not is_open:
 		return
 	if squads.is_empty():
-		_groups.add_child(_indented(_small_label("(không còn đơn vị nào ở nhà)"), 1))
+		_groups.add_child(_indented(_small_label("(chưa có đơn vị nào: bấm Giao quân cho tướng)"
+				if group.has("general") else "(không còn đơn vị nào ở nhà)"), 1))
 		return
 	for unit in _units:
 		var of_type: Array[Army.Squad] = []
@@ -180,7 +187,7 @@ func _add_type(group_key: String, unit: UnitData, squads: Array[Army.Squad]) -> 
 	if not is_open:
 		return
 	for squad in squads:
-		_groups.add_child(_indented(_squad_row(unit, squad, group_key == HOME_GROUP), 2))
+		_groups.add_child(_indented(_squad_row(unit, squad, group_key == HOME_GROUP or group_key.begins_with("corps:")), 2))
 
 
 func _squad_row(unit: UnitData, squad: Army.Squad, at_home: bool) -> HBoxContainer:
@@ -217,7 +224,7 @@ func _toggle(key: String) -> void:
 ## A flat full-width button holding a row: the unit's icon if any, `text` (clipped) on the left
 ## in `color`, `count` on the right.
 func _fold_button(text: String, count: String, color: Color, unit: UnitData, force: Realm.Force = null,
-		place: String = "") -> Button:
+		place: String = "", two_lines: bool = false) -> Button:
 	var button := Button.new()
 	button.flat = true
 	button.focus_mode = Control.FOCUS_NONE
@@ -241,8 +248,10 @@ func _fold_button(text: String, count: String, color: Color, unit: UnitData, for
 	name_label.add_theme_font_size_override("font_size", 14 if unit == null else 13)
 	name_label.add_theme_color_override("font_color", color)
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if force != null:
-		# An army: two lines (name, then where it stands and its counts), so nothing is cut off.
+	if two_lines:
+		button.custom_minimum_size.y = 44
+	if force != null or two_lines:
+		# An army or a corps: two lines (name, then where it stands and its counts), so nothing is cut off.
 		var lines := VBoxContainer.new()
 		lines.add_theme_constant_override("separation", 0)
 		lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL

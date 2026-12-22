@@ -1,6 +1,7 @@
 class_name DungeonWindow
 extends ModalWindow
-## Tapping a dungeon on our land (GDD §49c, M23c): its floors, then the general and the squads to send.
+## Tapping a dungeon on our land (GDD §49c, M23c): its floors, then the general to send with their
+## whole corps (GDD §50a, M24a), or no general and up to Dungeon.MAX_TEAM garrison squads.
 ## "Vào hầm" starts the trip (KingdomState.start_dungeon) and emits `entered`.
 
 signal entered
@@ -19,9 +20,6 @@ func open(state: KingdomState, mark: MapFinds.Mark) -> void:
 	_state = state
 	_mark = mark
 	var body := build_frame("Hầm ngục: %d tầng" % Dungeon.floors_for(state.castle_level), UiPalette.WARNING, 0.56)
-	body.add_child(_label("Mỗi tầng %d đợt cướp, càng sâu càng khó. Qua mỗi tầng, các đội hồi %d%% quân số." % [
-			Dungeon.waves_for(state.castle_level), roundi(Dungeon.HEAL_SHARE * 100)], 15))
-	body.add_child(_label("Thua: mất hết đồ nhặt được, mỗi đội còn một nửa quân, tướng bị thương.", 15))
 	var danger := _label("Bỏ mặc thì cướp tràn ra sau %d lượt, đông gấp đôi đạo tặc thường." % mark.turns_left, 15)
 	danger.add_theme_color_override("font_color", UiPalette.WARNING)
 	body.add_child(danger)
@@ -34,13 +32,16 @@ func open(state: KingdomState, mark: MapFinds.Mark) -> void:
 	_box.add_theme_constant_override("separation", 6)
 	scroll.add_child(_box)
 	_enter_button = add_action("Vào hầm", _enter)
-	# To start with: the free general with the most stars and the first free squads.
+	# To start with: the free general with the most stars and their corps, or the first garrison squads.
 	for general in state.generals.generals:
 		if general.is_ready() and (_general == null or general.stars > _general.stars):
 			_general = general
-	for squad in state.army.squads:
-		if not squad.away and _chosen.size() < Dungeon.MAX_TEAM:
-			_chosen.append(squad)
+	if _general != null:
+		_chosen = state.army.corps_of(_general)
+	else:
+		for squad in state.army.garrison():
+			if _chosen.size() < Dungeon.MAX_TEAM:
+				_chosen.append(squad)
 	_refresh()
 
 
@@ -53,24 +54,41 @@ func _refresh() -> void:
 	_box.add_child(generals)
 	generals.add_child(_choice("Không cử", _general == null, func() -> void:
 		_general = null
+		_chosen.clear()
 		_refresh()))
 	for general in _state.generals.generals:
-		var button := _choice("%s %s" % [general.name, general.star_text()], _general == general, func() -> void:
+		var button := _choice("%s %s · %d đơn vị" % [general.name, general.star_text(), _state.army.corps_of(general).size()],
+				_general == general, func() -> void:
 			_general = general
+			_chosen = _state.army.corps_of(general)
 			_refresh())
 		button.disabled = not general.is_ready()
 		generals.add_child(button)
-	_box.add_child(_label("Lính (%d/%d đơn vị):" % [_chosen.size(), Dungeon.MAX_TEAM], 15, false))
 	var squads := GridContainer.new()
 	squads.columns = 2
+	if _general != null:
+		_box.add_child(_label("Bộ của %s (%d đơn vị):" % [_general.name, _chosen.size()], 15, false))
+		_box.add_child(squads)
+		for squad in _chosen:
+			var unit := _state.units[squad.unit_id]
+			squads.add_child(_label("• %s (%d/%d)" % [unit.display_name, squad.soldiers, unit.squad_size], 15, false))
+		if _chosen.is_empty():
+			_box.add_child(_label("Bộ của %s chưa có đơn vị nào: giao quân ở tab Quân đội." % _general.name, 14))
+		_finish()
+		return
+	_box.add_child(_label("Quân trấn thủ (%d/%d đơn vị):" % [_chosen.size(), Dungeon.MAX_TEAM], 15, false))
 	_box.add_child(squads)
-	for squad in _state.army.squads:
+	for squad in _state.army.garrison():
 		var unit := _state.units[squad.unit_id]
 		var button := _choice("%s (%d/%d)" % [unit.display_name, squad.soldiers, unit.squad_size], _chosen.has(squad),
 				_toggle.bind(squad))
 		button.custom_minimum_size.x = 260
 		button.disabled = squad.away or (not _chosen.has(squad) and _chosen.size() >= Dungeon.MAX_TEAM)
 		squads.add_child(button)
+	_finish()
+
+
+func _finish() -> void:
 	var result := _state.check_dungeon(_general, _chosen)
 	_enter_button.disabled = result != KingdomState.ExpeditionResult.OK
 	set_status("" if result == KingdomState.ExpeditionResult.OK else KingdomState.describe_expedition(result), true)

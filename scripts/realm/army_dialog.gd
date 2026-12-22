@@ -5,8 +5,9 @@ extends ModalWindow
 ## "Tổng tướng", a line on who leads the home battles once the chosen general leaves; fixed when
 ## regrouping), then unit-type tabs ("Tất cả", one per type at home, "Đã chọn") over a grid of
 ## squad tiles (icon, soldiers, level) chosen by clicking, "Chọn hết / Bỏ hết" for the shown tab,
-## and the chosen squads as a strip of icons with the count. Up to Realm.MAX_ARMY_SQUADS squads
-## from those at home (and the army's own).
+## and the chosen squads as a strip of icons with the count. The chosen squads are the general's
+## corps (GDD §50a, M24a): the list holds their corps and the garrison at home, up to
+## Army.corps_size; confirming sets the corps and the army marches with it.
 
 signal done
 
@@ -61,15 +62,8 @@ func open(state: KingdomState, force: Realm.Force = null) -> void:
 	_home_line.add_theme_color_override("font_color", UiPalette.MUTED)
 	body.add_child(_home_line)
 	body.add_child(HSeparator.new())
-	body.add_child(_header("Đơn vị theo đạo"))
-	for squad in state.army.squads:
-		var mine := force != null and force.squads.has(squad)
-		if squad.away and not mine:
-			continue
-		_squads.append(squad)
-		if mine:
-			_selected[squad] = true
-	_squads.sort_custom(_before)
+	body.add_child(_header("Bộ của tướng (chọn từ quân trấn thủ)"))
+	_load_squads()
 	_tab_bar = HFlowContainer.new()
 	_tab_bar.add_theme_constant_override("h_separation", 4)
 	_tab_bar.add_theme_constant_override("v_separation", 4)
@@ -150,7 +144,29 @@ func _pick_general(general: General, pressed: Button) -> void:
 	_general = general
 	for card: Button in _general_cards:
 		card.set_pressed_no_signal(card == pressed)
+	_load_squads()
 	_refresh()
+
+
+## The squads the chosen general may take: their corps (at home, or in their army) and the
+## garrison; their corps starts chosen.
+func _load_squads() -> void:
+	_squads.clear()
+	_selected.clear()
+	for squad in _state.army.squads:
+		var mine := _general != null and squad.general == _general
+		var in_force := _force != null and _force.squads.has(squad)
+		if (squad.away and not in_force) or not (mine or in_force or squad.general == null):
+			continue
+		_squads.append(squad)
+		if mine or in_force:
+			_selected[squad] = true
+	_squads.sort_custom(_before)
+
+
+## How many squads the chosen general leads at most (0 without one).
+func _room() -> int:
+	return Army.corps_size(_general) if _general != null else 0
 
 
 ## Who leads the home battles once `_general` marches out: the commander, or the ready general
@@ -159,7 +175,7 @@ func _home_leader_text() -> String:
 	if _force != null:
 		return ""
 	if _general == null:
-		return "Chọn một tướng. Tổng tướng đi thì tướng ở nhà nhiều sao nhất tạm chỉ huy quân giữ nhà."
+		return ""
 	var commander := _state.generals.commander
 	if _general != commander and commander != null and commander.is_ready():
 		return "Tổng tướng %s vẫn ở nhà chỉ huy quân giữ nhà." % commander.name
@@ -207,17 +223,17 @@ func _show_tab(tab: int) -> void:
 func _toggle(squad: Army.Squad) -> void:
 	if _selected.has(squad):
 		_selected.erase(squad)
-	else:
+	elif _selected.size() < _room():
 		_selected[squad] = true
 	_refresh()
 
 
 func _select_shown(on: bool) -> void:
 	for squad in _shown():
-		if on:
-			_selected[squad] = true
-		else:
+		if not on:
 			_selected.erase(squad)
+		elif _selected.size() < _room():
+			_selected[squad] = true
 	_refresh()
 
 
@@ -238,8 +254,8 @@ func _refresh() -> void:
 	var soldiers := 0
 	for squad in chosen:
 		soldiers += squad.soldiers
-	set_preview(_count, "Đã chọn %d/%d đơn vị · %d lính" % [chosen.size(), Realm.MAX_ARMY_SQUADS, soldiers],
-			chosen.size() <= Realm.MAX_ARMY_SQUADS)
+	set_preview(_count, "Bộ của tướng: %d/%d đơn vị · %d lính" % [chosen.size(), _room(), soldiers],
+			chosen.size() <= _room())
 	for child in _strip.get_children():
 		_strip.remove_child(child)
 		child.queue_free()
@@ -358,13 +374,21 @@ func _header(text: String) -> Label:
 
 func _confirm() -> void:
 	var result: Realm.Result
+	var chosen := _chosen()
 	if _force == null:
-		result = _state.realm.form(_state, _general, _chosen())
+		result = _state.realm.form(_state, _general, chosen)
 	else:
-		result = _state.realm.regroup(_state, _force, _chosen())
+		result = _state.realm.regroup(_state, _force, chosen)
 	if result != Realm.Result.OK:
 		set_status(Realm.describe(result), false)
 		return
+	# The chosen squads are the general's corps; the ones left out join the garrison.
+	for squad in _squads:
+		if chosen.has(squad):
+			squad.general = _general
+		elif squad.general == _general:
+			squad.general = null
+	_state.army.changed.emit()
 	Sfx.play(&"recruit")
 	done.emit()
 	close()

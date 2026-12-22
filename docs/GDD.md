@@ -2004,7 +2004,7 @@ Hiệu ứng, hoạt ảnh, âm thanh và tỉ thí mới. Không đổi luật 
 - Trận trong hầm có cảnh nền riêng (tường đá, đuốc, cột); càng sâu càng tối, tầng cuối ánh lửa đỏ. Không tính địa hình và thời tiết.
 - Đo bằng máy (luôn đi tiếp): 3 đội nông dân không tướng ở thành 1 qua được tầng 1 và thua ở tầng 2; đội đủ 5 đơn vị có tướng ở thành 1–2 đa số dọn sạch; thành 3 khoảng một nửa; thành 4–6 thường dừng ở tầng cuối.
 
-### 49d. Mở khóa dần (M23d)
+### 49d. Mở khóa dần (M23d) — đã duyệt
 
 - Ván "Mở dần" bắt đầu chỉ với đất, xây dựng, quân đội. Mỗi phần mở theo lượt, hoặc sớm hơn khi đạt mốc:
 
@@ -2023,3 +2023,40 @@ Hiệu ứng, hoạt ảnh, âm thanh và tỉ thí mới. Không đổi luật 
 - **Ô "Mở dần cho người mới"** ở màn Ván mới (cạnh cố vấn): bật ở ván đầu; khi một ván đã mở hết thì ván sau mặc định tắt; người chơi đổi thì nhớ lựa chọn. Tắt ô này là không có cả hướng dẫn. Trong ván có nút "Mở hết tính năng" ở Menu.
 - **Hướng dẫn còn 6 bước:** chào, đặt mảnh đất, xây nông trại, kết thúc lượt, tuyển lính, chúc lên đường.
 - Bản lưu cũ: mở hết.
+
+## 50. Đợt 8: Quản lý quân (M24a–c, 22/12/2026)
+
+Người chơi thấy quản lý quân chưa đủ tầm, nhất là về cuối ván: vài chục đơn vị lẻ, chọn từng đơn vị khi đi thảo phạt, hầm ngục hay lập đạo quân Thiên hạ; tướng chỉ đi kèm. Tham khảo Sengoku Rance: quân gắn với tướng, mỗi tướng một việc mỗi lượt. Đã chốt (22/12): mỗi tướng một bộ, lính từ quân dự bị, mỗi tướng một việc mỗi lượt; tướng địch (bắt, chiêu hàng, tướng có tên) để sau.
+
+### 50a. Bộ của tướng (M24a) — đã làm, chờ chơi thử
+
+- **Mỗi tướng cầm một bộ** gồm các đơn vị lính. Cỡ bộ: 1–2★ 3 đơn vị, 3–4★ 4, 5★ 5, 6★ 6; cứ 5 điểm Thống suất (cả trang bị) thêm 1. Đột phá không đổi sao nên không đổi cỡ.
+- **Quân trấn thủ:** đơn vị chưa giao cho tướng nào ở nhà giữ thành. Đầu ván chưa có tướng thì mọi quân là quân trấn thủ, chơi như bây giờ.
+- **Giữ nhà** (cướp, xâm lược, sự kiện đánh ở nhà): mọi bộ đang ở nhà cùng quân trấn thủ ra trận như hiện nay, Tổng tướng (hoặc người thay) chỉ huy.
+- **Đi đánh gia tộc:** chọn bao nhiêu bộ cũng được; tướng chọn đầu tiên là chủ tướng (dùng kỹ năng và hộ vệ như Tổng tướng hiện nay), các tướng sau là phó tướng: hộ vệ của họ cũng ra trận, nội tại của họ áp cho bộ của mình. Quân không đi ở nhà giữ thành. Thua thì chỉ các bộ đã đi chịu thiệt.
+- **Thảo phạt, hầm ngục:** chọn một tướng, cả bộ đi (thay cho chọn từng đơn vị). Đạo quân Thiên hạ: một tướng với bộ của mình (mưu sĩ quân sư giữ nguyên); không còn bảng chọn từng đơn vị.
+- **Giao quân:** ở tab Quân đội, mỗi bộ là một nhóm có chân dung tướng, kéo hoặc bấm để chuyển đơn vị giữa các bộ và quân trấn thủ. Tuyển lính chọn luôn bộ nhận (mặc định quân trấn thủ). Tướng chết, bị sa thải hay bỏ đi thì bộ thành quân trấn thủ.
+- Tổng tướng vẫn có: người chỉ huy khi giữ nhà và đứng đầu danh sách chọn.
+- Đã làm: không có tướng thì thảo phạt / hầm ngục chọn từng đơn vị quân trấn thủ như cũ (tối đa 10 / 5). Hầm ngục nhận cả bộ dù lớn hơn 5. Đi đánh chỉ với quân trấn thủ thì không có tướng chỉ huy. Đạo quân Thiên hạ: bảng lập đạo quân chọn bộ từ bộ cũ và quân trấn thủ, xác nhận thì bộ của tướng đổi theo. Phó tướng ngã (hộ vệ vỡ hoặc chết) thì có thể tử trận như chủ tướng. Sự kiện đánh úp gia tộc vẫn đem cả quân ở nhà.
+
+### 50b. Quân dự bị (M24b)
+
+- **Doanh trại luyện dân thành lính dự bị** mỗi lượt (thay cho hồi quân theo % của M14d/M18f): mỗi doanh trại luyện được một số lính theo cấp, lấy từ dân (không đủ dân thì luyện ít đi); kho dự bị có trần theo doanh trại và cấp thành.
+- **Bù quân:** đầu lượt, các bộ và quân trấn thủ đang ở nhà (Thiên hạ: ở kinh đô; các trấn của ta bù chậm hơn) lấy lính dự bị bù cho đủ. Lính mới vào làm giảm kinh nghiệm trung bình như bây giờ.
+- **Tuyển đơn vị mới** lấy lính từ dự bị thay vì từ dân; vẫn tốn tài nguyên theo loại lính.
+- Đánh liên tục thì cạn dự bị, phải nghỉ hoặc nuôi thêm dân, xây thêm doanh trại. Thanh trên cùng hoặc tab Quân đội hiện số dự bị và trần.
+- Số liệu cụ thể chốt khi làm, đo bằng máy chơi thử để tốc độ hồi quân đầu ván không chậm hơn hiện nay.
+
+### 50c. Mỗi tướng một việc mỗi lượt (M24c)
+
+- Mỗi lượt, mỗi tướng làm một việc; xong việc thì chờ lượt sau. Việc:
+  - **Ra trận:** đánh gia tộc, thảo phạt, vào hầm ngục, ra lệnh cho đạo quân Thiên hạ (hành quân, công thành, đánh chặn, về kinh).
+  - **Luyện quân:** bộ của tướng được nhiều kinh nghiệm hơn doanh trại.
+  - **Mộ binh:** thêm lính dự bị lượt đó.
+  - **Tuần thành:** giữ nhà mạnh hơn và lòng dân thêm một chút.
+  - **Tỉ thí** cũng tính là một việc.
+  - Không giao gì thì **nghỉ**: hồi vết thương nhanh hơn.
+- Giữ nhà không tính là việc: bị đánh thì ai ở nhà cũng ra trận.
+- Bảng nhắc cuối lượt nhắc tướng chưa có việc. Mưu sĩ giữ chức như cũ, không có việc mỗi lượt.
+- Bản lưu cũ: mọi đơn vị thành quân trấn thủ, đạo quân Thiên hạ đang có giữ nguyên quân của mình làm bộ của tướng đó.
+
