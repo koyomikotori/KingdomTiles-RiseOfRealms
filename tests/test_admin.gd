@@ -94,6 +94,7 @@ func test_academy_teaches_and_infirmary_heals() -> void:
 	var general := state.generals.generate(3)
 	state.generals.generals.append(general)
 	general.wounded_turns = 3
+	general.job = GeneralJobs.TRAIN  # not resting (M24c), so only the buildings heal
 	_build(state, &"academy", Vector2i(4, 4))
 	state.board.set_building_level(Vector2i(4, 4), 2)
 	state.stockpile.add({&"food": 500})

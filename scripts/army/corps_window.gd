@@ -90,10 +90,14 @@ class Column:
 			window.move_picked(general)
 
 
+## The chosen job's button text (GDD §50c).
+const JOB_COLOR := Color(1.0, 0.84, 0.35)
+
+
 func open(state: KingdomState) -> void:
 	_state = state
 	var body := build_frame("Giao quân", UiPalette.ACCENT, 0.9)
-	var hint := _label("Kéo biểu tượng sang cột khác, hoặc bấm chọn rồi bấm vào cột muốn chuyển tới.", 13)
+	var hint := _label("Kéo biểu tượng sang cột khác, hoặc bấm chọn rồi bấm vào cột muốn chuyển tới. Mỗi tướng làm một việc mỗi lượt.", 13)
 	hint.add_theme_color_override("font_color", UiPalette.MUTED)
 	body.add_child(hint)
 	var scroll := ScrollContainer.new()
@@ -255,6 +259,8 @@ func _column(general: General) -> Column:
 	count.add_theme_color_override("font_color", FULL_COLOR if full else UiPalette.MUTED)
 	count.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info.add_child(count)
+	if general != null:
+		_add_jobs(box, general)
 	var tiles := HFlowContainer.new()
 	tiles.add_theme_constant_override("h_separation", 4)
 	tiles.add_theme_constant_override("v_separation", 4)
@@ -268,6 +274,38 @@ func _column(general: General) -> Column:
 		empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(empty)
 	return column
+
+
+## The general's job buttons (GDD §50c, M24c) and one line on what it does now.
+func _add_jobs(box: VBoxContainer, general: General) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 3)
+	box.add_child(row)
+	for job in GeneralJobs.ALL:
+		var button := Button.new()
+		button.text = GeneralJobs.SHORT[job]
+		button.toggle_mode = true
+		button.button_pressed = general.job == job
+		button.focus_mode = Control.FOCUS_NONE
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size.y = 30
+		button.add_theme_font_size_override("font_size", 13)
+		if general.job == job:
+			for part in ["font_pressed_color", "font_hover_pressed_color"]:
+				button.add_theme_color_override(part, JOB_COLOR)
+		button.pressed.connect(func() -> void:
+			_state.set_job(general, job)
+			_refresh())
+		row.add_child(button)
+	var text := GeneralJobs.describe(general.job, general)
+	if general.busy_turn == _state.turn:
+		text = "Lượt này đã ra trận."
+	elif general.wounded_turns > 0 and general.job != GeneralJobs.REST:
+		text = "Đang bị thương: chỉ nghỉ được."
+	var line := _label(text, 12)
+	line.add_theme_color_override("font_color", UiPalette.MUTED)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(line)
 
 
 func _tile(squad: Army.Squad) -> Tile:

@@ -100,7 +100,7 @@ func _refresh_pick() -> void:
 			_general = general
 			_chosen = _state.army.corps_of(general)
 			_refresh_pick())
-		button.disabled = not general.is_ready()
+		button.disabled = not _state.general_free(general)
 		generals.add_child(button)
 	_pick_box.add_child(_label("Mưu sĩ:", 15, false))
 	var advisors := HFlowContainer.new()

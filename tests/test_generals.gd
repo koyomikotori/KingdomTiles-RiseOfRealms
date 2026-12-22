@@ -158,6 +158,7 @@ func test_wounds_heal() -> void:
 	var state := _state()
 	state.generals.add(_general(state, 3, 3))
 	state.generals.commander.wounded_turns = 2
+	state.generals.commander.job = GeneralJobs.TRAIN  # resting would heal it in one turn (M24c)
 	state.end_turn()
 	var report := state.end_turn()
 	check(state.generals.commander.is_ready(), "Ready again")

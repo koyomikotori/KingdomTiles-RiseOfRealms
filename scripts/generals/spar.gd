@@ -16,7 +16,7 @@ enum Phase { ATTACK, DEFEND, DONE }
 enum Grade { MISS, GOOD, PERFECT }
 ## How a blow was answered. EARLY, WRONG and LATE all take the full damage.
 enum Answer { DODGE, BLOCK, EARLY, WRONG, LATE }
-enum Result { OK, LOW_STARS, AWAY, WOUNDED, MAX_LEVEL, COOLDOWN }
+enum Result { OK, LOW_STARS, AWAY, WOUNDED, MAX_LEVEL, COOLDOWN, BUSY }
 
 const MIN_STARS := 3
 ## Turns between two matches of the same general.
@@ -149,6 +149,8 @@ static func describe(result: Result, general: General = null, turn: int = 0) -> 
 			return "Đang đi thảo phạt."
 		Result.WOUNDED:
 			return "Đang bị thương."
+		Result.BUSY:
+			return "Lượt này đã ra trận."
 		Result.MAX_LEVEL:
 			return "Đã đạt cấp tối đa."
 		Result.COOLDOWN:

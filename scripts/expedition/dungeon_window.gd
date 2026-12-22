@@ -34,7 +34,7 @@ func open(state: KingdomState, mark: MapFinds.Mark) -> void:
 	_enter_button = add_action("Vào hầm", _enter)
 	# To start with: the free general with the most stars and their corps, or the first garrison squads.
 	for general in state.generals.generals:
-		if general.is_ready() and (_general == null or general.stars > _general.stars):
+		if state.general_free(general) and (_general == null or general.stars > _general.stars):
 			_general = general
 	if _general != null:
 		_chosen = state.army.corps_of(_general)
@@ -62,7 +62,7 @@ func _refresh() -> void:
 			_general = general
 			_chosen = _state.army.corps_of(general)
 			_refresh())
-		button.disabled = not general.is_ready()
+		button.disabled = not _state.general_free(general)
 		generals.add_child(button)
 	var squads := GridContainer.new()
 	squads.columns = 2
