@@ -278,7 +278,14 @@ func _fill_building_effects(view: RequirementView, cell: CellData, level: int, n
 			var fields := Economy.field_yield(_state.board, _building, _origin)
 			view.note("Trong đó từ ô đất xung quanh: %s." % (UiFormat.amounts(fields, _resource_types, true)
 					if not fields.is_empty() else "chưa có"))
-	if _building.replenish_per_level > 0.0:
+	if _building.enables_replenishment and KingdomState.reserve_on:
+		# M24b (GDD §50b): barracks train the reserve instead of a replenish share.
+		var trains := KingdomState.RESERVE_TRAIN_BASE + KingdomState.RESERVE_TRAIN_PER_LEVEL * level
+		var room := KingdomState.RESERVE_PER_BARRACKS_LEVEL * level
+		view.gain("Luyện %d → %d lính dự bị mỗi lượt" % [trains - KingdomState.RESERVE_TRAIN_PER_LEVEL, trains]
+				if next and level > 1 else "Luyện %d lính dự bị mỗi lượt" % trains)
+		view.gain("Kho dự bị +%d" % (KingdomState.RESERVE_PER_BARRACKS_LEVEL if next and level > 1 else room))
+	elif _building.replenish_per_level > 0.0:
 		var share := _percent(_building.replenish_per_level * level)
 		view.gain("Tăng tốc hồi quân %s → %s" % [_percent(_building.replenish_per_level * (level - 1)), share]
 				if next else "Tăng tốc hồi quân %s" % share)

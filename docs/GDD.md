@@ -2039,13 +2039,15 @@ Người chơi thấy quản lý quân chưa đủ tầm, nhất là về cuối
 - Tổng tướng vẫn có: người chỉ huy khi giữ nhà và đứng đầu danh sách chọn.
 - Đã làm: không có tướng thì thảo phạt / hầm ngục chọn từng đơn vị quân trấn thủ như cũ (tối đa 10 / 5). Hầm ngục nhận cả bộ dù lớn hơn 5. Đi đánh chỉ với quân trấn thủ thì không có tướng chỉ huy. Đạo quân Thiên hạ: bảng lập đạo quân chọn bộ từ bộ cũ và quân trấn thủ, xác nhận thì bộ của tướng đổi theo. Phó tướng ngã (hộ vệ vỡ hoặc chết) thì có thể tử trận như chủ tướng. Sự kiện đánh úp gia tộc vẫn đem cả quân ở nhà.
 
-### 50b. Quân dự bị (M24b)
+### 50b. Quân dự bị (M24b) — đã làm, chờ chơi thử
 
-- **Doanh trại luyện dân thành lính dự bị** mỗi lượt (thay cho hồi quân theo % của M14d/M18f): mỗi doanh trại luyện được một số lính theo cấp, lấy từ dân (không đủ dân thì luyện ít đi); kho dự bị có trần theo doanh trại và cấp thành.
-- **Bù quân:** đầu lượt, các bộ và quân trấn thủ đang ở nhà (Thiên hạ: ở kinh đô; các trấn của ta bù chậm hơn) lấy lính dự bị bù cho đủ. Lính mới vào làm giảm kinh nghiệm trung bình như bây giờ.
-- **Tuyển đơn vị mới** lấy lính từ dự bị thay vì từ dân; vẫn tốn tài nguyên theo loại lính.
-- Đánh liên tục thì cạn dự bị, phải nghỉ hoặc nuôi thêm dân, xây thêm doanh trại. Thanh trên cùng hoặc tab Quân đội hiện số dự bị và trần.
-- Số liệu cụ thể chốt khi làm, đo bằng máy chơi thử để tốc độ hồi quân đầu ván không chậm hơn hiện nay.
+- **Kho dự bị** (`KingdomState.reserve`, lưu): mỗi doanh trại đã xong luyện **4 + 2 × cấp** lính/lượt (× nghiên cứu/chính sách hồi quân), lấy từ dân (thiếu dân thì luyện ít đi). Trần kho = **20 × cấp thành + 10 × tổng cấp doanh trại**. Ván mới có sẵn 20 dự bị.
+- **Bù quân** cuối lượt: mọi đơn vị ở nhà (bộ của tướng và quân trấn thủ) lấy dự bị bù đủ, đơn vị yếu nhất trước; không cần doanh trại, chỉ cần còn dự bị. Lính mới làm giảm kinh nghiệm trung bình như cũ. Sau đó doanh trại mới luyện thêm.
+- **Thiên hạ:** đạo quân đứng ở trấn của ta vẫn hồi theo tỉ lệ cũ (kinh đô nhanh, trấn khác chậm) nhưng lấy lính từ kho dự bị, sau quân ở nhà.
+- **Tuyển mới:** lấy dự bị trước, thiếu thì lấy dân (lòng dân giảm như cũ khi phải lấy dân). Giải tán: lính về kho dự bị (đầy thì về dân).
+- **Nuôi:** cứ 10 lính dự bị tốn 1 lương thực/lượt (làm tròn lên). Thiếu lương thì kho dự bị giải tán về dân trước, rồi mới tới các đơn vị.
+- **Hiển thị:** ô dự bị trên thanh trên cùng cạnh dân số ("dự bị/trần", tooltip +N mỗi lượt).
+- Code: `reserve_on` (tắt trong `run_tests.gd`, giữ cách hồi quân cũ cho test cũ), `reserve_cap`, `reserve_training`, `draw_reserve`, `_refill_from_reserve`, `_train_reserve`, `reserve_upkeep`. Test `tests/test_m24b_reserves.gd`.
 
 ### 50c. Mỗi tướng một việc mỗi lượt (M24c)
 

@@ -107,6 +107,8 @@ var _fanfare: Fanfare
 var _season_icon: TextureRect
 ## The people and lòng dân in the top bar (M21g); opens PeopleWindow.
 var _people_button: Button
+## Reserve soldiers / cap on the top bar (GDD §50b); opens the army tab.
+var _reserve_button: Button
 @onready var tabs: TabContainer = %Tabs
 @onready var piece_list: Container = %PieceList
 @onready var build_panel: BuildPanel = %BuildPanel
@@ -1755,8 +1757,25 @@ func _build_people_button() -> void:
 	_people_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_people_button.add_theme_font_size_override("font_size", 14)
 	_people_button.pressed.connect(_open_people)
-	turn_label.get_parent().add_child(_people_button)
-	turn_label.get_parent().move_child(_people_button, _season_icon.get_index() + 1)
+	# People above the reserve, two lines like the resources, so the bar keeps its width (M24b).
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 0)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(_people_button)
+	turn_label.get_parent().add_child(column)
+	turn_label.get_parent().move_child(column, _season_icon.get_index() + 1)
+	_reserve_button = Button.new()
+	_reserve_button.flat = true
+	_reserve_button.focus_mode = Control.FOCUS_NONE
+	_reserve_button.icon = GameArt.icon(&"reserve")
+	_reserve_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_reserve_button.add_theme_font_size_override("font_size", 14)
+	_reserve_button.pressed.connect(func() -> void: tabs.current_tab = 2)
+	column.add_child(_reserve_button)
+	for button: Button in [_people_button, _reserve_button]:
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		for part in ["normal", "hover", "pressed", "focus", "disabled"]:
+			button.add_theme_stylebox_override(part, StyleBoxEmpty.new())
 
 
 func _open_people() -> void:
@@ -1775,6 +1794,10 @@ func _refresh_people() -> void:
 	var color: Color = [CHANGE_DOWN, CHANGE_DOWN, UiPalette.ON_WOOD, CHANGE_UP][population.tier()]
 	for part in ["font_color", "font_hover_color", "font_pressed_color"]:
 		_people_button.add_theme_color_override(part, color)
+	_reserve_button.visible = KingdomState.reserve_on
+	_reserve_button.text = "%d/%d" % [state.reserve, state.reserve_cap()]
+	_reserve_button.tooltip_text = "Quân dự bị %d/%d (+%d mỗi lượt)" % [state.reserve, state.reserve_cap(),
+			mini(state.reserve_training(), state.reserve_cap() - state.reserve)]
 
 
 func _refresh_economy() -> void:
@@ -1949,6 +1972,7 @@ func _on_part_opened(_part: StringName) -> void:
 func _apply_unlocks() -> void:
 	_refresh_realm_button()
 	_people_button.visible = state.unlocks.is_open(Unlocks.PEOPLE)
+	_people_button.get_parent().visible = _people_button.visible or KingdomState.reserve_on
 	_tab_buttons[3].visible = state.unlocks.is_open(Unlocks.OFFICERS)
 
 
@@ -2272,4 +2296,3 @@ func _realm_lines(result: Dictionary) -> Array[String]:
 	merged["allies"] = {}
 	merged["helpers"] = {}
 	return _ally_lines(merged)
-

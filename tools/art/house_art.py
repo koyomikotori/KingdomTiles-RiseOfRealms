@@ -137,6 +137,21 @@ def icon_people() -> Canvas:
     return c
 
 
+def icon_reserve() -> Canvas:
+    """Two helmeted soldiers with spears: the reserve (GDD §50b)."""
+    c = Canvas(12, 12)
+    for x, shirt, shade in ((6, "red", "red_dark"), (1, "roof", "roof_dark")):
+        c.rect(x + 1, 3, 3, 2, P["wall"])
+        c.hline(x, x + 4, 2, P["iron"] if "iron" in P else P["wall_shade"])
+        c.px(x + 2, 1, P["iron"] if "iron" in P else P["wall_shade"])
+        c.rect(x, 6, 4, 4, P[shirt])
+        c.hline(x, x + 3, 9, P[shade])
+        c.vline(x + 4, 1, 10, P["wood"])
+        c.px(x + 4, 0, P["wall"])
+    c.outline()
+    return c
+
+
 HOUSES = (("house", house), ("house_block", house_block), ("house_quarter", house_quarter))
 
 
@@ -150,3 +165,4 @@ if __name__ == "__main__":
     import generate
     draw_all(generate.anim_strip)
     icon_people().save("icons/people.png", generate.UI_SCALE)
+    icon_reserve().save("icons/reserve.png", generate.UI_SCALE)

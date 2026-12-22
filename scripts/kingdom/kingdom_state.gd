@@ -135,6 +135,17 @@ static var edicts_on := true
 ## Squads take people and the people matter (GDD §47g); tests that are about something else turn
 ## this off (run_tests.gd).
 static var population_on := true
+## Barracks train people into a reserve that fills the squads (GDD §50b, M24b); off in run_tests.gd
+## so older tests keep the per-squad replenishment.
+static var reserve_on := true
+## Reserve soldiers waiting to fill squads or join new ones (saved).
+var reserve := 0
+const RESERVE_PER_CASTLE_LEVEL := 20
+const RESERVE_PER_BARRACKS_LEVEL := 10
+const RESERVE_TRAIN_BASE := 4
+const RESERVE_TRAIN_PER_LEVEL := 2
+const RESERVE_PER_FOOD := 10
+const STARTING_RESERVE := 20
 ## Matching land and leftover pieces pay resources (LandMatch, GDD §49b); tests that are about
 ## something else turn this off (run_tests.gd).
 static var land_rewards_on := true
@@ -282,6 +293,7 @@ func cheat_fill_resources(amount: int = CHEAT_RESOURCES) -> void:
 
 ## A new game's army (STARTING_SQUADS, full strength). The kingdom scene calls it for new games only.
 func give_starting_army() -> void:
+	reserve = mini(STARTING_RESERVE, reserve_cap())
 	for unit_id in STARTING_SQUADS:
 		army.add_squad(unit_id, units[unit_id].squad_size)
 	# The background's officer (GDD §31).
@@ -480,7 +492,7 @@ func to_save() -> Dictionary:
 	return {"turn": turn, "buildings_supplied": buildings_supplied, "castle_level": castle_level,
 			"castle_turns": castle_turns, "board": board.to_save(),
 			"hand": hand.to_save(), "hand_extra": hand.extra_to_save(), "land_features": true, "stockpile": stockpile.to_save(), "army": army.to_save(generals.generals), "corps": true,
-			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(), "renown": renown.to_save(), "edicts": edicts.to_save(), "policies": policies.to_save(), "research": research.to_save(), "population": population.to_save(),
+			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(), "renown": renown.to_save(), "edicts": edicts.to_save(), "policies": policies.to_save(), "research": research.to_save(), "population": population.to_save(), "reserve": reserve,
 			"events": events.to_save(), "generals": generals.to_save(), "advisors": advisors.to_save(),
 			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "clan_wars": clan_wars.to_save(), "finds": finds.to_save(), "unlocks": unlocks.to_save(),
 			"difficulty": difficulty, "kingdom_name": kingdom_name, "player_color": player_color.to_html(false), "ruler": ruler.to_save(), "counselor": counselor,
@@ -571,6 +583,7 @@ func load_save(data: Dictionary) -> void:
 	policies.load_save(data.get("policies", {}))
 	research.load_save(data.get("research", {}))
 	population.load_save(data.get("population", {}), self)
+	reserve = int(data.get("reserve", 0))
 	_apply_origin()
 
 
@@ -919,7 +932,8 @@ func half_refund(amounts: Dictionary[StringName, int]) -> Dictionary[StringName,
 ## RecruitmentRules.check at this kingdom's cost, and enough people for the squad (M21g).
 func check_recruit(unit_id: StringName) -> RecruitmentRules.Result:
 	var result := RecruitmentRules.check(board, stockpile, army, get_squad_capacity(), units[unit_id], recruit_cost(unit_id))
-	if result == RecruitmentRules.Result.OK and population_on and population.people < units[unit_id].squad_size:
+	if result == RecruitmentRules.Result.OK and population_on \
+			and population.people + _reserve_for_recruits() < units[unit_id].squad_size:
 		return RecruitmentRules.Result.NO_PEOPLE
 	return result
 
@@ -928,8 +942,9 @@ func recruit(unit_id: StringName) -> RecruitmentRules.Result:
 	var result := check_recruit(unit_id)
 	if result == RecruitmentRules.Result.OK:
 		RecruitmentRules.apply(board, stockpile, army, get_squad_capacity(), units[unit_id], recruit_cost(unit_id))
-		if population_on:
-			population.take(units[unit_id].squad_size)
+		var from_people := units[unit_id].squad_size - draw_reserve(units[unit_id].squad_size)
+		if population_on and from_people > 0:
+			population.take(from_people)
 			population.remember(Population.CONSCRIPTION)
 		game_stats.add("squads_recruited")
 		note_deed(&"recruited")
@@ -941,7 +956,7 @@ func recruit(unit_id: StringName) -> RecruitmentRules.Result:
 func affordable_recruits(unit_id: StringName) -> int:
 	var count := get_squad_capacity() - army.count_squads()
 	if population_on:
-		count = mini(count, population.people / units[unit_id].squad_size)
+		count = mini(count, (population.people + _reserve_for_recruits()) / units[unit_id].squad_size)
 	var cost := recruit_cost(unit_id)
 	for resource_id in cost:
 		if cost[resource_id] > 0:
@@ -979,7 +994,9 @@ func recruit_cost(unit_id: StringName) -> Dictionary[StringName, int]:
 func disband(squad: Army.Squad) -> void:
 	if not squad.away:
 		army.remove_squad(squad)
-		population.come_home(squad.soldiers)
+		var back := mini(squad.soldiers, reserve_cap() - reserve) if reserve_on else 0
+		reserve += maxi(0, back)
+		population.come_home(squad.soldiers - maxi(0, back))
 
 
 ## Most squads the kingdom may have: castle garrison, every castle level reached and every
@@ -1272,7 +1289,90 @@ func get_army_upkeep() -> Dictionary[StringName, int]:
 	for source in BONUS_SOURCES:
 		Economy.add_into(total, bonus_army_food(source))
 	Economy.add_into(total, advisors.get_upkeep())
+	Economy.add_into(total, reserve_upkeep())
 	return total
+
+
+# --- Reserve (GDD §50b, M24b) ---------------------------------------------------------------
+
+## Most reserve soldiers: RESERVE_PER_CASTLE_LEVEL a castle level plus RESERVE_PER_BARRACKS_LEVEL
+## a level of every finished barracks.
+func reserve_cap() -> int:
+	var cap := RESERVE_PER_CASTLE_LEVEL * castle_level
+	for level in _barracks_levels():
+		cap += RESERVE_PER_BARRACKS_LEVEL * level
+	return cap
+
+
+## Soldiers the barracks train a turn: RESERVE_TRAIN_BASE + RESERVE_TRAIN_PER_LEVEL × level each,
+## raised by the replenish research and policies.
+func reserve_training() -> int:
+	var amount := 0
+	for level in _barracks_levels():
+		amount += RESERVE_TRAIN_BASE + RESERVE_TRAIN_PER_LEVEL * level
+	return roundi(amount * (1.0 + modifier(&"replenish")))
+
+
+func _barracks_levels() -> Array[int]:
+	var levels: Array[int] = []
+	for cell in board.get_all_cells():
+		if cell.has_building() and cell.coord == cell.building_origin and not cell.is_idle() \
+				and buildings.has(cell.building_id) and buildings[cell.building_id].enables_replenishment:
+			levels.append(cell.building_level)
+	return levels
+
+
+## 1 food a RESERVE_PER_FOOD reserve soldiers (rounded up).
+func reserve_upkeep() -> Dictionary[StringName, int]:
+	var food := ceili(reserve / float(RESERVE_PER_FOOD)) if reserve_on else 0
+	if food <= 0:
+		return {}
+	return {&"food": food}
+
+
+## Takes up to `wanted` soldiers from the reserve (all of them with the reserve off and no
+## population: the old free replenishment). Returns how many came.
+func draw_reserve(wanted: int) -> int:
+	if not reserve_on:
+		return 0
+	var taken := mini(maxi(0, wanted), reserve)
+	reserve -= taken
+	return taken
+
+
+## Soldiers for the realm's armies: from the reserve, or the people with the reserve off.
+func draft_soldiers(wanted: int) -> int:
+	return draw_reserve(wanted) if reserve_on else population.draft(wanted)
+
+
+func _reserve_for_recruits() -> int:
+	return reserve if reserve_on else 0
+
+
+## Fills every squad at home from the reserve, weakest first. Returns unit_id -> soldiers added.
+func _refill_from_reserve() -> Dictionary[StringName, int]:
+	var added: Dictionary[StringName, int] = {}
+	var home: Array = army.squads.filter(func(squad: Army.Squad) -> bool: return not squad.away)
+	home.sort_custom(func(a: Army.Squad, b: Army.Squad) -> bool:
+		return a.soldiers / float(units[a.unit_id].squad_size) < b.soldiers / float(units[b.unit_id].squad_size))
+	for squad: Army.Squad in home:
+		if reserve <= 0:
+			break
+		var gain := draw_reserve(units[squad.unit_id].squad_size - squad.soldiers)
+		if gain > 0:
+			army.add_soldiers(squad, gain)
+			added[squad.unit_id] = added.get(squad.unit_id, 0) + gain
+	return added
+
+
+## The barracks train people into the reserve up to its cap. Returns how many joined.
+func _train_reserve() -> int:
+	var wanted := mini(reserve_training(), reserve_cap() - reserve)
+	if wanted <= 0:
+		return 0
+	var joined := population.draft(wanted)
+	reserve += joined
+	return joined
 
 
 ## What the Nội chính advisor saves on squad and general upkeep.
@@ -1460,6 +1560,10 @@ func end_turn() -> Dictionary:
 	if not leftovers.is_empty():
 		stockpile.add(leftovers)
 	var deserted: Dictionary[StringName, int] = {}  # unit_id -> soldiers
+	if reserve > 0 and not stockpile.can_afford(get_army_upkeep()):
+		# Unpaid food sends the reserve home before any squad leaves (GDD §50b).
+		population.come_home(reserve)
+		reserve = 0
 	while army.count_squads() > 0 and not stockpile.can_afford(get_army_upkeep()):
 		var squad: Army.Squad = army.squads.back()
 		deserted[squad.unit_id] = deserted.get(squad.unit_id, 0) + squad.soldiers
@@ -1509,6 +1613,7 @@ func end_turn() -> Dictionary:
 	if uprising_news == &"started" and population_on:
 		population.uprising_started()
 	var realm_report := realm.end_turn(self)
+	var trained := _train_reserve() if reserve_on else 0
 	clan_officers.end_turn(wars)
 	morale_effects.end_turn()
 	raid_pressure.end_turn()
@@ -1529,6 +1634,7 @@ func end_turn() -> Dictionary:
 	var report := {"collected": collected, "upkeep": upkeep, "deserted": deserted,
 			"buildings_supplied": buildings_supplied, "replenished": replenished, "agreements": agreements}
 	report["completed"] = completed
+	report["trained"] = trained
 	report["studied"] = studied
 	report["back_to_work"] = back_to_work
 	report["forged"] = forged
@@ -1962,6 +2068,8 @@ func _teach_officers() -> void:
 
 ## Returns unit_id -> soldiers added.
 func _replenish() -> Dictionary[StringName, int]:
+	if reserve_on:
+		return _refill_from_reserve()
 	var added: Dictionary[StringName, int] = {}
 	if not can_replenish():
 		return added

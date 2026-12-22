@@ -969,7 +969,8 @@ def icon_renown() -> Canvas:
 
 
 REQUIREMENT_ICONS = (("check", icon_check), ("cross", icon_cross), ("gain", icon_gain), ("time", icon_time),
-                     ("scroll", icon_scroll), ("renown", icon_renown), ("people", house_art.icon_people))
+                     ("scroll", icon_scroll), ("renown", icon_renown), ("people", house_art.icon_people),
+                     ("reserve", house_art.icon_reserve))
 
 
 def app_icon() -> Canvas:

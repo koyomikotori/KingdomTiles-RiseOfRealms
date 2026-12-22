@@ -1307,7 +1307,7 @@ func end_turn(state: KingdomState) -> Dictionary:
 		var share := replenish_share(force.town, home_share)
 		for squad in force.squads:
 			var full: int = state.units[squad.unit_id].squad_size
-			var gain := state.population.draft(mini(replenish_gain(full, share), full - squad.soldiers))
+			var gain := state.draft_soldiers(mini(replenish_gain(full, share), full - squad.soldiers))
 			if gain > 0:
 				state.army.add_soldiers(squad, gain)
 				regained += gain

@@ -80,6 +80,7 @@ const TEST_FILES := [
 	"res://tests/test_m23c_finds.gd",
 	"res://tests/test_m23d_unlocks.gd",
 	"res://tests/test_m24a_corps.gd",
+	"res://tests/test_m24b_reserves.gd",
 ]
 
 
@@ -92,6 +93,7 @@ func _initialize() -> void:
 	KingdomState.fields_on = false
 	KingdomState.edicts_on = false
 	KingdomState.population_on = false
+	KingdomState.reserve_on = false
 	KingdomState.land_rewards_on = false
 	KingdomState.finds_on = false
 	# Never the player's achievements (M18b).

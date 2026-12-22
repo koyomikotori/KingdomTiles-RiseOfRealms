@@ -6,7 +6,7 @@
 script = ExtResource("1_building")
 building_id = &"barracks"
 display_name = "Doanh trại"
-description = "Tuyển và bổ sung quân. Mỗi doanh trại thêm 4 chỗ cho đơn vị; cấp càng cao mở bậc lính càng mạnh và hồi quân càng nhanh."
+description = "Tuyển quân và luyện dân thành quân dự bị. Mỗi doanh trại thêm 4 chỗ cho đơn vị; cấp càng cao mở bậc lính càng mạnh và luyện được nhiều dự bị hơn."
 cost = Dictionary[StringName, int]({&"wood": 6, &"stone": 2})
 allowed_terrains = Array[StringName]([&"grass"])
 max_count = 3
