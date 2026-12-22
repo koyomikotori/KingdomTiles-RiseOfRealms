@@ -98,6 +98,28 @@ func assign_many(moving: Array, general: General) -> int:
 	return moved
 
 
+## Moves soldiers from `from` into `into` (same unit type, both at home) until `into` has `full`;
+## the XP is averaged by soldiers, an emptied `from` leaves the army. Returns the soldiers moved
+## (GDD §51a, M25a).
+func merge(into: Squad, from: Squad, full: int) -> int:
+	if not can_merge(into, from, full):
+		return 0
+	var moved := mini(from.soldiers, full - into.soldiers)
+	var total := into.soldiers + moved
+	into.xp = (into.xp * into.soldiers + from.xp * moved) / total
+	into.soldiers = total
+	from.soldiers -= moved
+	if from.soldiers <= 0:
+		squads.erase(from)
+	changed.emit()
+	return moved
+
+
+func can_merge(into: Squad, from: Squad, full: int) -> bool:
+	return into != from and into.unit_id == from.unit_id and not into.away and not from.away \
+			and squads.has(into) and squads.has(from) and into.soldiers < full and from.soldiers > 0
+
+
 ## The general left: their squads join the garrison.
 func release(general: General) -> void:
 	for squad in corps_of(general):

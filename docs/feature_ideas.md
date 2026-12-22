@@ -222,9 +222,19 @@ Tham khảo Sengoku Rance. Đã chốt: quân gắn với tướng, lính từ q
 
 | Milestone | Nội dung | Ghi chú |
 |---|---|---|
-| M24a | Bộ của tướng: mỗi tướng cầm 3–6 đơn vị (sao, Thống suất), quân trấn thủ, đi đánh chọn nhiều bộ, thảo phạt / hầm ngục / đạo quân chọn theo tướng | đã làm, chờ chơi thử (GDD §50a) |
-| M24b | Quân dự bị: doanh trại luyện dân thành lính, bù quân và tuyển từ dự bị | đã làm, chờ chơi thử (GDD §50b) |
-| M24c | Mỗi tướng một việc mỗi lượt: ra trận, luyện quân, mộ binh, tuần thành, tỉ thí, nghỉ | đã làm, chờ chơi thử (GDD §50c) |
+| M24a | Bộ của tướng: mỗi tướng cầm 3–6 đơn vị (sao, Thống suất), quân trấn thủ, đi đánh chọn nhiều bộ, thảo phạt / hầm ngục / đạo quân chọn theo tướng | đã merge (PR #93, GDD §50a) |
+| M24b | Quân dự bị: doanh trại luyện dân thành lính, bù quân và tuyển từ dự bị | đã merge (PR #94, GDD §50b) |
+| M24c | Mỗi tướng một việc mỗi lượt: ra trận, luyện quân, mộ binh, tuần thành, tỉ thí, nghỉ | đã merge (PR #95, GDD §50c) |
+
+## Đợt 9 (22/12/2026): Quân có ý nghĩa trong trận
+
+Giữ cốt lõi Đợt 8, không thêm hệ thống mới phải học. Mục tiêu: chia quân có ý nghĩa trong trận, và có lý do để không bỏ qua mọi trận (GDD §51).
+
+| Milestone | Nội dung | Ghi chú |
+|---|---|---|
+| M25a | Gộp đơn vị thiếu quân cùng loại, nút Tự chia quân trấn thủ cho các tướng | đã làm, chờ chơi thử (GDD §51a) |
+| M25b | Trận pháp của bộ: 4 trận pháp tự nhận theo thành phần lính, gợi ý còn thiếu gì | đã chốt (GDD §51b) |
+| M25c | Quyết định giữa trận: 1–2 lần dừng với 2 lựa chọn; bỏ qua trận thì hiện bảng chọn nhanh | đã chốt (GDD §51c) |
 
 ### Để dành
 
