@@ -354,7 +354,7 @@ Giới hạn số lượng tính từ cấp thành mở khóa công trình: +1 m
 
 ### Tướng (M11d, đã chốt)
 
-**Một tổng tướng cho cả đạo quân.** Vương quốc giữ tối đa **3 tướng** (đều tốn phí nuôi): một người làm **tổng tướng**, những người khác dự bị (thay khi tổng tướng bị thương hoặc tử trận). Có thể sa thải tướng (có xác nhận).
+**Một tổng tướng cho cả đạo quân.** Vương quốc giữ tối đa **1 + cấp thành** tướng (2 ở thành cấp 1 … 7 ở cấp 6; M26a, trước đó là 3; giai đoạn Thiên hạ 12) (đều tốn phí nuôi): một người làm **tổng tướng**, những người khác dự bị (thay khi tổng tướng bị thương hoặc tử trận). Có thể sa thải tướng (có xác nhận).
 
 **Sao (1–6) và chỉ số:** mỗi tướng có **Võ lực** và **Thống suất** (mỗi chỉ số 1–10). Số sao quyết định **tổng điểm** hai chỉ số; tổng điểm và cách chia đều ngẫu nhiên (sao càng cao tổng càng cao, nhưng vẫn có may rủi).
 - **Võ lực:** mỗi điểm **+1,5% tấn công cận chiến và xung phong** cho cả đạo quân (M20e; trước là 3%), cận vệ +3%.
@@ -2092,3 +2092,20 @@ Giữ cốt lõi Đợt 8 (bộ của tướng, quân dự bị, việc của t�
 - Lệnh chưa chắc thành (ý người chơi): lựa chọn 1 (an toàn) 85%, lựa chọn 2 (liều) 60% nhưng mạnh hơn 1/3 so với số liệu dưới. Thất bại: không được gì, toàn quân ta −1 nhuệ khí. Tỉ lệ không hiện trên nút; sau khi chọn, chiến trường báo "… thành công!" hoặc "… thất bại, quân ta lúng túng!".
 - Bấm "Bỏ qua tới kết quả" hoặc rút lui: máy chọn thay (ý người chơi). Cài đặt "Luôn để máy chọn quyết sách trong trận" (mặc định tắt). Máy luôn chọn cách thứ nhất (an toàn) với sức 70%.
 - Code: `BattleDecision` (`scripts/battle/battle_decision.gd`), `BattleSimulator.decision_side` / `auto_decide` / `pending_decision` / `decide` / `decide_automatically`, bảng trong `BattleScreen._show_decision`, `kingdom._play_big_battle`. Test `tests/test_m25c_decisions.gd`.
+
+## 52. Đợt 10: Tướng địch (M26a–b, 22/12/2026)
+
+### 52a. Bắt sống và ngục giam (M26a) — đã làm, chờ chơi thử
+
+- Ta thắng trận mà tướng địch đã ngã: 25% bị bắt, 25% chết, còn lại chạy thoát với vết thương. Ta thua thì như cũ. Áp dụng cho tướng gia tộc, tướng các nước ở Thiên hạ, thủ lĩnh cướp và tướng phản loạn. Không bắt mưu sĩ.
+- Số tướng tối đa = 1 + cấp thành (2 … 7 ở cấp 6), Thiên hạ vẫn 12. Bảng Giao quân vẽ lại: quân trấn thủ một cột bên trái, mỗi tướng một hàng bên phải (cuộn dọc) để chứa tới 7 tướng.
+- Ngục giam tối đa 3 người; ngục đầy thì tướng bị bắt trốn thoát. Xem ở tab "Ngục" của thành (cạnh Chiêu hiền). Cột thông báo báo tướng mới bị bắt.
+- Mỗi lượt thử chiêu hàng mỗi người 1 lần: 30% − 5% mỗi sao + 2% mỗi lượt đã giam + 3% mỗi bậc tước vị, trong khoảng 5–80%. Cần còn chỗ cho tướng. Mỗi lần thử tốn một nửa giá chuộc (làm tròn lên), thành hay không vẫn mất. Người theo ta có lòng trung 30 (Bất mãn).
+- Tướng các nước bị bắt hoặc chết: đạo quân của họ có ngay tướng mới cùng số sao. Tướng gia tộc bị bắt: gia tộc trống tướng 5 lượt; thả hoặc chuộc về khi gia tộc chưa có tướng mới thì người đó làm tướng lại.
+- Thả: quan hệ với gia tộc / nước đó +10. Chém: gia tộc / nước đó −20, các gia tộc khác −3, quân của họ mất nhuệ khí cho tới khi có tướng mới. Đòi chuộc: họ trả 20 × sao mỗi loại lương, gỗ, đá (từ 4★ thêm quặng, gỗ quý), tướng về nhà.
+- Thủ lĩnh cướp và tướng phản loạn chỉ chiêu hàng hoặc chém. Chém thủ lĩnh cướp: cướp yếu đi như khi thắng tay đôi với thủ lĩnh.
+
+### 52b. Tộc trưởng (M26b)
+
+- Mỗi gia tộc có tộc trưởng (tên, chân dung). Khi tuyên chiến, cầu hòa, nhận quà, liên minh, họ nói một câu theo tính cách gia tộc. Không ra trận.
+- Thôn tính gia tộc: tộc trưởng có thể xin về làm tướng hoặc mưu sĩ.

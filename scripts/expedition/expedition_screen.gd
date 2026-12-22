@@ -251,7 +251,8 @@ static func summary_lines(report: Dictionary, with_rewards: bool = true) -> Arra
 			lines.append("Tướng nổi loạn %s thách đấu và chém chết tướng ta. Ải sau quân ta %+d nhuệ khí tối đa."
 					% [duel.rebel, -Expedition.DUEL_MORALE])
 	if report.get("boss", "") != "":
-		lines.append("Tướng nổi loạn %s xuất hiện cuối ải%s." % [report.boss, " và đã bị đánh bại" if report.won else ""])
+		lines.append("Tướng nổi loạn %s xuất hiện cuối ải%s." % [report.boss,
+				" và bị bắt sống, giải về ngục" if report.get("captured", "") != "" else " và đã bị đánh bại" if report.won else ""])
 	match report.get("general_fate", &"none"):
 		&"dead":
 			lines.append("Tướng dẫn đội đã tử trận!")

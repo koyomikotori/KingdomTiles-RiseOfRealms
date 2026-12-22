@@ -94,7 +94,7 @@ func test_prisoner_may_join_unless_full() -> void:
 	var officers := state.generals.generals.size() + state.advisors.advisors.size()
 	_resolve(state, &"important_prisoner", 1, &"north_wolves", _low_rng())
 	check_eq(state.generals.generals.size() + state.advisors.advisors.size(), officers + 1, "One officer joined")
-	while state.generals.generals.size() < Generals.MAX_GENERALS:
+	while state.generals.generals.size() < state.generals.max_generals:
 		state.generals.add(state.generals.generate(1))
 	while not state.advisors.is_full():
 		state.advisors.add(state.advisors.generate(1))

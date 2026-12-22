@@ -249,7 +249,7 @@ static func _finish_clan_aid(state: KingdomState, battle: Dictionary, record: Ba
 		var enemy_lost := BattleOutcome.soldiers_lost(record, 1 - side)
 		state.wars.lose_soldiers(attacker, enemy_lost)
 		state.morale_effects.after_battle(attacker)
-		result["enemy_officers"] = state.clan_officers.after_battle(record, 1 - side, attacker)
+		result["enemy_officers"] = state.clan_officers.after_battle(record, 1 - side, attacker, state.prison, state.turn)
 		lines.append("Quân %s mất %d lính." % [_clan_name(state, attacker), enemy_lost])
 		if won:
 			state.clan_wars.aid_won(state, attacker)

@@ -221,6 +221,7 @@ func _ready() -> void:
 		_focus_camera())
 	state.turn_started.connect(_on_turn_started)
 	state.edicts.changed.connect(_queue_economy_refresh)
+	state.prison.changed.connect(_queue_economy_refresh)
 	state.edicts.completed.connect(func(edict: Dictionary) -> void:
 		_achievement_toast.show_note(&"renown", "Hoàn thành chiếu chỉ", String(Edicts.find(edict.id).title),
 				"Danh vọng +%d" % int(edict.renown)))
@@ -602,6 +603,8 @@ func _on_notice_pressed(section_id: StringName, item_id: StringName) -> void:
 			tabs.current_tab = 1
 		&"uprising":
 			_open_expedition()
+		&"prison":
+			_open_building(_castle_origin(), BuildingWindow.PRISON_TAB)
 		&"dungeon":
 			for mark in state.finds.marks:
 				if mark.kind == MapFinds.DUNGEON:
@@ -889,6 +892,8 @@ func _enemy_officer_lines(result: Dictionary, rank: String = "Tướng địch")
 	var officers: Dictionary = result.get("enemy_officers", {})
 	var general: Dictionary = officers.get("general", {})
 	match general.get("fate", &"none"):
+		&"captured":
+			lines.append("%s %s bị bắt sống, giải về ngục!" % [rank, general.name])
 		&"dead":
 			lines.append("%s %s đã tử trận!" % [rank, general.name])
 		&"wounded":
@@ -2303,4 +2308,7 @@ func _realm_lines(result: Dictionary) -> Array[String]:
 	merged["general"] = general
 	merged["allies"] = {}
 	merged["helpers"] = {}
-	return _ally_lines(merged)
+	var lines := _ally_lines(merged)
+	if result.has("enemy_general"):
+		lines.append_array(_enemy_officer_lines({"enemy_officers": {"general": result.enemy_general}}))
+	return lines

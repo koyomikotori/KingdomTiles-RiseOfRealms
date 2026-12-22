@@ -855,6 +855,8 @@ func finish_siege(state: KingdomState, group: Array, town_id: int, record: Battl
 			state.building_effect(&"retreat_keep"))
 	var general := _general_after(state, leader_of(group), record, BattleRecord.ATTACKER)
 	var advisor := _advisor_after(state, leader_of(group), record, BattleRecord.ATTACKER)
+	var enemy_general := _enemy_general_after(state, RealmWar.leader_of(armies_at(town_id)), record,
+			BattleRecord.DEFENDER)
 	var enemy_lost := BattleOutcome.soldiers_lost(record, BattleRecord.DEFENDER)
 	var loot: Dictionary[StringName, int] = {}
 	var destroyed: StringName = &""
@@ -886,6 +888,7 @@ func finish_siege(state: KingdomState, group: Array, town_id: int, record: Battl
 			disband(state, force, true)
 			disbanded += 1
 	result.merge({"record": record, "won": won, "town": town_id, "enemy_lost": enemy_lost, "general": general, "advisor": advisor,
+			"enemy_general": enemy_general,
 			"loot": loot, "destroyed": destroyed, "gained": gained, "holdouts": holdouts, "disbanded": disbanded, "armies": group.size(),
 			"item": state.equipment.roll_loot(true, state.stockpile) if won else {}})
 	return result
@@ -1414,7 +1417,9 @@ func finish_enemy_attack(state: KingdomState, record: BattleRecord) -> Dictionar
 	var town := towns[entry.town]
 	var nation: StringName = group[0].nation if not group.is_empty() else town.nation
 	var enemy_lost := BattleOutcome.soldiers_lost(record, BattleRecord.ATTACKER)
+	var enemy_general := _enemy_general_after(state, RealmWar.leader_of(group), record, BattleRecord.ATTACKER)
 	var result := _finish_town_battle(state, town, record, enemy_lost, false, nation)
+	result["enemy_general"] = enemy_general
 	if town.id == HOME_CAPITAL and not result.won:
 		# The capital fell: the game is lost (GDD §40).
 		state.victory.lost = true
@@ -1494,6 +1499,7 @@ func finish_intercept(state: KingdomState, group: Array, army_id: int, record: B
 			state.building_effect(&"retreat_keep"))
 	var general := _general_after(state, leader_of(group), record, BattleRecord.ATTACKER)
 	var advisor := _advisor_after(state, leader_of(group), record, BattleRecord.ATTACKER)
+	var enemy_general := _enemy_general_after(state, army, record, BattleRecord.DEFENDER)
 	var enemy_lost := BattleOutcome.soldiers_lost(record, BattleRecord.DEFENDER)
 	var nation: StringName = army.nation if army != null else &""
 	if army != null:
@@ -1512,8 +1518,31 @@ func finish_intercept(state: KingdomState, group: Array, army_id: int, record: B
 			disband(state, force, true)
 			disbanded += 1
 	result.merge({"record": record, "won": won, "enemy_lost": enemy_lost, "general": general, "advisor": advisor,
-			"disbanded": disbanded, "armies": group.size(), "nation": nation,
+			"disbanded": disbanded, "armies": group.size(), "nation": nation, "enemy_general": enemy_general,
 			"item": state.equipment.roll_loot(true, state.stockpile) if won else {}})
+	return result
+
+
+## M26a: the leading enemy general fell in a battle we won (`enemy` = their side): captured, killed
+## or escaped; a captured or killed one is replaced at once by a new general of the same stars.
+## Returns {"name", "fate"} (fate &"none" when nothing happened).
+func _enemy_general_after(state: KingdomState, army: NationArmy, record: BattleRecord, enemy: int) -> Dictionary:
+	var result := {"name": "", "fate": &"none"}
+	if army == null or army.general == null or record.winner == enemy:
+		return result
+	var side := record.sides[enemy]
+	if not side.general_fallen or side.general_name != army.general.name:
+		return result
+	result.name = army.general.name
+	var fate := state.prison.roll_fate()
+	if fate == &"captured" and state.prison.capture(army.general, Prison.NATION, army.nation, state.turn):
+		result.fate = &"captured"
+	elif fate == &"dead":
+		result.fate = &"dead"
+	else:
+		result.fate = &"wounded"
+		return result
+	army.general = state.generals.generate(army.general.stars)
 	return result
 
 

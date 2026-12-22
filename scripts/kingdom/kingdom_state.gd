@@ -103,6 +103,8 @@ var stats := {"battles_won": 0, "battles_lost": 0, "items_forged": 0, "expeditio
 var game_stats := GameStats.new()
 ## The ruler's fame and rank, and the running edict (GDD §47c, M21c).
 var renown := Renown.new()
+## Captured enemy generals (GDD §52a, M26a).
+var prison := Prison.new()
 var edicts := Edicts.new()
 ## The national policies in force (GDD §47d, M21d).
 var policies := Policies.new()
@@ -115,6 +117,7 @@ var castle_level := 1:
 	set(value):
 		castle_level = value
 		sync_hand_unlocks()
+		sync_general_cap()
 ## Turns left on the castle's upgrade to castle_level + 1 (GDD §8, M12d); 0 = none.
 var castle_turns := 0
 ## Tests and previews: building and upgrading finish at once instead of taking turns.
@@ -186,6 +189,7 @@ func _init(p_board: BoardData, p_hand: PieceHand, p_terrains: Dictionary[StringN
 	field_rng.seed = seed_value + 13
 	edicts.rng.seed = seed_value + 14
 	finds.rng.seed = seed_value + 15
+	prison.rng.seed = seed_value + 16
 	policies.changed.connect(_apply_origin)
 	research.changed.connect(_apply_origin)
 	diplomacy.dealt.connect(_on_dealt)
@@ -309,6 +313,13 @@ func give_starting_army() -> void:
 ## one, 3 two, 4 all three) and the hold slot (HOLD_CASTLE_LEVEL).
 const PREVIEW_CASTLE_LEVELS: Array[int] = [2, 3, 4]
 const HOLD_CASTLE_LEVEL := 4
+
+
+## The generals' cap: 1 + the castle level (≤ 7), Realm.MAX_GENERALS in the realm phase (M26a).
+func sync_general_cap() -> void:
+	if generals == null:
+		return
+	generals.max_generals = Realm.MAX_GENERALS if realm != null and realm.active else Generals.cap_for(castle_level)
 
 
 func sync_hand_unlocks() -> void:
@@ -494,7 +505,7 @@ func to_save() -> Dictionary:
 			"hand": hand.to_save(), "hand_extra": hand.extra_to_save(), "land_features": true, "stockpile": stockpile.to_save(), "army": army.to_save(generals.generals), "corps": true,
 			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(), "renown": renown.to_save(), "edicts": edicts.to_save(), "policies": policies.to_save(), "research": research.to_save(), "population": population.to_save(), "reserve": reserve,
 			"events": events.to_save(), "generals": generals.to_save(), "advisors": advisors.to_save(),
-			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "clan_wars": clan_wars.to_save(), "finds": finds.to_save(), "unlocks": unlocks.to_save(),
+			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "prison": prison.to_save(), "clan_wars": clan_wars.to_save(), "finds": finds.to_save(), "unlocks": unlocks.to_save(),
 			"difficulty": difficulty, "kingdom_name": kingdom_name, "player_color": player_color.to_html(false), "ruler": ruler.to_save(), "counselor": counselor,
 			"tutorial": tutorial.to_save(), "clan_layout": clan_layout, "scrolls": scrolls, "black_market": black_market.to_save(), "morale_effects": morale_effects.to_save(), "raid_pressure": raid_pressure.to_save(), "uprising": uprising.to_save(), "realm": realm.to_save(self), "expedition": expedition.to_save(self) if expedition != null else {}}
 
@@ -553,6 +564,8 @@ func load_save(data: Dictionary) -> void:
 	# Agents are gone (M18f-a balance): a saved "agents" entry is ignored, the Sở cảnh sát demolished.
 	_remove_police()
 	clan_officers.load_save(data.get("clan_officers", {}))
+	# Saves from before M26a: an empty prison.
+	prison.load_save(data.get("prison", []))
 	# Saves from before M19a: no clan wars.
 	clan_wars.load_save(data.get("clan_wars", {}), diplomacy)
 	# Saves from before M16c have no scrolls.
@@ -576,7 +589,7 @@ func load_save(data: Dictionary) -> void:
 		for force in realm.forces:
 			for squad in force.squads:
 				squad.general = force.general
-	generals.max_generals = Realm.MAX_GENERALS if realm.active else Generals.MAX_GENERALS
+	sync_general_cap()
 	advisors.max_advisors = Realm.MAX_ADVISORS if realm.active else Advisors.MAX_ADVISORS
 	renown.load_save(data.get("renown", {}), self)
 	edicts.load_save(data.get("edicts", {}))
@@ -2211,7 +2224,7 @@ func finish_raid(record: BattleRecord) -> Dictionary:
 	var result := RaidSystem.apply_outcome(self, raid, record)
 	record_battle(record, BattleRecord.DEFENDER)
 	morale_effects.after_battle(ClanOfficers.BANDITS)
-	result["enemy_officers"] = clan_officers.after_battle(record, BattleRecord.ATTACKER, ClanOfficers.BANDITS)
+	result["enemy_officers"] = clan_officers.after_battle(record, BattleRecord.ATTACKER, ClanOfficers.BANDITS, prison, turn)
 	generals.survival = building_effect(&"commander_survival")
 	result["general"] = general_after_battle(record, BattleRecord.DEFENDER)
 	result["advisor"] = advisors.after_battle(record, BattleRecord.DEFENDER)
@@ -2319,7 +2332,7 @@ func finish_invasion(clan_id: StringName, record: BattleRecord) -> Dictionary:
 	result.merge({"record": record, "won": won, "clan_id": clan_id, "lost_cells": lost_cells,
 			"resources_lost": resources_lost, "enemy_lost": enemy_lost, "castle_fallen": castle_fallen,
 			"general": general, "advisor": advisor, "item": equipment.roll_loot(false, stockpile) if won else {},
-			"enemy_officers": clan_officers.after_battle(record, BattleRecord.ATTACKER, clan_id)})
+			"enemy_officers": clan_officers.after_battle(record, BattleRecord.ATTACKER, clan_id, prison, turn)})
 	return result
 
 
@@ -2405,7 +2418,7 @@ func finish_attack(clan_id: StringName, record: BattleRecord) -> Dictionary:
 	var enemy_lost := BattleOutcome.soldiers_lost(record, BattleRecord.DEFENDER)
 	wars.lose_soldiers(clan_id, enemy_lost)
 	# Before the clan may be gone: its officers go with it.
-	var enemy_officers := clan_officers.after_battle(record, BattleRecord.DEFENDER, clan_id)
+	var enemy_officers := clan_officers.after_battle(record, BattleRecord.DEFENDER, clan_id, prison, turn)
 	var loot: Dictionary[StringName, int] = {}
 	var compensation: Dictionary[StringName, int] = {}
 	var annexed := false

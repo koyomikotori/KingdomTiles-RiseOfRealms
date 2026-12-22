@@ -49,6 +49,7 @@ func test_levy_adds_reserve_past_the_cap() -> void:
 func test_patrol_defense_and_order() -> void:
 	var state := _state()
 	check_eq(state.patrol_defense(), 0.0, "Nobody patrols")
+	state.castle_level = 3
 	for i in 4:
 		state.set_job(_general(state), GeneralJobs.PATROL)
 	check(is_equal_approx(state.patrol_defense(), 0.3), "Capped at 30%")

@@ -64,6 +64,8 @@ var accept_duels := true
 ## Starting morale changes for the next stage, left by a duel.
 var team_morale_next := 0
 var rebel_morale_next := 0
+## The rebel general of the last boss fight (not saved; M26a capture).
+var _rebel: General = null
 
 
 func is_over() -> bool:
@@ -111,6 +113,7 @@ func run_stage(state: KingdomState, rng: RandomNumberGenerator) -> Dictionary:
 	var battles: Array[BattleRecord] = []
 	var lost: Array[StringName] = []
 	var boss_name := ""
+	var captured := ""
 	var won := true
 	var team_morale := team_morale_next
 	var rebel_morale := rebel_morale_next
@@ -156,11 +159,16 @@ func run_stage(state: KingdomState, rng: RandomNumberGenerator) -> Dictionary:
 		var record := BattleSimulator.simulate(team, enemy, rng.randi(), terrain, weather)
 		battles.append(record)
 		won = record.winner == BattleRecord.ATTACKER
+		# M26a: a rebel general who fell in a won battle may be captured.
+		if is_boss and won and enemy.general_fallen and _rebel != null \
+				and state.prison.roll_fate() == &"captured" \
+				and state.prison.capture(_rebel, Prison.REBELS, &"", state.turn):
+			captured = _rebel.name
 		lost.append_array(_apply_losses(state, record, won))
 		if not won:
 			break
 		wins += 1
-	var result := {"stage": stage, "stages": stages, "battles": battles, "boss": boss_name, "won": won,
+	var result := {"stage": stage, "stages": stages, "battles": battles, "boss": boss_name, "captured": captured, "won": won,
 			"lost_squads": lost, "general_fate": &"none", "advisor_fate": &"none", "duel": duel,
 			"team_morale": team_morale, "rebel_morale": rebel_morale}
 	if fallen != null:
@@ -174,7 +182,8 @@ func run_stage(state: KingdomState, rng: RandomNumberGenerator) -> Dictionary:
 		if item != null:
 			items.append(item)
 		log.append("Ải %d: thắng %d trận%s%s." % [stage + 1, battles.size() - (1 if duel.get("index", -1) >= 0 else 0),
-				", hạ tướng nổi loạn %s" % boss_name if boss_name != "" else "", _duel_log(duel)])
+				(", bắt sống tướng nổi loạn %s" % boss_name if captured != "" else ", hạ tướng nổi loạn %s" % boss_name) \
+				if boss_name != "" else "", _duel_log(duel)])
 		stage += 1
 	else:
 		failed = true
@@ -266,6 +275,7 @@ func _enemy_side(state: KingdomState, rng: RandomNumberGenerator, is_boss: bool)
 	if is_boss:
 		var rebel := state.rebels.generate(mini(MAX_BOSS_STARS, 1 + stage + cleared_before / 3))
 		state.rebels.lead_officer(side, rebel)
+		_rebel = rebel
 	return side
 
 

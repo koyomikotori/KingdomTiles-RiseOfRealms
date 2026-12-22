@@ -496,4 +496,4 @@ func test_the_realm_is_saved() -> void:
 	check(not old.advisors.advisors.back().away, "An old governor is free again")
 	var plain := _state(4)
 	plain.load_save(JSON.parse_string(JSON.stringify(_state(4).to_save())))
-	check(not plain.realm.active and plain.generals.max_generals == 3, "Older games are not in it")
+	check(not plain.realm.active and plain.generals.max_generals == Generals.cap_for(plain.castle_level), "Older games are not in it")
