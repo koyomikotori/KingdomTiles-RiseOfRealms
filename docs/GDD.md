@@ -2070,10 +2070,16 @@ Giữ cốt lõi Đợt 8 (bộ của tướng, quân dự bị, việc của t�
 - **Gộp:** kéo một đơn vị thả lên đơn vị cùng loại đang thiếu quân (trong bảng Giao quân) thì lính chuyển sang cho đủ; đơn vị kia hết lính thì mất, còn thừa thì giữ lại. Kinh nghiệm tính trung bình theo số lính. Nút "Gộp đơn vị thiếu" gộp mọi đơn vị cùng loại trong từng cột (trấn thủ, từng bộ). Chỉ quân ở nhà.
 - **Tự chia:** nút "Tự chia" đưa quân trấn thủ cho các tướng còn chỗ, lần lượt từng tướng (tổng tướng trước), mỗi lần lấy đơn vị thuộc hàng (tiền / trung / hậu) bộ đó đang ít nhất, mạnh nhất trước.
 
-### 51b. Trận pháp của bộ (M25b)
+### 51b. Trận pháp của bộ (M25b) — đã làm, chờ chơi thử
 
-- Mỗi bộ tự nhận một trận pháp theo thành phần lính (không cần chọn): Tam tài (đủ tiền, trung, hậu: nhuệ khí), Thiết kỵ (nhiều kỵ binh: xung kích), Vạn tiễn (nhiều cung nỏ: bắn), Thiết bích (nhiều thương, đao thuẫn: phòng thủ). Số liệu chốt khi làm.
-- Cột tướng trong bảng Giao quân ghi trận pháp đang có hoặc còn thiếu gì.
+- Bộ có ít nhất 3 đơn vị tự nhận **một** trận pháp theo thành phần lính (không cần chọn). Trận pháp chuyên được ưu tiên (nhiều đơn vị hơn thắng; hòa thì theo thứ tự dưới), không có mới xét Tam tài:
+  - **Thiết kỵ:** ≥ ½ bộ là kỵ binh (không tính kỵ cung): xung kích +25%.
+  - **Vạn tiễn:** ≥ ½ bộ bắn xa (cung, nỏ, hỏa khí, kỵ cung): bắn +15%.
+  - **Thiết bích:** ≥ ½ bộ là thương / đao thuẫn: phòng thủ +15%.
+  - **Tam tài:** đủ tiền, trung, hậu quân: nhuệ khí +2, công cận chiến +5%.
+- Có tác dụng ở mọi trận của quân ta (giữ nhà, đánh gia tộc, thảo phạt, hầm ngục, trận sự kiện, Thiên hạ), cho từng đơn vị thuộc bộ có trận pháp. Quân trấn thủ và quân đồng minh không có.
+- Cột tướng trong bảng Giao quân chỉ ghi trận pháp đang có (hoặc "Chưa có trận pháp."); không gợi ý còn thiếu gì, người chơi tự ghép theo điều kiện trong Cách chơi (ý người chơi).
+- Code: `CorpsFormation` (`scripts/army/corps_formation.gd`), `KingdomState.corps_formation`, áp trong `bless_army`. Test `tests/test_m25b_formations.gd`.
 
 ### 51c. Quyết định giữa trận (M25c)
 

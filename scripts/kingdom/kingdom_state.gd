@@ -1112,6 +1112,14 @@ func bless_army(side: BattleSide) -> void:
 	var gun := modifier(&"gun") + every
 	var charge := modifier(&"charge")
 	var defense := modifier(&"defense")
+	# Corps formations (GDD §51b, M25b): every unit of a corps that has one; allies have no squad.
+	var formations := {}
+	for unit in side.units:
+		if unit.squad != null and unit.squad.general != null:
+			var general := unit.squad.general
+			if not formations.has(general):
+				formations[general] = corps_formation(general)
+			CorpsFormation.apply(formations[general], unit)
 	for unit in side.units:
 		if unit.squad != null:
 			unit.morale += morale
@@ -1291,6 +1299,13 @@ func get_army_upkeep() -> Dictionary[StringName, int]:
 	Economy.add_into(total, advisors.get_upkeep())
 	Economy.add_into(total, reserve_upkeep())
 	return total
+
+
+# --- Corps formations (GDD §51b, M25b) --------------------------------------------------
+
+func corps_formation(general: General) -> StringName:
+	return CorpsFormation.of(army.corps_of(general), units, squad_row)
+
 
 
 # --- Merging and auto-split (GDD §51a, M25a) ---------------------------------------------

@@ -98,6 +98,8 @@ class Column:
 
 ## The chosen job's button text (GDD §50c).
 const JOB_COLOR := Color(1.0, 0.84, 0.35)
+## A corps with a formation (GDD §51b): dark gold on paper.
+const FORMATION_COLOR := Color(0.62, 0.42, 0.06)
 
 
 func open(state: KingdomState) -> void:
@@ -297,6 +299,7 @@ func _column(general: General) -> Column:
 	count.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info.add_child(count)
 	if general != null:
+		_add_formation(box, general)
 		_add_jobs(box, general)
 	var tiles := HFlowContainer.new()
 	tiles.add_theme_constant_override("h_separation", 4)
@@ -311,6 +314,21 @@ func _column(general: General) -> Column:
 		empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(empty)
 	return column
+
+
+## The corps' formation (GDD §51b, M25b). No hint of what is missing: players work it out (the
+## conditions are in Cách chơi).
+func _add_formation(box: VBoxContainer, general: General) -> void:
+	var formation := _state.corps_formation(general)
+	var text := ""
+	if formation != CorpsFormation.NONE:
+		text = "Trận pháp %s: %s" % [CorpsFormation.NAMES[formation], CorpsFormation.describe(formation)]
+	else:
+		text = "Chưa có trận pháp."
+	var line := _label(text, 13)
+	line.add_theme_color_override("font_color", FORMATION_COLOR if formation != CorpsFormation.NONE else UiPalette.MUTED)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(line)
 
 
 ## The general's job buttons (GDD §50c, M24c) and one line on what it does now.
