@@ -121,6 +121,7 @@ func run_stage(state: KingdomState, rng: RandomNumberGenerator) -> Dictionary:
 	rebel_morale_next = 0
 	var duel := {}
 	var fallen: General = null
+	var hurt := false
 	# M21b: the rebels hold forests and hills; the stage's weather follows the season.
 	var terrain := BattleField.Terrain.PLAIN
 	var weather := BattleField.Weather.SUNNY
@@ -142,8 +143,11 @@ func run_stage(state: KingdomState, rng: RandomNumberGenerator) -> Dictionary:
 				general.gain_xp(Experience.general_battle_xp(1.0, true))
 			else:
 				team_morale_next = -DUEL_MORALE
-				fallen = general
-				general = null
+				if state.generals.kill_in_duel(general):
+					fallen = general
+					general = null
+				else:
+					hurt = true
 		else:
 			team_morale += DECLINE_MORALE
 	var fights := ambushes + (1 if rng.randf() < boss_chance(stage, cleared_before) else 0)
@@ -174,6 +178,8 @@ func run_stage(state: KingdomState, rng: RandomNumberGenerator) -> Dictionary:
 	if fallen != null:
 		result.general_fate = &"dead"
 		result["fallen"] = fallen
+	elif hurt:  # Võ Thánh (M27f): beaten in the duel, alive, but leading nobody until healed.
+		result.general_fate = &"wounded"
 	if won:
 		for squad in squads:
 			squad.soldiers = state.units[squad.unit_id].squad_size
@@ -234,7 +240,7 @@ func _team_side(state: KingdomState) -> BattleSide:
 	for squad in squads:
 		side.add_unit(state.units[squad.unit_id], squad.soldiers, squad)
 	state.bless_army(side)
-	if general != null:
+	if general != null and general.wounded_turns == 0:
 		state.generals.lead_officer(side, general)
 	if advisor != null:
 		state.advisors.assist_officer(side, advisor, advisor.power_for(&"military"), 0.0)

@@ -4,8 +4,11 @@ extends Control
 ## Read-only; drawn ×`art_scale` (the art is 24×24: a 16×16 icon inside a 4 px frame).
 
 const SIZE := 24
+const HIGHLIGHT := Color(1.0, 0.78, 0.15)
 
 var art_scale := 2
+## A bright border: it matches a set being worn (M27f).
+var highlight := false
 var _item: Item
 ## Shown in the empty frame when there is no item yet (an item being forged).
 var _icon_id: StringName = &""
@@ -37,3 +40,5 @@ func _draw() -> void:
 	var icon := GameArt.item_icon(_item.icon_id() if _item != null else _icon_id)
 	if icon != null:
 		draw_texture_rect(icon, Rect2(Vector2.ONE * 4 * art_scale, Vector2.ONE * 16 * art_scale), false)
+	if highlight:
+		draw_rect(rect.grow(1.0), HIGHLIGHT, false, 4.0)

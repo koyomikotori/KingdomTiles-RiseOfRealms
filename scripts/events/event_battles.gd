@@ -279,11 +279,12 @@ static func _finish_duel(state: KingdomState, clan_id: StringName, won: bool, li
 		lines.append("Tướng %s của %s tử trận dưới tay tổng tướng %s!" % [rival, clan, commander.name])
 		lines.append("Trận kế tiếp với %s: quân địch %+d nhuệ khí tối đa." % [clan, -DUEL_MORALE])
 		return {"name": commander.name, "fate": &"none", "xp": xp, "levels": levels}
-	state.generals.dismiss(commander)
-	state.count_stat("commanders_lost")
+	var fate := state.generals.kill(commander)
+	if fate == &"dead":
+		state.count_stat("commanders_lost")
 	state.morale_effects.add(MoraleEffects.KINGDOM, -DUEL_MORALE, clan_id)
 	lines.append("Trận kế tiếp với %s: quân ta %+d nhuệ khí tối đa." % [clan, -DUEL_MORALE])
-	return {"name": commander.name, "fate": &"dead", "xp": 0, "levels": 0}
+	return {"name": commander.name, "fate": fate, "xp": 0, "levels": 0, "turns": commander.wounded_turns}
 
 
 ## The picked general against the bandits' leader: the loser dies.
@@ -301,10 +302,10 @@ static func _finish_bandit_duel(state: KingdomState, general: General, won: bool
 		lines.append(state.events.morale_line(state, -DUEL_MORALE, true, ClanOfficers.BANDITS, BANDIT_WIN_TURNS) + ".")
 		lines.append(RaidPressure.describe(BANDIT_WIN_RAID_FACTOR, BANDIT_WIN_TURNS) + ".")
 		return {"name": general.name, "fate": &"none", "xp": xp, "levels": levels, "title": "Tướng"}
-	state.generals.dismiss(general)
+	var fate := state.generals.kill(general)
 	state.morale_effects.add(MoraleEffects.KINGDOM, -DUEL_MORALE, ClanOfficers.BANDITS)
 	lines.append(state.events.morale_line(state, -DUEL_MORALE, false, ClanOfficers.BANDITS, 0) + ".")
-	return {"name": general.name, "fate": &"dead", "xp": 0, "levels": 0, "title": "Tướng"}
+	return {"name": general.name, "fate": fate, "xp": 0, "levels": 0, "turns": general.wounded_turns, "title": "Tướng"}
 
 
 ## The detachment (stored in battle.squads) as a side, led by the commander when able; null when

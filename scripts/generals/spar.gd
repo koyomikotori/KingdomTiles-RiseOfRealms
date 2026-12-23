@@ -204,7 +204,8 @@ func blows() -> int:
 
 ## What the coming blow costs unanswered.
 func blow_damage() -> int:
-	return roundi(rival.damage * (float(rival.borrow) if _borrowed else 1.0))
+	var share := 1.0 - (ItemSet.SAINT_DUEL if ItemSet.has(general, ItemSet.WAR_SAINT) else 0.0)
+	return roundi(rival.damage * (float(rival.borrow) if _borrowed else 1.0) * share)
 
 
 func is_borrowed() -> bool:
@@ -242,7 +243,8 @@ func grade(position: float) -> Grade:
 func damage_of(hit: Grade, countering: bool = false) -> int:
 	var base := PERFECT_DAMAGE if hit == Grade.PERFECT else GOOD_DAMAGE if hit == Grade.GOOD else 0
 	return roundi(base * (1.0 + MIGHT_FACTOR * general.total_might() * Loyalty.scale(general))
-			* (1.0 + COUNTER_BONUS if countering else 1.0))
+			* (1.0 + COUNTER_BONUS if countering else 1.0)
+			* (1.0 + (ItemSet.SAINT_DUEL if ItemSet.has(general, ItemSet.WAR_SAINT) else 0.0)))
 
 
 ## The general strikes with the needle at `position`. Returns {"grade", "damage", "counter"}; the

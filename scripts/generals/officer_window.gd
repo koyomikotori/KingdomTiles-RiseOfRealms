@@ -462,7 +462,7 @@ static func skill_text(general: General) -> String:
 	var weapon: String = Item.WEAPON_NAMES.get(general.weapon_type(), "không vũ khí")
 	var uses := GeneralTree.UNRIVALED_USES if GeneralTree.has(general, GeneralTree.UNRIVALED) else 1
 	return "Kỹ năng %s (%s, bậc %d, mỗi trận %d lần): %s" % [GeneralSkill.skill_name(skill), weapon, rank, uses,
-			GeneralSkill.describe(skill, GeneralSkill.power(skill, rank))]
+			GeneralSkill.describe(skill, GeneralSkill.power(skill, rank) * ItemSet.skill_scale(general))]
 
 
 func _fill_advisor(advisor: Advisor) -> void:
@@ -671,6 +671,7 @@ func _fill_equipment() -> void:
 		_equip_box.add_child(_item_title(worn))
 		for line in worn.describe_lines():
 			_equip_box.add_child(_muted(line))
+		_add_set(worn)
 		var take_off := _button("Tháo ra", func() -> void:
 			var result := equipment.unequip(_officer, _slot)
 			if result != Equipment.Result.OK:
@@ -715,6 +716,27 @@ func _fill_equipment() -> void:
 			_equip_box.add_child(_worn_row(other))
 
 
+## The worn item's set: how many pieces are on, and what 2 and 3 give (green once they work).
+func _add_set(item: Item) -> void:
+	if item.set_id == &"":
+		return
+	var pieces := ItemSet.count(_officer, item.set_id)
+	var title := _label("Bộ %s %d/%d" % [ItemSet.title_of(item.set_id), pieces, ItemSet.PIECES], 14)
+	title.add_theme_color_override("font_color", UiPalette.HEADER)
+	_equip_box.add_child(title)
+	for need: int in [ItemSet.SMALL, ItemSet.PIECES]:
+		var line := _muted("%d món: %s" % [need, ItemSet.describe(item.set_id, need)])
+		if pieces >= need:
+			line.add_theme_color_override("font_color", UiPalette.GOOD)
+		_equip_box.add_child(line)
+
+
+## Another slot already wears a piece of this item's set.
+func _matches_set(item: Item) -> bool:
+	return item.set_id != &"" and _officer.items.values().any(func(worn: Item) -> bool:
+		return worn.slot != item.slot and worn.set_id == item.set_id)
+
+
 ## The kingdom's other generals (or advisors, for an advisor).
 func _other_officers() -> Array:
 	var all: Array = _state.advisors.advisors if _officer is Advisor else _state.generals.generals
@@ -734,6 +756,7 @@ func _worn_row(other: Officer) -> Control:
 		role = Advisors.POST_NAMES[other.post] if other.post != Advisor.NO_POST else "Chưa giữ chức"
 	var icon := ItemIcon.new()
 	icon.setup(item, 2)
+	icon.highlight = _matches_set(item)
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 0)
@@ -756,6 +779,7 @@ func _worn_row(other: Officer) -> Control:
 func _storage_row(item: Item) -> Control:
 	var icon := ItemIcon.new()
 	icon.setup(item, 2)
+	icon.highlight = _matches_set(item)
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 0)
@@ -784,7 +808,7 @@ func _storage_row(item: Item) -> Control:
 
 ## The item's name in its rarity's color, with the rarity.
 func _item_title(item: Item) -> Label:
-	var title := _label("%s (%s)" % [item.display_name, Item.RARITY_NAMES[item.rarity]], 14)
+	var title := _label("%s (%s)" % [item.display_name, item.rarity_text()], 14)
 	title.add_theme_color_override("font_color", UiPalette.ink(Item.RARITY_COLORS[item.rarity]))
 	return title
 

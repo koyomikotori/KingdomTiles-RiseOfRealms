@@ -709,7 +709,8 @@ func report(realm: Realm) -> String:
 
 func _send(advisor: Advisor, duty: String) -> void:
 	Realm._set_away(advisor, true, duty)
-	helpers.append({"advisor": advisor, "turns": HELPER_TURNS})
+	helpers.append({"advisor": advisor,
+			"turns": HELPER_TURNS - (ItemSet.PERSUADER_TURNS if ItemSet.has(advisor, ItemSet.PERSUADER) else 0)})
 
 
 ## The first window of `pending` is done with (a result read, the tournament over or declined).

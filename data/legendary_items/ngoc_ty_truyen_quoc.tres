@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_legendary")
 item_id = &"ngoc_ty_truyen_quoc"
-display_name = "Ngọc tỷ truyền quốc"
-description = "Ấn ngọc của bậc đế vương, sứ giả các nước đều phải kính nể."
+display_name = "Hòa thị bích"
+description = "Viên ngọc quý từng được đổi bằng mười lăm tòa thành, sứ giả các nước đều phải kính nể."
 kind = &"advisor"
 slot = &"accessory"
 weapon_type = &""

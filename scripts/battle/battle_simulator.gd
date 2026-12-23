@@ -69,6 +69,8 @@ const MIN_FLANK_TIME := 1.0
 const SKILL_GAP := 10.0
 ## Periodic stratagems are tried this often, from the first try on (M20f).
 const PERIODIC_INTERVAL := 5.0
+## Trấn Thủ's morale (BattleSide.steady_morale) comes this often.
+const STEADY_INTERVAL := 5.0
 const MIN_START_MORALE := 1.0
 
 var record: BattleRecord
@@ -209,6 +211,7 @@ func step() -> void:
 	for s in 2:
 		for i in _sides[s].units.size():
 			_rest(s, _sides[s].units[i])
+			_steady(s, _sides[s].units[i])
 			_update_morale(s, i)
 		_check_general(s)
 	for s in 2:
@@ -458,6 +461,13 @@ func _rest(s: int, unit: BattleSide.Unit) -> void:
 		unit.morale = minf(unit.start_morale, unit.morale + rest * TICK)
 
 
+## Trấn Thủ (M27f): even units in melee find heart again, up to where they began.
+func _steady(s: int, unit: BattleSide.Unit) -> void:
+	if _sides[s].steady_morale > 0.0 and _ticks > 0 and _ticks % roundi(STEADY_INTERVAL / TICK) == 0 \
+			and unit.is_active() and unit.morale < unit.start_morale:
+		unit.morale = minf(unit.start_morale, unit.morale + _sides[s].steady_morale)
+
+
 func _ai_orders(s: int) -> void:
 	if not is_melee_started():
 		return
@@ -633,12 +643,22 @@ func _use_later_stratagems(s: int) -> void:
 	for stratagem in side.stratagems:
 		match stratagem.trigger:
 			StratagemData.Trigger.PERIODIC:
-				if periodic_turn and _uses_left(s, stratagem) and _rng.randf() < side.periodic_chance:
+				if periodic_turn and _uses_left(s, stratagem) and _periodic_works(side):
 					_use_stratagem(s, stratagem)
 			StratagemData.Trigger.SITUATION:
 				if _uses_left(s, stratagem) and _situation_happens(s, stratagem.situation):
 					_use_stratagem(s, stratagem)
 	_broken_seen[s] = _count_broken(s)
+
+
+## One try of a periodic stratagem; the first failure may be tried again at once (Quỷ Mưu, M27f).
+func _periodic_works(side: BattleSide) -> bool:
+	if _rng.randf() < side.periodic_chance:
+		return true
+	if side.stratagem_retries <= 0:
+		return false
+	side.stratagem_retries -= 1
+	return _rng.randf() < side.periodic_chance
 
 
 func _uses_left(s: int, stratagem: StratagemData) -> bool:

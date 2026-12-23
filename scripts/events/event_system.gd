@@ -610,7 +610,7 @@ func _apply(state: KingdomState, outcome: EventOutcomeData, clan_id: StringName,
 		var item := state.equipment.create_random(outcome.item_rarity)
 		var got := state.equipment.receive(item, state.stockpile)
 		var refund: Dictionary[StringName, int] = got.refund
-		changes.append("Nhận được %s (%s)%s" % [item.display_name, Item.RARITY_NAMES[item.rarity],
+		changes.append("Nhận được %s (%s)%s" % [item.display_name, item.rarity_text(),
 				", kho đầy nên đã phân rã lấy %s" % _amounts(refund) if not refund.is_empty() else ""])
 
 
@@ -707,8 +707,10 @@ func _apply_battle_effects(state: KingdomState, rng: RandomNumberGenerator, outc
 		changes.append(morale_line(state, outcome.morale_amount, outcome.morale_enemy, target, outcome.morale_turns))
 	var commander := state.generals.active_commander()
 	if outcome.commander_dies and commander != null:
-		state.generals.dismiss(commander)
-		changes.append("Tổng tướng %s đã tử trận, mất luôn trang bị đang đeo" % commander.name)
+		if state.generals.kill(commander) == &"dead":
+			changes.append("Tổng tướng %s đã tử trận, mất luôn trang bị đang đeo" % commander.name)
+		else:
+			changes.append("Tổng tướng %s mang bộ Võ Thánh, thoát chết trong gang tấc, nghỉ %d lượt" % [commander.name, commander.wounded_turns])
 	elif outcome.commander_wounded and commander != null:
 		commander.wounded_turns = Generals.wound_turns(commander)
 		Loyalty.change(commander, Loyalty.WOUNDED)

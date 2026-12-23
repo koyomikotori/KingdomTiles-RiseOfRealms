@@ -197,7 +197,7 @@ func _reward_view(rewards: Dictionary, title: String = "Phần thưởng") -> Re
 	amounts.assign(rewards.resources)
 	view.amounts("Thu được", amounts)
 	for item: Item in rewards.items:
-		view.gain("%s (%s)" % [item.display_name, Item.RARITY_NAMES[item.rarity]])
+		view.gain("%s (%s)" % [item.display_name, item.rarity_text()])
 	if rewards.get("scrolls", 0) > 0:
 		view.line(&"scroll", "Bí kíp đột phá +%d" % rewards.scrolls)
 	if rewards.get("xp_officer", 0) > 0:
@@ -276,7 +276,7 @@ static func summary_lines(report: Dictionary, with_rewards: bool = true) -> Arra
 		var items: Array = rewards.items
 		if not items.is_empty():
 			lines.append("Trang bị: %s." % ", ".join(items.map(func(item: Item) -> String:
-				return "%s (%s)" % [item.display_name, Item.RARITY_NAMES[item.rarity]])))
+				return "%s (%s)" % [item.display_name, item.rarity_text()])))
 		if rewards.get("scrolls", 0) > 0:
 			lines.append("Bí kíp đột phá: +%d." % rewards.scrolls)
 		if rewards.xp_officer > 0:

@@ -171,7 +171,7 @@ func _card(index: int, offer: Dictionary) -> Control:
 	if item != null:
 		icon = ItemIcon.new()
 		icon.setup(item, 2)
-		name_label = _label("%s\n%s · %s" % [item.display_name, Item.RARITY_NAMES[item.rarity], _kind_name(item)], 14)
+		name_label = _label("%s\n%s · %s" % [item.display_name, item.rarity_text(), _kind_name(item)], 14)
 		name_label.add_theme_color_override("font_color", UiPalette.ink(Item.RARITY_COLORS[item.rarity]))
 	else:
 		icon = _scroll_icon()
@@ -190,6 +190,11 @@ func _card(index: int, offer: Dictionary) -> Control:
 	if item != null:
 		for line in item.describe_lines():
 			view.gain(line)
+		if item.set_id != &"":
+			for need: int in [ItemSet.SMALL, ItemSet.PIECES]:
+				var line := _label("%d món: %s" % [need, ItemSet.describe(item.set_id, need)], 13)
+				line.add_theme_color_override("font_color", MUTED_COLOR)
+				view.add_child(line)
 	else:
 		view.gain("Dùng để đột phá giới hạn tướng / mưu sĩ")
 	var price := RequirementView.new()
@@ -258,7 +263,7 @@ func _sell_row(item: Item, officer: Officer) -> Control:
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 0)
-	var title := _label("%s (%s · %s)" % [item.display_name, Item.RARITY_NAMES[item.rarity], _kind_name(item)], 14)
+	var title := _label("%s (%s · %s)" % [item.display_name, item.rarity_text(), _kind_name(item)], 14)
 	title.add_theme_color_override("font_color", UiPalette.ink(Item.RARITY_COLORS[item.rarity]))
 	column.add_child(title)
 	var details := " · ".join(item.describe_lines())

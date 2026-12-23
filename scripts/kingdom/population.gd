@@ -133,6 +133,7 @@ func factors(state: KingdomState) -> Array[Dictionary]:
 		add.call("Nổi dậy chưa dẹp", -rebel_turns)
 	add.call("Chiến tranh", maxi(WAR_MOST, WAR_ORDER * count_wars(state)))
 	add.call("Tướng tuần thành", state.patrol_order())
+	add.call("Bộ Ngọa Long", ItemSet.DRAGON_ORDER if state.advisors.has_dragon() else 0)
 	for kind in memory:
 		add.call(MEMORY_NAMES[kind], memory[kind])
 	return result
@@ -195,7 +196,7 @@ func growth(state: KingdomState) -> int:
 	var gain := (GROWTH + people * GROWTH_SHARE) * (1.0 + TAX_GROWTH[tax])
 	if tier() == TIER_NAMES.size() - 1:
 		gain *= 1.0 + HAPPY_GROWTH
-	gain *= 1.0 + state.building_effect(&"growth")
+	gain *= 1.0 + state.building_effect(&"growth") + (ItemSet.DRAGON_GROWTH if state.advisors.has_dragon() else 0.0)
 	return mini(free, roundi(gain))
 
 

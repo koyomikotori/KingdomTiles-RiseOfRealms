@@ -283,7 +283,7 @@ func _sync_advisors() -> void:
 	wars.regen_bonus = policies.value(&"enemy_regen")
 	realm.enemy_regen = policies.value(&"enemy_regen")
 	_sync_unrest()
-	realm.diplomacy.policy_chance = modifier(&"envoy")
+	realm.diplomacy.policy_chance = modifier(&"envoy") + (ItemSet.DRAGON_DIPLOMACY if advisors.has_dragon() else 0.0)
 
 
 ## Policies and lòng dân change how often towns revolt and bandit zones appear.

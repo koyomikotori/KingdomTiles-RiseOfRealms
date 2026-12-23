@@ -238,15 +238,22 @@ func post_rank(post_id: StringName, node: StringName) -> int:
 	return AdvisorTree.rank(advisor, node) if advisor != null else 0
 
 
+## An advisor at court wears the whole Ngọa Long set (M27f): it works in any post, or none.
+func has_dragon() -> bool:
+	return advisors.any(func(advisor: Advisor) -> bool:
+		return advisor.is_ready() and ItemSet.has(advisor, ItemSet.SLEEPING_DRAGON))
+
+
 ## Every proposal's extra chance (Biện sĩ, Biện tài).
 func diplomacy_chance() -> float:
 	return post_rank(&"diplomacy", AdvisorTree.ORATOR) * AdvisorTree.ORATOR_CHANCE \
-			+ passive_amount(AdvisorPassive.ELOQUENT)
+			+ passive_amount(AdvisorPassive.ELOQUENT) + (ItemSet.DRAGON_DIPLOMACY if has_dragon() else 0.0)
 
 
 ## Better trade prices (Thương thuyết).
 func trade_price() -> float:
-	return post_rank(&"diplomacy", AdvisorTree.NEGOTIATOR) * AdvisorTree.NEGOTIATOR_PRICE
+	return post_rank(&"diplomacy", AdvisorTree.NEGOTIATOR) * AdvisorTree.NEGOTIATOR_PRICE \
+			+ (ItemSet.PERSUADER_PRICE if ItemSet.has(active(&"diplomacy"), ItemSet.PERSUADER) else 0.0)
 
 
 ## Share of wariness taken away (Uy danh).
@@ -261,7 +268,8 @@ func persuasion() -> int:
 
 ## Turns off constructions and upgrades (Đốc công).
 func build_turn_cut() -> int:
-	return AdvisorTree.FOREMAN_TURNS if post_rank(&"admin", AdvisorTree.FOREMAN) > 0 else 0
+	return (AdvisorTree.FOREMAN_TURNS if post_rank(&"admin", AdvisorTree.FOREMAN) > 0 else 0) \
+			+ (ItemSet.MINISTER_TURNS if ItemSet.has(active(&"admin"), ItemSet.GOOD_MINISTER) else 0)
 
 
 ## Extra share of production (Khai khẩn).
@@ -348,6 +356,10 @@ func assist_officer(side: BattleSide, advisor: Advisor, strategy: float, stratag
 			+ (AdvisorPassive.value(passive, passive_rank) if passive == AdvisorPassive.CALCULATOR else 0.0)
 	side.periodic_uses = 1 + (AdvisorTree.DEEP_USES if AdvisorTree.has(advisor, AdvisorTree.DEEP) else 0)
 	side.situation_uses = 1 + (AdvisorPassive.DIVINE_EXTRA_USES if passive == AdvisorPassive.DIVINE_PLAN else 0)
+	if ItemSet.has(advisor, ItemSet.SLEEPING_DRAGON):
+		side.periodic_uses = maxi(side.periodic_uses, ItemSet.DRAGON_USES)
+		side.situation_uses = maxi(side.situation_uses, ItemSet.DRAGON_USES)
+	side.stratagem_retries = ItemSet.SCHEMER_RETRIES if ItemSet.has(advisor, ItemSet.SCHEMER) else 0
 	side.situation_power = AdvisorPassive.value(passive, passive_rank) if passive == AdvisorPassive.DIVINE_PLAN else 0.0
 	side.fire_power = AdvisorPassive.value(passive, passive_rank) if passive == AdvisorPassive.FIRE_MASTER else 0.0
 	side.linked_chance = AdvisorTree.LINKED_CHANCE if AdvisorTree.has(advisor, AdvisorTree.LINKED) else 0.0

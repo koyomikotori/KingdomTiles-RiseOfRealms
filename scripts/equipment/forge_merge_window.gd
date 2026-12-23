@@ -63,7 +63,7 @@ func _card(item: Item, enough: bool) -> Button:
 	icon.setup(item, 2)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(icon)
-	var text := _label("%s\n%s" % [item.display_name, item.describe_lines()[0]], 13, false)
+	var text := _label("%s\n%s" % [item.display_name, " · ".join([item.describe_lines()[0], ItemSet.title_of(item.set_id)].filter(func(part: String) -> bool: return part != ""))], 13, false)
 	text.add_theme_color_override("font_color", UiPalette.ON_WOOD if enough else UiPalette.ON_WOOD_MUTED)
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE

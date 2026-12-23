@@ -906,7 +906,7 @@ func _ally_lines(result: Dictionary) -> Array[String]:
 	if not loot.is_empty():
 		var item: Item = loot.item
 		var refund: Dictionary[StringName, int] = loot.refund
-		lines.append("Chiến lợi phẩm: %s (%s)%s." % [item.display_name, Item.RARITY_NAMES[item.rarity],
+		lines.append("Chiến lợi phẩm: %s (%s)%s." % [item.display_name, item.rarity_text(),
 				", kho đầy nên đã phân rã lấy %s" % UiFormat.amounts(refund, _resource_types) if not refund.is_empty()
 				else " — xem ở tab Trang bị của tướng sĩ"])
 	var rank: String = general.get("title", "Tổng tướng")
@@ -1047,7 +1047,7 @@ func _open_find(mark: MapFinds.Mark) -> void:
 			var found := state.take_treasure(mark)
 			Sfx.play(&"coins")
 			if found.item != null:
-				_achievement_toast.show_note(&"check", "Kho báu", found.item.display_name, Item.RARITY_NAMES[found.item.rarity])
+				_achievement_toast.show_note(&"check", "Kho báu", found.item.display_name, found.item.rarity_text())
 				placement_status.text = "Kho báu: %s." % found.item.display_name
 			else:
 				_map_fx.show_find(mark.coord, found.amounts)

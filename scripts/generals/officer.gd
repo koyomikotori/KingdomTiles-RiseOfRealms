@@ -127,7 +127,7 @@ func gain_xp(amount: int) -> int:
 ## What the worn items add to a stat (Item.main_stat(): &"might", &"command", &"guard_armor",
 ## &"strategy", &"admin", &"diplomacy").
 func item_bonus(stat: StringName) -> int:
-	var total := 0
+	var total := ItemSet.stat_bonus(self, stat)
 	for slot in items:
 		if items[slot].main_stat() == stat:
 			total += items[slot].main_bonus()
@@ -139,7 +139,7 @@ func item_effect(effect_id: StringName) -> float:
 	var data: ItemEffectData = Equipment.effect_data().get(effect_id)
 	if data == null:
 		return 0.0
-	var total := 0.0
+	var total := ItemSet.effect_bonus(self, effect_id)
 	for slot in items:
 		var item := items[slot]
 		total += data.amount * item.effect_multiplier() * item.effects.count(effect_id)
