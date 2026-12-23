@@ -106,6 +106,8 @@ var _season_overlay: SeasonOverlay
 ## M22d: the map's sounds, and the big moments (a 5–6★ officer, a new rank).
 var _ambience: MapAmbience
 var _fanfare: Fanfare
+## The turn whose council's kings have walked in.
+var _council_seen := -1
 ## The great victory the battle just finished won (M27c): {"title", "line"}, {} for none.
 var _triumph := {}
 var _season_icon: TextureRect
@@ -677,9 +679,16 @@ func _end_turn_now() -> void:
 	if state.realm.active and _realm_seen == null:
 		_realm_seen = RealmSnapshot.new(state.realm)
 	var report := state.end_turn()
-	_map_fx.prepare(report.completed, gains)
+	# What gets a cutscene is not announced on the map a second time (M28c).
+	var scenes: Array[WorksScene] = []
+	var quiet: Array = report.completed
+	if GameSettings.cutscenes():
+		scenes = WorksScene.of_report(state, report.completed)
+		quiet = report.completed.filter(func(entry: Dictionary) -> bool:
+			return not WorksScene.is_castle(entry) and not WorksScene.is_wonder(state.board, entry))
+	_map_fx.prepare(quiet, gains)
 	Sfx.play(&"end_turn")
-	if not report.completed.is_empty():
+	if not quiet.is_empty():
 		Sfx.play(&"complete")
 	_last_report = report
 	_turn_battle = {}
@@ -708,9 +717,20 @@ func _end_turn_now() -> void:
 			_continue_turn_start()
 	if _stage_replay_pending:
 		_stage_replay_pending = false
-		_play_expedition(_expedition_stages.size() - 1, begin)
+		_play_works(scenes, _play_expedition.bind(_expedition_stages.size() - 1, begin))
 	else:
-		begin.call()
+		_play_works(scenes, begin)
+
+
+## The castle's and the wonders' scenes one after the other (M28c, GDD §54e), then `after`.
+func _play_works(scenes: Array[WorksScene], after: Callable) -> void:
+	if scenes.is_empty():
+		after.call()
+		return
+	var scene: WorksScene = scenes.pop_front()
+	# A new rank's banner comes first when both happen at once.
+	scene.hold = _fanfare.is_playing
+	Cutscene.play($UI, scene, _play_works.bind(scenes, after))
 
 
 ## Plays a battle on the battle screen, then calls `on_finished` with its record.
@@ -1246,6 +1266,11 @@ func _show_submission() -> void:
 ## The vassals' council (M27d, GDD §53d): their petitions, then the rest of the turn start.
 func _show_council() -> void:
 	_clear_selection()
+	# The kings walk in once a council (M28c); it stays a show, so a loaded game shows it again.
+	if _council_seen != state.turn:
+		_council_seen = state.turn
+		Cutscene.play($UI, HallScene.of_council(state, state.realm.council.petitions[0]), _show_council)
+		return
 	Sfx.play(&"event")
 	var window := CouncilWindow.new()
 	$UI.add_child(window)

@@ -93,6 +93,7 @@ const TEST_FILES := [
 	"res://tests/test_m27d_council.gd",
 	"res://tests/test_m28a_upkeep_forge.gd",
 	"res://tests/test_m28b_jobs_paths.gd",
+	"res://tests/test_m28c_cutscenes.gd",
 ]
 
 

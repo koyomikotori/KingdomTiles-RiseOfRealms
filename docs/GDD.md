@@ -2279,3 +2279,21 @@ Từ cấp 4 thời gian chờ của Y quán, Chùa và Quan phủ bớt 1 lư�
 - Viền chỉ sáng khi làm được ngay: đủ tài nguyên, và có người bị thương (Y quán) hoặc có người học được / có kỹ thuật nghiên cứu được (Học quán).
 - Người đi học không ra trận, không giữ chức; quân của tướng đó vẫn giữ thành.
 - Save cũ: công trình đã từ cấp 3 trở lên sẽ nhấp nháy để chọn hướng.
+
+### 54e. Cutscene kiểu Kairosoft (M28c) — đã làm, đã chơi thử
+**Người chơi chốt:** ba cảnh (khánh thành kỳ quan, hội đồng chư hầu, thành chính lên cấp); kiểu sân khấu nhân vật nhỏ; 5–8 giây; lần nào cũng chạy đủ; có nút tắt trong Cài đặt.
+
+**Khung chung:** dải ngang giữa màn hình, bản đồ tối lại phía sau. Nhân vật pixel sẵn có đi ra, cúi chào, nhảy mừng, nói trong bong bóng thoại. Bấm (hoặc Enter, Esc) giữa chừng thì tới ngay hình cuối, bấm nữa thì đóng; hình cuối luôn chờ bấm.
+
+| Cảnh | Lúc nào | Diễn biến |
+|---|---|---|
+| Khánh thành kỳ quan (khoảng 7 giây) | Đầu lượt kỳ quan xây xong | Phông theo đất của kỳ quan (sông hồ, đồi, rừng, cỏ). Thợ gõ búa quanh giàn giáo, bụi bay, kỳ quan hiện ra. Dân và lính chạy vào nhảy mừng, Chúa công cùng tối đa hai tướng đứng trước. Pháo hoa, tên kỳ quan và tác dụng |
+| Hội đồng chư hầu (khoảng 6 giây) | Trước bảng thỉnh cầu | Điện triều, Chúa công trên ngai. Từng vua mang màu cờ nước mình đi vào, cúi chào, về chỗ. Người có thỉnh cầu bước ra nói một câu theo tính cách, rồi mở bảng thỉnh cầu |
+| Phong vua (khoảng 5 giây) | Sau khi lập chư hầu mới từ tướng của ta | Cùng điện triều: tướng quỳ nhận ấn, đứng dậy với cờ nước mới, bá quan chúc mừng |
+| Thành chính lên cấp (khoảng 5 giây) | Đầu lượt thành nâng cấp xong | Thành cũ rung, bụi phủ kín rồi hiện thành mới. Dân reo hò, dòng "Thành chính cấp N" |
+
+- Nhiều cảnh trong một lượt thì lần lượt: thành chính, kỳ quan, rồi trận đánh và hội đồng như thứ tự hiện nay.
+- Thay cho hiệu ứng báo xong trên bản đồ của chính công trình đó, không báo hai lần.
+- Trong điện (giai đoạn Thiên hạ), Chúa công ngồi giữa ngai nhìn thẳng, thỉnh thoảng chớp mắt: dáng chibi, mỗi Chúa công khởi đầu một hình riêng theo chân dung (tóc, mũ, mắt; hai người mặc Chiến bào có giáp vai), áo theo màu nước (`tools/art/throne_art.py`).
+- Lên tước vị cùng lúc thì dải lụa tước vị chạy trước, cảnh chờ. Tắt ở Cài đặt, mục Hoạt cảnh: ván chơi đi thẳng như trước.
+- Cảnh chỉ là hình ảnh: không đổi luật chơi, không lưu vào save.

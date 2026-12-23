@@ -20,6 +20,7 @@ static var file_path := PATH
 static var _loaded := false
 static var _map_effects := true
 static var _screen_shake := true
+static var _cutscenes := true
 static var _music_volume := DEFAULT_MUSIC_VOLUME
 static var _sound_volume := DEFAULT_SOUND_VOLUME
 static var _ambience_volume := DEFAULT_AMBIENCE_VOLUME
@@ -44,6 +45,12 @@ class Notifier:
 static func map_effects() -> bool:
 	_load()
 	return _map_effects
+
+
+## The little stage scenes of wonders, the castle and the vassals (M28c).
+static func cutscenes() -> bool:
+	_load()
+	return _cutscenes
 
 
 ## Light shaking in battles and sparring matches (M22c).
@@ -186,6 +193,12 @@ static func set_screen_shake(on: bool) -> void:
 	_store("display", "screen_shake", on)
 
 
+static func set_cutscenes(on: bool) -> void:
+	_load()
+	_cutscenes = on
+	_store("display", "cutscenes", on)
+
+
 ## 0..1.
 static func set_music_volume(volume: float) -> void:
 	_load()
@@ -242,6 +255,7 @@ static func _load() -> void:
 	file.load(file_path)
 	_map_effects = bool(file.get_value("display", "map_effects", true))
 	_screen_shake = bool(file.get_value("display", "screen_shake", true))
+	_cutscenes = bool(file.get_value("display", "cutscenes", true))
 	_fullscreen = bool(file.get_value("display", "fullscreen", false))
 	var scale := float(file.get_value("display", "ui_scale", AUTO_UI_SCALE))
 	_ui_scale = AUTO_UI_SCALE if scale <= AUTO_UI_SCALE else clampf(scale, MIN_UI_SCALE, MAX_UI_SCALE)

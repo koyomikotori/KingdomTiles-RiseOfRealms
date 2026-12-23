@@ -564,7 +564,8 @@ func _open_crown(nation: Realm.Nation) -> void:
 	dialog.open(_state, nation)
 	dialog.done.connect(func() -> void:
 		_set_status("%s đã thành chư hầu của ta." % nation.name, true)
-		_refresh())
+		_refresh()
+		Cutscene.play(self, HallScene.of_crowning(_state, nation), func() -> void: pass))
 
 
 ## The selected army: its general, its soldiers by unit, its order and what can be done with it.

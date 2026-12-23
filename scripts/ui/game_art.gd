@@ -298,6 +298,12 @@ static func unit_frame(sheet: Texture2D, state: StringName, frame: int, frames: 
 	return Rect2(Vector2(frame % frames, row) * size, size)
 
 
+## Ruler.PRESETS[`preset`] on the throne from the front (tools/art/throne_art.py): 2 frames, eyes
+## open and closed; `layer` "_team" is the robe in grays.
+static func throne(preset: int, layer: String = "") -> Texture2D:
+	return _load(UNIT_DIR + "ruler_throne_%d%s.png" % [preset, layer])
+
+
 ## Battlefield pieces: &"mountains", &"cloud", &"ground", &"town", &"camp" (+ &"camp_team").
 static func battle(piece: StringName) -> Texture2D:
 	return _load(BATTLE_DIR + String(piece) + ".png")
