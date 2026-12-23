@@ -109,11 +109,10 @@ static func _building_items(state: KingdomState, report: Dictionary) -> Array[Di
 		building.append("Nghiên cứu %s: còn %d lượt" % [Research.LIST[state.research.current].name,
 				state.research.turns_left])
 	var forge: Array[String] = []
-	var forged: Item = report.get("forged")
-	if forged != null:
+	for forged: Item in report.get("forged", []):
 		forge.append("Vừa rèn xong %s (%s)" % [forged.display_name, Item.RARITY_NAMES[forged.rarity]])
-	if not state.equipment.forge_job.is_empty():
-		forge.append("Đang rèn: còn %d lượt" % state.equipment.forge_job.turns)
+	for job in state.equipment.forge_jobs:
+		forge.append("Đang %s: còn %d lượt" % ["ghép đồ" if job.has("items") else "rèn", job.turns])
 	# Put out of work by a war event (M16b): turns left, and those back at work this turn.
 	var idle: Array[String] = []
 	for cell in state.board.get_all_cells():
@@ -128,6 +127,8 @@ static func _building_items(state: KingdomState, report: Dictionary) -> Array[Di
 	var unpaid: Array[String] = []
 	if not state.buildings_supplied:
 		unpaid.append("Không đủ phí duy trì: công trình tạm ngưng tác dụng lượt này")
+	elif state.buildings_worn:
+		unpaid.append("Thiếu vật liệu tu bổ: công trình từ cấp %d chỉ còn nửa tác dụng" % BuildingData.MATERIAL_FROM)
 	if not state.policies.supplied:
 		unpaid.append("Không đủ phí duy trì: Quốc sách tạm ngưng")
 	return [_item(&"constructing", "Đang thực hiện", building), _item(&"completed", "Vừa hoàn thành", finished),

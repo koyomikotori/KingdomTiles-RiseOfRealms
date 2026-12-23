@@ -116,6 +116,9 @@ var policies := Policies.new()
 var research := Research.new()
 ## False when building upkeep could not be paid last turn; building effects pause.
 var buildings_supplied := true
+## Materials of the upkeep were short last turn (M28a): buildings from BuildingData.MATERIAL_FROM on
+## do half their work.
+var buildings_worn := false
 ## Castle level, 1..castle_levels.size() (GDD §8, M11c).
 var castle_level := 1:
 	set(value):
@@ -508,7 +511,7 @@ func setup_new_game(settings: Dictionary) -> void:
 ## The whole game as JSON-safe data. The board is restored separately (BoardData.from_save),
 ## because the state is built around it.
 func to_save() -> Dictionary:
-	return {"turn": turn, "buildings_supplied": buildings_supplied, "castle_level": castle_level,
+	return {"turn": turn, "buildings_supplied": buildings_supplied, "buildings_worn": buildings_worn, "castle_level": castle_level,
 			"castle_turns": castle_turns, "board": board.to_save(),
 			"hand": hand.to_save(), "hand_extra": hand.extra_to_save(), "land_features": true, "stockpile": stockpile.to_save(), "army": army.to_save(generals.generals), "corps": true,
 			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(), "renown": renown.to_save(), "edicts": edicts.to_save(), "policies": policies.to_save(), "research": research.to_save(), "population": population.to_save(), "reserve": reserve,
@@ -523,6 +526,7 @@ func to_save() -> Dictionary:
 func load_save(data: Dictionary) -> void:
 	turn = int(data.turn)
 	buildings_supplied = bool(data.buildings_supplied)
+	buildings_worn = bool(data.get("buildings_worn", false))
 	unlocks.load_save(data.get("unlocks", {}))
 	# Saves from before M14h: Normal, the default name and color.
 	difficulty = clampi(int(data.get("difficulty", Difficulty.Level.NORMAL)), 0, Difficulty.NAMES.size() - 1)
@@ -717,8 +721,9 @@ func forge_level() -> int:
 	return 0
 
 
-func start_forge(kind: StringName, slot: StringName) -> Equipment.Result:
-	return equipment.start_forge(stockpile, forge_level(), kind, slot)
+## `column` −1: the first free one.
+func start_forge(kind: StringName, slot: StringName, column: int = -1) -> Equipment.Result:
+	return equipment.start_forge(stockpile, forge_level(), kind, slot, column)
 
 
 ## Dismisses an officer; their items go back to storage (a general killed in battle loses them).
@@ -814,7 +819,16 @@ func knows_techs(building: BuildingData) -> bool:
 
 
 func building_cost(building: BuildingData) -> Dictionary[StringName, int]:
-	return priced(advisors.discounted(building.cost), &"build_cost")
+	return priced(advisors.discounted(_full_cost(building, 1)), &"build_cost")
+
+
+## Its cost with `others` wonders already standing: from there on SECOND_WONDER_COST times (M28a).
+func _full_cost(building: BuildingData, others: int) -> Dictionary[StringName, int]:
+	var cost := building.cost.duplicate()
+	if building.is_wonder() and BuildRules.count_wonders(board) >= others:
+		for resource_id in cost:
+			cost[resource_id] *= BuildingData.SECOND_WONDER_COST
+	return cost
 
 
 ## Share of the building cost given back when a building is demolished.
@@ -826,8 +840,9 @@ func demolish_refund(building_id: StringName) -> Dictionary[StringName, int]:
 	var refund: Dictionary[StringName, int] = {}
 	var building: BuildingData = buildings.get(building_id)
 	if building != null:
-		for resource_id in building.cost:
-			var amount := floori(building.cost[resource_id] * DEMOLISH_REFUND)
+		var paid := _full_cost(building, 2)
+		for resource_id in paid:
+			var amount := floori(paid[resource_id] * DEMOLISH_REFUND)
 			if amount > 0:
 				refund[resource_id] = amount
 	return refund
@@ -897,7 +912,7 @@ func check_building_upgrade(origin: Vector2i) -> UpgradeResult:
 		return UpgradeResult.MAX_LEVEL
 	if cell.is_constructing():
 		return UpgradeResult.UNDER_CONSTRUCTION
-	if cell.building_id == FORGE_ID and not equipment.forge_job.is_empty():
+	if cell.building_id == FORGE_ID and not equipment.forge_jobs.is_empty():
 		return UpgradeResult.FORGING
 	if cell.occupied:
 		return UpgradeResult.REBELS
@@ -1121,8 +1136,27 @@ func building_effect(effect_id: StringName) -> float:
 	for cell in board.get_all_cells():
 		if cell.has_building() and cell.coord == cell.building_origin and not cell.is_idle() \
 				and buildings.has(cell.building_id):
-			total += buildings[cell.building_id].effect_at(effect_id, cell.building_level)
+			total += buildings[cell.building_id].effect_at(effect_id, cell.building_level) * work_share(cell)
 	return total
+
+
+## Half for a building that lacks its materials, else all (M28a).
+func work_share(cell: CellData) -> float:
+	return BuildingData.WORN_SHARE if buildings_worn and cell.building_level >= BuildingData.MATERIAL_FROM \
+			and not buildings[cell.building_id].upkeep_at(cell.building_level).is_empty() else 1.0
+
+
+## What worn production buildings fail to make (M28a).
+func worn_loss() -> Dictionary[StringName, int]:
+	var lost: Dictionary[StringName, int] = {}
+	if not buildings_worn or not buildings_supplied:
+		return lost
+	for cell in board.get_all_cells():
+		if cell.has_building() and cell.coord == cell.building_origin and not cell.is_idle() \
+				and buildings.has(cell.building_id) and work_share(cell) < 1.0:
+			Economy.add_into(lost, Policies.share_of(Economy.production(board, buildings[cell.building_id], cell),
+					1.0 - BuildingData.WORN_SHARE))
+	return lost
 
 
 ## The Chùa's morale (GDD §22, M16f) for the kingdom's own units of a battle side (lent units and
@@ -1202,7 +1236,7 @@ func replenish_fraction() -> float:
 	for cell in board.get_all_cells():
 		if cell.has_building() and cell.coord == cell.building_origin and not cell.is_idle() \
 				and buildings.has(cell.building_id):
-			fraction += buildings[cell.building_id].replenish_per_level * cell.building_level
+			fraction += buildings[cell.building_id].replenish_per_level * cell.building_level * work_share(cell)
 	return fraction * (1.0 + modifier(&"replenish"))
 
 
@@ -1212,6 +1246,7 @@ func get_turn_yield() -> Dictionary[StringName, int]:
 	var total := Economy.board_yield(board, terrains)
 	if buildings_supplied:
 		Economy.add_into(total, Economy.buildings_yield(board, buildings))
+	Economy.add_into(total, worn_loss(), -1)
 	Economy.add_into(total, advisor_yield_bonus())
 	Economy.add_into(total, magistrate_bonus())
 	Economy.add_into(total, origin_yield_bonus())
@@ -1691,6 +1726,9 @@ func get_income_breakdown() -> Dictionary[StringName, Array]:
 			for resource_id in produced[building_id]:
 				add.call(resource_id, {"source": &"production", "id": building_id,
 						"amount": produced[building_id][resource_id], "count": board.count_buildings(building_id)})
+	var lost := worn_loss()
+	for resource_id in lost:
+		add.call(resource_id, {"source": &"worn", "id": &"", "amount": -lost[resource_id], "count": 1})
 	# Building upkeep, per building type.
 	for building_id in buildings:
 		var count := board.count_buildings(building_id)
@@ -1716,6 +1754,26 @@ func get_net_income() -> Dictionary[StringName, int]:
 	return net
 
 
+## Food first: without it every building stops (false). Then as much of the materials as there is;
+## short of any, buildings are worn next turn (M28a). What was paid goes into `paid`.
+func _pay_buildings(cost: Dictionary[StringName, int], paid: Dictionary[StringName, int]) -> bool:
+	var food: Dictionary[StringName, int] = {&"food": cost.get(&"food", 0)}
+	buildings_worn = false
+	if not stockpile.spend(food):
+		return false
+	var materials: Dictionary[StringName, int] = {}
+	for resource_id in cost:
+		if resource_id == &"food" or cost[resource_id] <= 0:
+			continue
+		var given := mini(cost[resource_id], stockpile.get_amount(resource_id))
+		buildings_worn = buildings_worn or given < cost[resource_id]
+		materials[resource_id] = given
+	stockpile.spend(materials)
+	Economy.add_into(paid, food)
+	Economy.add_into(paid, materials)
+	return true
+
+
 ## Ends the turn:
 ## 1. collect yield;
 ## 2. pay army upkeep; squads desert (most recently recruited first) until it can be paid;
@@ -1727,7 +1785,7 @@ func get_net_income() -> Dictionary[StringName, int]:
 ## 6. bandits may raid at the start of the new turn.
 ## 4b. every construction gets one turn closer; finished buildings work from the next turn;
 ## Returns {"collected", "upkeep", "deserted", "buildings_supplied", "replenished", "agreements",
-## "completed" (_advance_construction), "forged" (an Item or null)} plus
+## "completed" (_advance_construction), "forged" (Items)} plus
 ## "treaties" (Alliances.end_turn events), "war_declared" (clan ids that declared war this turn),
 ## "victory" (Victory.Path won this turn, or Victory.NO_PATH), "castle_in_danger", "events" (new
 ## EventSystem.pending entries, answered through `events`) and,
@@ -1754,11 +1812,10 @@ func end_turn() -> Dictionary:
 	stockpile.spend(upkeep)
 	var building_upkeep := get_building_upkeep()
 	var were_supplied := buildings_supplied
-	buildings_supplied = stockpile.spend(building_upkeep)
-	if buildings_supplied != were_supplied:
+	var were_worn := buildings_worn
+	buildings_supplied = _pay_buildings(building_upkeep, upkeep)
+	if buildings_supplied != were_supplied or buildings_worn != were_worn:
 		_apply_origin()
-	if buildings_supplied:
-		Economy.add_into(upkeep, building_upkeep)
 	var policy_upkeep := policies.upkeep(self)
 	policies.supplied = stockpile.spend(policy_upkeep)
 	if policies.supplied:
@@ -1813,7 +1870,7 @@ func end_turn() -> Dictionary:
 	hand.deal_new_hand()
 	if not deserted.is_empty():
 		count_stat("deserted")
-	if forged != null:
+	for item in forged:
 		count_stat("items_forged")
 	var report := {"collected": collected, "upkeep": upkeep, "deserted": deserted,
 			"buildings_supplied": buildings_supplied, "replenished": replenished, "agreements": agreements}

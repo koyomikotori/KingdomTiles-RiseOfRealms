@@ -48,7 +48,7 @@ const PAGES := [
 		"Thành chính mở khóa công trình và giới hạn mới. Muốn lên cấp thành, bạn phải đã thôn tính (hoặc liên minh với) đủ số gia tộc: 1 / 4 / 8 / 14 / 21 cho cấp 2–6. Cứ 2 gia tộc bị thôn tính, đất vương quốc nở thêm, tối đa 24×24.",
 		"Bấm vào thành để Chiêu hiền: chiêu mộ tướng và mưu sĩ.",
 		"# Thiếu tài nguyên",
-		"Không đủ lương nuôi quân thì lính bỏ trốn. Không đủ phí duy trì thì công trình tạm ngừng tác dụng.",
+		"Không đủ lương nuôi quân thì lính bỏ trốn. Không đủ lương thực duy trì thì công trình tạm ngừng tác dụng. Từ cấp 3, công trình còn tốn gỗ, đá để tu bổ; thiếu thì chỉ làm được một nửa.",
 	]],
 	["Quân đội", [
 		"# Lính",
@@ -73,7 +73,7 @@ const PAGES := [
 		"# Tướng và mưu sĩ",
 		"Tab Tướng sĩ liệt kê tướng và mưu sĩ; bấm vào một người để mở Phủ tướng sĩ: danh sách mọi người bên trái (chấm đỏ = còn điểm hoặc đột phá được), ở giữa các tab Tổng quan / Kỹ năng / Trang bị, bên phải Giao việc (tổng tướng, chức vụ, quân sư, sa thải). Bấm tên khác trong danh sách hoặc phím ← / → để đổi người. Tướng sĩ càng nhiều sao càng giỏi và có hình, hào quang riêng.",
 		"Số tướng nuôi được bằng 1 + cấp thành (2 ở cấp 1, tối đa 7 ở cấp 6; Thiên hạ 12).",
-		"Lò rèn chế tạo trang bị; thắng trận cũng có thể nhặt được trang bị, kể cả đồ Huyền thoại có tên riêng.",
+		"Lò rèn chế tạo trang bị, mỗi cấp mở thêm một cột rèn cùng lúc (tối đa 3); ba món cùng độ hiếm ghép được thành một món tốt hơn; thắng trận cũng có thể nhặt được trang bị, kể cả đồ Huyền thoại có tên riêng.",
 		"# Đột phá",
 		"Tướng sĩ đã đạt cấp tối đa có thể đột phá để nâng thêm cấp và trần chỉ số. Cần tài nguyên và Bí kíp (thắng thảo phạt hoặc mua ở chợ đen).",
 		"# Luyện tập",

@@ -152,12 +152,12 @@ func test_the_forge_makes_items_in_two_turns() -> void:
 			"Forge level stays 2 below the castle")
 	check_eq(state.forge_level(), 1, "Level 1")
 	check_eq(state.start_forge(&"advisor", &"accessory"), Equipment.Result.OK, "Forging")
-	check_eq(state.start_forge(&"general", &"weapon"), Equipment.Result.BUSY, "One at a time")
+	check_eq(state.start_forge(&"general", &"weapon"), Equipment.Result.BUSY, "One at a time at level 1")
 	check_eq(state.check_building_upgrade(Vector2i(2, 2)), KingdomState.UpgradeResult.FORGING, "No upgrade while forging")
 	var report := state.end_turn()
-	check(report.forged == null, "Not yet")
+	check(report.forged.is_empty(), "Not yet")
 	report = state.end_turn()
-	var item: Item = report.forged
+	var item: Item = report.forged[0]
 	check(item != null and item.kind == &"advisor" and item.slot == &"accessory", "An advisor's accessory")
 	check(item.rarity <= Item.Rarity.EPIC, "The forge never makes legendaries")
 	check(state.equipment.items.has(item), "In storage")
@@ -170,7 +170,7 @@ func test_equipment_is_saved() -> void:
 	state.generals.add(general)
 	state.equipment.equip(general, _stored(state, state.equipment.create_legendary(&"y_thien_kiem")))
 	state.equipment.receive(state.equipment.create(&"advisor", &"weapon", 2), state.stockpile)
-	state.equipment.forge_job = {"kind": &"general", "slot": &"armor", "turns": 1, "level": 2}
+	state.equipment.forge_jobs.append({"column": 0, "kind": &"general", "slot": &"armor", "turns": 1, "level": 2})
 	var data: Dictionary = JSON.parse_string(JSON.stringify(state.to_save()))
 	var loaded := _state()
 	loaded.load_save(data)
@@ -178,7 +178,7 @@ func test_equipment_is_saved() -> void:
 	check(worn != null and worn.legendary_id == &"y_thien_kiem", "Worn legendary kept")
 	check_eq(loaded.equipment.items.size(), 1, "Storage kept")
 	check(loaded.equipment.found_legendaries.has(&"y_thien_kiem"), "Found legendaries kept")
-	check_eq(loaded.equipment.forge_job.turns, 1, "Forge job kept")
+	check_eq(loaded.equipment.forge_jobs[0].turns, 1, "Forge job kept")
 	data.erase("equipment")
 	var old := _state()
 	old.load_save(data)

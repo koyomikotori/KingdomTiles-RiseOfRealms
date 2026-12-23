@@ -118,10 +118,11 @@ func test_land_on_a_lake_counts_for_nothing() -> void:
 					"%s not on a lake" % id)
 
 
+## The great dike too, partly (M28a).
 func test_only_a_fishing_dock_stands_on_water() -> void:
 	check_eq(buildings[&"fishing_dock"].allowed_terrains, [&"lake"] as Array[StringName], "The dock on lakes")
 	for id in buildings:
-		if id != &"fishing_dock":
+		if id != &"fishing_dock" and id != &"great_dike":
 			check(not buildings[id].allowed_terrains.has(&"lake") and not buildings[id].allowed_terrains.has(&"mountain"),
 					"%s not on lakes or mountains" % id)
 

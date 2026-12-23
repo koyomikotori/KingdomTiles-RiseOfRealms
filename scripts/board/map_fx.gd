@@ -173,6 +173,7 @@ static func building_gains(state: KingdomState) -> Array[Dictionary]:
 			continue
 		var amounts := Economy.production(state.board, state.buildings[cell.building_id], cell)
 		for resource_id: StringName in amounts.keys():
+			amounts[resource_id] = roundi(amounts[resource_id] * state.work_share(cell))
 			if amounts[resource_id] <= 0:
 				amounts.erase(resource_id)
 		if not amounts.is_empty():

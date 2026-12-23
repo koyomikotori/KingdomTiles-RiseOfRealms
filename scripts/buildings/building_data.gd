@@ -5,8 +5,11 @@ extends Resource
 ## The build window's tabs (GDD §8, M12d).
 enum Category { PRODUCTION, MILITARY, ADMIN, WONDER }
 const CATEGORY_NAMES: Array[String] = ["Sản xuất", "Quân sự", "Hành chính", "Kỳ quan"]
-## The wonders (GDD §47e, M21e): the kingdom may have one of them. Invaders never take their land.
+## The wonders (GDD §47e, M21e): the kingdom may have MAX_WONDERS of them, the second costs
+## SECOND_WONDER_COST times as much (M28a). Invaders never take their land.
 const WONDER_IDS: Array[StringName] = [&"great_dike", &"great_wall", &"arsenal", &"grand_temple", &"world_pavilion"]
+const MAX_WONDERS := 2
+const SECOND_WONDER_COST := 2
 
 @export var building_id: StringName
 @export var display_name: String
@@ -16,6 +19,9 @@ const WONDER_IDS: Array[StringName] = [&"great_dike", &"great_wall", &"arsenal",
 @export var cost: Dictionary[StringName, int] = {}
 ## Every covered cell must have one of these terrains. Empty = any terrain.
 @export var allowed_terrains: Array[StringName] = []
+## At least this many covered cells must have this terrain (the great dike: 5 lake cells, M28a).
+@export var needed_terrain: StringName = &""
+@export var needed_cells: int = 0
 ## Maximum number the kingdom may have at castle level 1; each castle level above adds
 ## limit_step (GDD §8, economy v2). 0 = unlimited.
 @export var max_count: int = 0
@@ -31,6 +37,8 @@ const WONDER_IDS: Array[StringName] = [&"great_dike", &"great_wall", &"arsenal",
 @export var color: Color = Color.WHITE
 ## Paid every turn per building. When it cannot be paid, the building's effects pause that turn.
 @export var upkeep: Dictionary[StringName, int] = {}
+## Paid too from level MATERIAL_FROM on, whatever the level (military buildings, M28a).
+@export var rare_upkeep: Dictionary[StringName, int] = {}
 ## Subtracted from the per-turn bandit raid chance (0.04 = 4 percentage points).
 @export var raid_chance_reduction: float = 0.0
 ## Extra army squads the kingdom may have per building of this type.
@@ -113,6 +121,12 @@ const PERCENT_EFFECTS: Array[StringName] = [&"trade_price", &"plunder_protection
 const UPGRADE_EXTRA: Dictionary[StringName, int] = {&"ore": 2, &"hardwood": 2}
 ## Upkeep grows by this much for each level above 1.
 const UPKEEP_PER_LEVEL: Dictionary[StringName, int] = {&"food": 1}
+## Materials (M28a, GDD §54a): each level from MATERIAL_FROM on also takes this much. Everything but
+## food is a material: short of it, buildings of these levels only do WORN_SHARE of their work
+## (KingdomState.buildings_worn) instead of stopping.
+const MATERIAL_FROM := 3
+const MATERIAL_PER_LEVEL: Dictionary[StringName, int] = {&"wood": 2, &"stone": 2}
+const WORN_SHARE := 0.5
 
 
 static func load_all() -> Dictionary[StringName, BuildingData]:
@@ -210,6 +224,11 @@ func upkeep_at(level: int) -> Dictionary[StringName, int]:
 	for resource_id in UPKEEP_PER_LEVEL:
 		if level > 1:
 			result[resource_id] = result.get(resource_id, 0) + UPKEEP_PER_LEVEL[resource_id] * (level - 1)
+	if level >= MATERIAL_FROM:
+		for resource_id in MATERIAL_PER_LEVEL:
+			result[resource_id] = result.get(resource_id, 0) + MATERIAL_PER_LEVEL[resource_id] * (level - MATERIAL_FROM + 1)
+		for resource_id in rare_upkeep:
+			result[resource_id] = result.get(resource_id, 0) + rare_upkeep[resource_id]
 	return result
 
 

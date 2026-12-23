@@ -1954,6 +1954,8 @@ func _income_source_text(entry: Dictionary) -> String:
 			return "Mưu sĩ Nội chính (giảm phí nuôi)"
 		&"admin_yield":
 			return "Mưu sĩ Nội chính (thêm sản lượng)"
+		&"worn":
+			return "Thiếu vật liệu tu bổ công trình"
 		&"granary":
 			return "Kho lương (giảm lương thực nuôi quân)"
 		&"magistrate":
