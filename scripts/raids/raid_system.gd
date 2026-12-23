@@ -18,10 +18,7 @@ static func get_raid_chance(state: KingdomState, raid: RaidData) -> float:
 	var grown := raid.base_chance + raid.chance_per_ten_turns * floori(state.turn / 10.0)
 	# The cap only limits the growth: a base chance above it stays as it is.
 	var chance := maxf(raid.base_chance, minf(raid.max_chance, grown))
-	if state.buildings_supplied:
-		for building_id in state.buildings:
-			var building := state.buildings[building_id]
-			chance -= building.raid_chance_reduction * state.board.count_buildings(building_id)
+	chance -= state.building_effect(&"raid_chance")
 	return state.raid_pressure.apply(maxf(0.0, chance)) * (1.0 + state.policies.value(&"unrest"))
 
 

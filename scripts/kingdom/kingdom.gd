@@ -218,6 +218,7 @@ func _ready() -> void:
 	board_view.team_color = state.player_color
 	state.hand.changed.connect(_rebuild_piece_cards)
 	state.stockpile.changed.connect(_queue_economy_refresh)
+	state.jobs.changed.connect(_queue_economy_refresh)
 	state.army.changed.connect(_queue_economy_refresh)
 	state.diplomacy.changed.connect(_queue_economy_refresh)
 	state.board.resized.connect(func(_shift: Vector2i) -> void:
@@ -456,7 +457,8 @@ func _moving_building() -> BuildingData:
 
 
 func _moving_name() -> String:
-	return _moving_building().name_at(state.board.get_building_level(_moving_from))
+	return _moving_building().name_at(state.board.get_building_level(_moving_from),
+			state.board.get_building_path(_moving_from))
 
 
 func _move_building_to(coord: Vector2i) -> void:
@@ -1936,6 +1938,7 @@ func _refresh_economy() -> void:
 	officers_panel.refresh(state)
 	board_view.castle_level = state.castle_level
 	board_view.castle_turns = state.castle_turns
+	board_view.waiting = state.jobs.waiting(state)
 
 
 func _income_source_text(entry: Dictionary) -> String:
@@ -1954,6 +1957,8 @@ func _income_source_text(entry: Dictionary) -> String:
 			return "Mưu sĩ Nội chính (giảm phí nuôi)"
 		&"admin_yield":
 			return "Mưu sĩ Nội chính (thêm sản lượng)"
+		&"worn":
+			return "Thiếu vật liệu tu bổ công trình"
 		&"granary":
 			return "Kho lương (giảm lương thực nuôi quân)"
 		&"magistrate":
@@ -1968,6 +1973,8 @@ func _income_source_text(entry: Dictionary) -> String:
 			return "Kỹ thuật (sản lượng)"
 		&"research_upkeep":
 			return "Kỹ thuật (giảm lương thực nuôi quân)"
+		&"rite_yield":
+			return "Lễ cầu mùa (sản lượng)"
 		&"wonder_yield":
 			return "Kỳ quan (sản lượng)"
 		&"people_yield":
@@ -2019,7 +2026,7 @@ func _describe_cell(cell: CellData) -> String:
 		building = "Thành chính" + (" (đang nâng cấp, còn %d lượt)" % state.castle_turns if state.castle_turns > 0 else "")
 	elif cell.has_building():
 		var data: BuildingData = _buildings.get(cell.building_id)
-		building = data.name_at(cell.building_level) if data != null else String(cell.building_id)
+		building = data.name_at(cell.building_level, cell.building_path) if data != null else String(cell.building_id)
 		if cell.is_constructing():
 			building += " (%s, còn %d lượt)" % ["đang nâng cấp" if cell.building_upgrading else "đang xây", cell.building_turns]
 		elif cell.disabled_turns > 0:

@@ -259,14 +259,17 @@ Chi tiết ở GDD §53.
 | M27a | Con tin và cống nạp hai chiều: gia tộc yếu có thể gửi tướng làm con tin thay hàng cống; gia tộc mạnh đòi ta nộp cống, gửi con tin họ chỉ định, hoặc khước từ | đã merge (PR #101) |
 | M27b | Chiến công của bộ + đặc tính đơn vị lão luyện | đã merge (PR #102) |
 | M27c | Thời tiết đổi giữa trận + màn ăn mừng sau trận lớn | đã merge (PR #103) |
-| M27d | Hội đồng chư hầu ở Thiên hạ, có chư hầu sớm | đã làm (GDD §53d) |
+| M27d | Hội đồng chư hầu ở Thiên hạ, có chư hầu sớm | đã merge (PR #104) |
 | M27e | Sự kiện thiên hạ lớn | |
 | M27f | Bộ trang bị | |
 | M27g | Ngày đêm + lễ hội | |
 
-## Ý của người chơi (23/12/2026), chưa bàn chi tiết, chưa xếp thứ tự
+## Đợt 12 (23/12/2026): Công trình có đất diễn
 
-- **Cutscene kiểu Kairosoft:** màn diễn ngắn cho hội đồng chư hầu, các sự kiện quan trọng và lúc xây xong kỳ quan.
-- **Lò rèn nhiều ô:** cửa sổ có 3 cột chọn món để rèn; cấp 1 / 2 / 3 rèn cùng lúc 1 / 2 / 3 món, để lò rèn không thua chợ đen.
-- **Công trình phụ có vai trò riêng**, không chỉ cộng chỉ số.
-- **Kỳ quan kén đất:** một vài kỳ quan phải xây trên một loại đất nhất định, không nhất thiết là cỏ.
+Chi tiết ở GDD §54. Làm trước M27e.
+
+| Milestone | Nội dung | Ghi chú |
+|---|---|---|
+| M28a | Duy trì tốn gỗ, đá từ cấp 3; lò rèn 3 cột và ghép 3 món; kỳ quan kén đất, xây được hai | đã làm (GDD §54a–c) |
+| M28b | Việc để giao (Y quán, Chùa, Học quán, Quan phủ); hướng từ cấp 3 (Chợ, Kho lương, Trạm lính canh, Doanh trại); viền nhấp nháy báo công trình rảnh | đã làm (GDD §54d) |
+| M28c | Cutscene kiểu Kairosoft: hội đồng chư hầu, sự kiện quan trọng, xây xong kỳ quan | cần bàn |

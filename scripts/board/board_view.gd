@@ -58,12 +58,26 @@ const GHOST_INVALID_COLOR := Color(1.0, 0.3, 0.3)
 const UPGRADING_ALPHA := 0.6
 ## Buildings put out of work by a war event (M16b) are drawn grayed, with their turns left.
 const DISABLED_TINT := Color(0.5, 0.5, 0.5)
+## The soft outline of a building waiting for the player (BuildingJobs.waiting, M28b).
+const PATH_COLOR := Color(1.0, 0.85, 0.3)
+const JOB_COLOR := Color(0.55, 0.95, 1.0)
+const WAITING_WIDTH := 2.0
+const WAITING_PERIOD := 1.8
+const WAITING_SHADER := "shader_type canvas_item; uniform float strength = 1.0; varying vec4 tint; void vertex() { tint = COLOR; } void fragment() { COLOR = vec4(tint.rgb, texture(TEXTURE, UV).a * strength); }"
 ## Turns left on the castle's upgrade (KingdomState.castle_turns), set by the kingdom scene.
 var castle_turns := 0:
 	set(value):
 		if castle_turns != value:
 			castle_turns = value
 			queue_redraw()
+
+## Origins of the buildings to light up (true: a path to choose, false: a job to do), set by the
+## kingdom scene.
+var waiting: Dictionary[Vector2i, bool] = {}:
+	set(value):
+		if waiting != value:
+			waiting = value
+			_glow.queue_redraw()
 
 ## The cell whose information is shown (clicked with nothing selected), or OFF_BOARD.
 var selected_cell := OFF_BOARD:
@@ -113,6 +127,9 @@ var _anim_frame := 0
 var _anim_time := 0.0
 ## Level and turns badges are drawn on this child, above the walkers (MapLifeView, z_index 0).
 var _badges := Node2D.new()
+## Outlines of `waiting`, just behind the buildings; pulses through its shader, without redrawing.
+var _glow := Node2D.new()
+var _glow_time := 0.0
 ## Land still dropping into place (MapFxView, M22a): drawn bare until it lands.
 var _falling: Array[Vector2i] = []
 ## Buildings hopping for joy: origin -> seconds so far.
@@ -128,6 +145,13 @@ func _ready() -> void:
 	_ground.show_behind_parent = true
 	_ground.draw.connect(_draw_ground)
 	add_child(_ground)
+	var outline := ShaderMaterial.new()
+	outline.shader = Shader.new()
+	outline.shader.code = WAITING_SHADER
+	_glow.material = outline
+	_glow.show_behind_parent = true
+	_glow.draw.connect(_draw_waiting)
+	add_child(_glow)
 	_badges.z_index = 1
 	_badges.draw.connect(_draw_level_badges)
 	add_child(_badges)
@@ -146,6 +170,7 @@ func setup(board: BoardData, terrains: Dictionary[StringName, TerrainData],
 ## Redraws the ground layer too (the land changed).
 func redraw_all() -> void:
 	_ground.queue_redraw()
+	_glow.queue_redraw()
 	queue_redraw()
 
 
@@ -175,6 +200,10 @@ func _process(delta: float) -> void:
 			if _pops[origin] >= POP_TIME:
 				_pops.erase(origin)
 		queue_redraw()
+	if not waiting.is_empty():
+		_glow_time += delta
+		_glow.material.set_shader_parameter(&"strength",
+				0.55 + 0.45 * sin(_glow_time * TAU / WAITING_PERIOD) if animate else 1.0)
 	if not animate or _board == null:
 		return
 	_anim_time += delta
@@ -568,6 +597,25 @@ func _draw_buildings() -> void:
 			draw_rect(bounds.grow(-8), building.color if building != null else Color.WHITE)
 		if turns > 0:
 			_draw_scaffold(cell.building_origin, cells)
+
+
+## The pictures of the waiting buildings in one plain color, shifted every way: what shows past the
+## building itself is its outline.
+func _draw_waiting() -> void:
+	if _board == null:
+		return
+	for origin in waiting:
+		var cell := _board.get_cell(origin)
+		var building: BuildingData = _buildings.get(cell.building_id) if cell != null else null
+		var texture := GameArt.building(building.sprite_at(cell.building_level)) if building != null else null
+		if texture == null:
+			continue
+		var rect := art_rect(origin, building.size, texture.get_size())
+		for y in range(-1, 2):
+			for x in range(-1, 2):
+				if x != 0 or y != 0:
+					_glow.draw_texture_rect(texture, Rect2(rect.position + Vector2(x, y) * WAITING_WIDTH, rect.size),
+							false, PATH_COLOR if waiting[origin] else JOB_COLOR)
 
 
 ## Frame `frame` of a strip of GameArt.BUILDING_ANIM_FRAMES frames, stretched over `rect`.

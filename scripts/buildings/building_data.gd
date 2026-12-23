@@ -5,8 +5,11 @@ extends Resource
 ## The build window's tabs (GDD §8, M12d).
 enum Category { PRODUCTION, MILITARY, ADMIN, WONDER }
 const CATEGORY_NAMES: Array[String] = ["Sản xuất", "Quân sự", "Hành chính", "Kỳ quan"]
-## The wonders (GDD §47e, M21e): the kingdom may have one of them. Invaders never take their land.
+## The wonders (GDD §47e, M21e): the kingdom may have MAX_WONDERS of them, the second costs
+## SECOND_WONDER_COST times as much (M28a). Invaders never take their land.
 const WONDER_IDS: Array[StringName] = [&"great_dike", &"great_wall", &"arsenal", &"grand_temple", &"world_pavilion"]
+const MAX_WONDERS := 2
+const SECOND_WONDER_COST := 2
 
 @export var building_id: StringName
 @export var display_name: String
@@ -16,6 +19,9 @@ const WONDER_IDS: Array[StringName] = [&"great_dike", &"great_wall", &"arsenal",
 @export var cost: Dictionary[StringName, int] = {}
 ## Every covered cell must have one of these terrains. Empty = any terrain.
 @export var allowed_terrains: Array[StringName] = []
+## At least this many covered cells must have this terrain (the great dike: 5 lake cells, M28a).
+@export var needed_terrain: StringName = &""
+@export var needed_cells: int = 0
 ## Maximum number the kingdom may have at castle level 1; each castle level above adds
 ## limit_step (GDD §8, economy v2). 0 = unlimited.
 @export var max_count: int = 0
@@ -31,8 +37,8 @@ const WONDER_IDS: Array[StringName] = [&"great_dike", &"great_wall", &"arsenal",
 @export var color: Color = Color.WHITE
 ## Paid every turn per building. When it cannot be paid, the building's effects pause that turn.
 @export var upkeep: Dictionary[StringName, int] = {}
-## Subtracted from the per-turn bandit raid chance (0.04 = 4 percentage points).
-@export var raid_chance_reduction: float = 0.0
+## Paid too from level MATERIAL_FROM on, whatever the level (military buildings, M28a).
+@export var rare_upkeep: Dictionary[StringName, int] = {}
 ## Extra army squads the kingdom may have per building of this type.
 @export var squad_capacity: int = 0
 ## Squads below full strength regain soldiers each turn while the kingdom has this building.
@@ -44,12 +50,16 @@ const WONDER_IDS: Array[StringName] = [&"great_dike", &"great_wall", &"arsenal",
 ## building whose upkeep is paid (KingdomState.building_effect): `effects` once per building,
 ## `level_effects` times its level. Ids: trade_capacity, trade_price, plunder_protection,
 ## food_upkeep_cut, production_bonus, officer_xp, wound_healing, commander_survival, retreat_keep,
-## army_morale (M16f).
+## army_morale (M16f), raid_chance (percentage points off the bandits' chance to come).
 @export var effects: Dictionary[StringName, float] = {}
 @export var level_effects: Dictionary[StringName, float] = {}
 ## Effects that do not grow evenly (the temple, M16f): effect id -> one amount per level
 ## (index 0 = level 1), added on top of `effects` and `level_effects`.
 @export var level_table_effects: Dictionary[StringName, Array] = {}
+## Two ways a building there can be several of may go from PATH_LEVEL on (GDD §54d, M28b), chosen
+## once for each: the name it then goes by, and the effects it adds.
+@export var path_names: Array[String] = []
+@export var path_effects: Array[Dictionary] = []
 ## Fields (GDD §8 M14d): the basic resource a production building also takes from every owned,
 ## empty neighbor cell of its allowed terrain (Economy.FIELD_YIELD each, doubled on a key cell);
 ## its own cell makes Economy.OWN_CELL_PENALTY less of it. Empty = no fields.
@@ -84,6 +94,8 @@ const WONDER_IDS: Array[StringName] = [&"great_dike", &"great_wall", &"arsenal",
 @export var castle_level_gap: int = 0
 
 
+const PATH_LEVEL := 3
+
 ## How each administrative effect reads in the building window (`%d` = the amount, percentages ×100).
 const EFFECT_TEXTS: Dictionary[StringName, String] = {
 	&"trade_capacity": "đổi thêm %d giá trị hàng với mỗi gia tộc mỗi lượt",
@@ -103,16 +115,31 @@ const EFFECT_TEXTS: Dictionary[StringName, String] = {
 	&"replenish": "hồi quân +%d%%",
 	&"relation": "quan hệ với mọi thế lực +%d",
 	&"trade": "giao thương, chợ đen lợi %d%%",
+	&"raid_chance": "giảm %d%% khả năng bị cướp",
+	&"raid_size": "quân cướp ít hơn %d%%",
+	&"order": "+%d lòng dân",
+	&"growth": "dân sinh nhanh hơn %d%%",
+	&"reserve_training": "luyện thêm %d lính dự bị mỗi lượt",
+	&"reserve_cap": "kho dự bị +%d",
+	&"drill": "huấn luyện lính nhanh hơn %d%%",
+	&"market_visits": "chợ đen ghé sớm hơn %d lượt",
+	&"market_discount": "chợ đen bán rẻ hơn %d%%",
 }
 const PERCENT_EFFECTS: Array[StringName] = [&"trade_price", &"plunder_protection", &"food_upkeep_cut",
 		&"production_bonus", &"commander_survival", &"retreat_keep", &"farm", &"guard",
-		&"attack", &"replenish", &"trade"]
+		&"attack", &"replenish", &"trade", &"raid_chance", &"raid_size", &"growth", &"drill", &"market_discount"]
 
 
 ## Upgrade cost: to level N, N × the build cost; from level 3 also (N − 2) × each UPGRADE_EXTRA.
 const UPGRADE_EXTRA: Dictionary[StringName, int] = {&"ore": 2, &"hardwood": 2}
 ## Upkeep grows by this much for each level above 1.
 const UPKEEP_PER_LEVEL: Dictionary[StringName, int] = {&"food": 1}
+## Materials (M28a, GDD §54a): each level from MATERIAL_FROM on also takes this much. Everything but
+## food is a material: short of it, buildings of these levels only do WORN_SHARE of their work
+## (KingdomState.buildings_worn) instead of stopping.
+const MATERIAL_FROM := 3
+const MATERIAL_PER_LEVEL: Dictionary[StringName, int] = {&"wood": 2, &"stone": 2}
+const WORN_SHARE := 0.5
 
 
 static func load_all() -> Dictionary[StringName, BuildingData]:
@@ -131,14 +158,8 @@ func effect_lines(level: int) -> Array[String]:
 	var parts: Array[String] = []
 	for effect_id in EFFECT_TEXTS:
 		var amount := effect_at(effect_id, level)
-		if amount == 0.0:
-			continue
-		var text := EFFECT_TEXTS[effect_id]
-		if text.contains("%d"):
-			text = text % roundi(amount * (100.0 if PERCENT_EFFECTS.has(effect_id) else 1.0))
-		elif text.contains("%s"):  # halves allowed (the temple's morale)
-			text = text % (str(roundi(amount)) if is_equal_approx(amount, roundf(amount)) else "%.1f" % amount)
-		parts.append(text)
+		if amount != 0.0:
+			parts.append(_effect_text(effect_id, amount))
 	if people_at(level) > 0:
 		parts.append("Chỗ ở cho %d dân" % people_at(level))
 	if building_id in Population.CARE_BUILDINGS:
@@ -146,6 +167,32 @@ func effect_lines(level: int) -> Array[String]:
 	elif building_id == Population.WATCHTOWER:
 		parts.append("+%d lòng dân" % Population.WATCH_ORDER)
 	return parts
+
+
+static func _effect_text(effect_id: StringName, amount: float) -> String:
+	var text := EFFECT_TEXTS[effect_id]
+	if text.contains("%d"):
+		return text % roundi(amount * (100.0 if PERCENT_EFFECTS.has(effect_id) else 1.0))
+	if text.contains("%s"):  # halves allowed (the temple's morale)
+		return text % (str(roundi(amount)) if is_equal_approx(amount, roundf(amount)) else "%.1f" % amount)
+	return text
+
+
+func has_paths() -> bool:
+	return not path_names.is_empty()
+
+
+## What way `path` (1 or 2) adds to an effect.
+func path_effect(effect_id: StringName, path: int) -> float:
+	return float(path_effects[path - 1].get(effect_id, 0.0)) if path > 0 and path <= path_effects.size() else 0.0
+
+
+func path_lines(path: int) -> Array[String]:
+	var lines: Array[String] = []
+	for effect_id in EFFECT_TEXTS:
+		if path_effect(effect_id, path) != 0.0:
+			lines.append(_effect_text(effect_id, path_effect(effect_id, path)))
+	return lines
 
 
 ## One building's amount of an effect at `level` (GDD §8 M14e, tables M16f).
@@ -161,7 +208,9 @@ func is_grown(level: int) -> bool:
 	return grown_level > 0 and level >= grown_level
 
 
-func name_at(level: int) -> String:
+func name_at(level: int, path: int = 0) -> String:
+	if path > 0 and path <= path_names.size():
+		return path_names[path - 1]
 	return grown_name if is_grown(level) else display_name
 
 
@@ -210,6 +259,11 @@ func upkeep_at(level: int) -> Dictionary[StringName, int]:
 	for resource_id in UPKEEP_PER_LEVEL:
 		if level > 1:
 			result[resource_id] = result.get(resource_id, 0) + UPKEEP_PER_LEVEL[resource_id] * (level - 1)
+	if level >= MATERIAL_FROM:
+		for resource_id in MATERIAL_PER_LEVEL:
+			result[resource_id] = result.get(resource_id, 0) + MATERIAL_PER_LEVEL[resource_id] * (level - MATERIAL_FROM + 1)
+		for resource_id in rare_upkeep:
+			result[resource_id] = result.get(resource_id, 0) + rare_upkeep[resource_id]
 	return result
 
 

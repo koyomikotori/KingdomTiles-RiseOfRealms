@@ -34,6 +34,11 @@ const POLICY_TAB := "Quốc sách"
 const PRISON_TAB := "Ngục"
 const PRISON_BUTTON_SIZE := Vector2(124, 40)
 const RESEARCH_TAB := "Nghiên cứu"
+## What a one-of-a-kind building can be told to do (BuildingJobs, M28b), by building.
+const JOB_TABS: Dictionary[StringName, String] = {BuildingJobs.INFIRMARY: "Chữa gấp", BuildingJobs.TEMPLE: "Làm lễ",
+		BuildingJobs.MAGISTRATE: "Xử án", BuildingJobs.ACADEMY: "Giảng tập"}
+## The two ways a building may go from level 3 on, until one is chosen.
+const PATH_TAB := "Chọn hướng"
 
 var _state: KingdomState
 var _origin: Vector2i
@@ -54,10 +59,13 @@ var _prison_box: VBoxContainer
 var _policy_box: VBoxContainer
 ## The Học quán's techniques (GDD §47e, M21e).
 var _research_box: VBoxContainer
+var _job_box: VBoxContainer
+var _path_box: VBoxContainer
 ## The forge's "Rèn" tab (GDD §8 "Trang bị", M12e) and what it is set to make.
 var _forge_box: VBoxContainer
-var _forge_kind: StringName = &"general"
-var _forge_slot: StringName = &"weapon"
+## What each column is set to make: {"kind", "slot"}.
+var _forge_picks: Array[Dictionary] = [{"kind": &"general", "slot": &"weapon"}, {"kind": &"general", "slot": &"armor"},
+		{"kind": &"general", "slot": &"accessory"}]
 
 
 ## `start_tab` names the tab to show first ("" = the first one).
@@ -95,6 +103,14 @@ func open(state: KingdomState, origin: Vector2i, start_tab: String = "") -> void
 		_research_box = _tab_box(RESEARCH_TAB)
 		_tabs.current_tab = _tabs.get_tab_count() - 1
 		state.research.changed.connect(_refresh)
+	if JOB_TABS.has(cell.building_id):
+		_job_box = _tab_box(JOB_TABS[cell.building_id])
+		if cell.building_id != Research.ACADEMY_ID:
+			_tabs.current_tab = _tabs.get_tab_count() - 1
+		state.jobs.changed.connect(_refresh)
+	if state.can_choose_path(origin):
+		_path_box = _tab_box(PATH_TAB)
+		_tabs.current_tab = _tabs.get_tab_count() - 1
 	if _is_castle:
 		_recruit_box = _tab_box("Chiêu hiền")
 		state.generals.changed.connect(_refresh)
@@ -180,7 +196,7 @@ func _title() -> String:
 
 ## What it is called at its present level.
 func _name() -> String:
-	return _building.name_at(_state.board.get_building_level(_origin))
+	return _building.name_at(_state.board.get_building_level(_origin), _state.board.get_building_path(_origin))
 
 
 ## A tab page that scrolls inside the fixed area (long lists: three advisors with their stratagems).
@@ -246,6 +262,10 @@ func _refresh() -> void:
 			_refresh_forge()
 		if _research_box != null:
 			_refresh_research()
+		if _job_box != null:
+			_refresh_job()
+		if _path_box != null:
+			_refresh_paths()
 		return
 	_refresh_generals()
 	_refresh_policies()
@@ -276,7 +296,7 @@ func _fill_building_effects(view: RequirementView, cell: CellData, level: int, n
 				waiting += 1
 	var has_effects := not produced.is_empty() or _building.replenish_per_level > 0.0 or not effects.is_empty() \
 			or (_building.enables_replenishment and level > 1) \
-			or not unlocked.is_empty() or waiting > 0
+			or not unlocked.is_empty() or waiting > 0 or _building.building_id == KingdomState.FORGE_ID
 	if has_effects:
 		view.header("Cấp %d nhận được" % level if next else "Tác dụng")
 	if next and level == _building.grown_level:
@@ -306,11 +326,20 @@ func _fill_building_effects(view: RequirementView, cell: CellData, level: int, n
 			view.gain("Huấn luyện lính lên tới %s" % Experience.SQUAD_LEVEL_NAMES.back())
 	for effect in effects:
 		view.gain(effect)
+	for line in _building.path_lines(cell.building_path) if not next else ([] as Array[String]):
+		view.gain("%s: %s" % [_name(), line])
+	if next and level == BuildingData.PATH_LEVEL and _building.has_paths():
+		view.gain("Chọn hướng: %s hoặc %s" % [_building.path_names[0], _building.path_names[1]])
+	if _building.building_id == KingdomState.FORGE_ID:
+		view.gain("Rèn cùng lúc %d món" % Equipment.forge_columns(level))
+		view.gain(_forge_odds_text(level))
 	view.units("Mở tuyển:", unlocked)
 	if waiting > 0:
 		view.note("+%d loại lính khác khi có thêm công trình quân sự." % waiting)
 	if has_effects and stopped:
 		view.requirement("Đang ngừng vì thiếu phí duy trì", false)
+	elif has_effects and not next and _state.buildings_worn and level >= BuildingData.MATERIAL_FROM:
+		view.requirement("Chỉ còn nửa tác dụng vì thiếu vật liệu duy trì", false)
 	var upkeep := _building.upkeep_at(level)
 	if not upkeep.is_empty():
 		view.header("Phí duy trì")
@@ -492,38 +521,39 @@ func _ask_custom(question: String, on_confirm: Callable, fill: Callable = Callab
 
 # --- Forge -------------------------------------------------------------------------------
 
-## Who and which slot to forge for, the cost and odds at this forge level, the job in progress.
-## Opens the Rèn tab set to make `kind`'s `slot` (from an officer's Trang bị tab, M14h).
-## While the forge is being built or upgraded the window only shows the construction view.
+## Opens the Rèn tab with its first free column set to make `kind`'s `slot` (from an officer's
+## Trang bị tab, M14h). While the forge is being built or upgraded the window only shows the
+## construction view.
 func preset_forge(kind: StringName, slot: StringName) -> void:
-	_forge_kind = kind
-	_forge_slot = slot
+	var column := maxi(0, _state.equipment.free_column(_state.forge_level()))
+	_forge_picks[column] = {"kind": kind, "slot": slot}
 	if _forge_box == null:
 		return
 	_refresh()
 
 
+## Three columns side by side (M28a): each makes a new item or merges three; under them the cost and
+## odds they share.
 func _refresh_forge() -> void:
 	for child in _forge_box.get_children():
 		_forge_box.remove_child(child)
 		child.queue_free()
 	var equipment := _state.equipment
 	var level := _state.forge_level()
-	if not equipment.forge_job.is_empty():
-		_show_forge_job(equipment.forge_job)
-		return
-	var kinds := _row([_label("Rèn cho:", 14, false)])
-	for kind in Item.KINDS:
-		kinds.add_child(_choice_button("Tướng" if kind == &"general" else "Mưu sĩ", _forge_kind == kind, func() -> void:
-			_forge_kind = kind
-			_refresh_forge()))
-	_forge_box.add_child(kinds)
-	var slots := _row([_label("Món:", 14, false)])
-	for slot in Item.SLOTS:
-		slots.add_child(_choice_button(_forge_slot_name(_forge_kind, slot), _forge_slot == slot, func() -> void:
-			_forge_slot = slot
-			_refresh_forge()))
-	_forge_box.add_child(slots)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 8)
+	_forge_box.add_child(columns)
+	for column in Equipment.MAX_COLUMNS:
+		columns.add_child(_forge_column(column, level))
+	var view := RequirementView.new()
+	_forge_box.add_child(view)
+	view.requirement("Kho đồ còn chỗ (%d/%d món)" % [equipment.items.size() + equipment.forge_jobs.size(),
+			Equipment.MAX_STORAGE], equipment.has_room())
+	view.costs(Equipment.forge_cost(level), _state.stockpile, "Mỗi món rèn mới:")
+	view.gain(_forge_odds_text(level))
+
+
+func _forge_odds_text(level: int) -> String:
 	var odds := Equipment.forge_odds(level)
 	var total := 0
 	for weight: int in odds:
@@ -531,54 +561,163 @@ func _refresh_forge() -> void:
 	var parts: Array[String] = []
 	for rarity in odds.size():
 		parts.append("%s %d%%" % [Item.RARITY_NAMES[rarity], roundi(100.0 * odds[rarity] / total)])
-	var view := RequirementView.new()
-	_forge_box.add_child(view)
-	var result := equipment.check_forge(_state.stockpile, level)
-	view.header("Yêu cầu")
-	view.requirement("Kho đồ còn chỗ (%d/%d món)" % [equipment.items.size(), Equipment.MAX_STORAGE],
-			equipment.has_room())
-	view.header("Chi phí")
-	view.costs(Equipment.forge_cost(level), _state.stockpile)
-	view.line(&"time", "%d lượt" % Equipment.FORGE_TURNS)
-	view.header("Nhận được")
-	view.gain("1 món ngẫu nhiên: %s" % ", ".join(parts))
-	view.note("Nâng cấp xưởng để dễ ra đồ hiếm; Huyền thoại chỉ có từ chiến lợi phẩm và sự kiện.")
-	var forge_text := "Rèn %s cho %s?" % [_forge_slot_name(_forge_kind, _forge_slot).to_lower(),
-			"tướng" if _forge_kind == &"general" else "mưu sĩ"]
-	var start := _button("Rèn", _ask_custom.bind(forge_text, func() -> void:
-		var started := _state.start_forge(_forge_kind, _forge_slot)
-		if started == Equipment.Result.OK:
-			set_status("Bắt đầu rèn, xong sau %d lượt." % Equipment.FORGE_TURNS)
-			Sfx.play(&"forge")
-		else:
-			set_status(Equipment.describe(started), false),
+	return "1 món ngẫu nhiên: %s" % ", ".join(parts)
+
+
+func _forge_column(column: int, level: int) -> Control:
+	var equipment := _state.equipment
+	var card := PanelContainer.new()
+	card.theme_type_variation = &"InsetPanel"
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.custom_minimum_size = Vector2(150, 262)
+	var margin := MarginContainer.new()
+	for side in ["left", "top", "right", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 8)
+	card.add_child(margin)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	margin.add_child(box)
+	var job := equipment.job_in(column)
+	if not job.is_empty():
+		_show_forge_job(box, job)
+		return card
+	if column >= Equipment.forge_columns(level):
+		var empty := ItemIcon.new()
+		empty.setup(null, 3)
+		empty.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(empty)
+		box.add_child(_centered("Mở ở xưởng cấp %d" % (column + 1), UiPalette.MUTED))
+		return card
+	# Who it is for, then which item (pictures), then the two things the column can do, apart.
+	var pick := _forge_picks[column]
+	var kinds := HBoxContainer.new()
+	kinds.add_theme_constant_override("separation", 0)
+	box.add_child(kinds)
+	for kind in Item.KINDS:
+		kinds.add_child(_forge_choice("Tướng" if kind == &"general" else "Mưu sĩ", pick.kind == kind, func() -> void:
+			pick.kind = kind
+			_refresh_forge()))
+	box.add_child(_gap(4))
+	var slots := HBoxContainer.new()
+	slots.alignment = BoxContainer.ALIGNMENT_CENTER
+	slots.add_theme_constant_override("separation", 6)
+	box.add_child(slots)
+	for slot in Item.SLOTS:
+		slots.add_child(_forge_slot_button(pick, slot))
+	box.add_child(_centered(_forge_slot_name(pick.kind, pick.slot), UiPalette.HEADER))
+	var start := _button("Rèn", _ask_forge.bind(column, level))
+	start.custom_minimum_size = Vector2(0, 42)
+	start.disabled = equipment.check_forge(_state.stockpile, level, column) != Equipment.Result.OK
+	box.add_child(start)
+	var rest := _gap(8)
+	rest.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(rest)
+	box.add_child(HSeparator.new())
+	var merge := _button("Ghép", _open_merge.bind(column))
+	merge.custom_minimum_size = Vector2(96, 34)
+	merge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	merge.disabled = equipment.is_merging()
+	box.add_child(merge)
+	return card
+
+
+## One of the three items to pick, as its picture; the chosen one is lit.
+func _forge_slot_button(pick: Dictionary, slot: StringName) -> Button:
+	var button := Button.new()
+	button.toggle_mode = true
+	button.button_pressed = pick.slot == slot
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(46, 46)
+	button.tooltip_text = _forge_slot_name(pick.kind, slot)
+	var icon := TextureRect.new()
+	icon.texture = GameArt.item_icon(_forge_icon(pick.kind, slot))
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 7)
+	icon.modulate = Color.WHITE if pick.slot == slot else Color(1, 1, 1, 0.55)
+	button.add_child(icon)
+	button.pressed.connect(func() -> void:
+		pick.slot = slot
+		_refresh_forge())
+	return button
+
+
+## A general's weapon type is rolled when it is finished: a sword stands for it.
+func _forge_icon(kind: StringName, slot: StringName) -> StringName:
+	return &"kiem" if kind == &"general" and slot == &"weapon" else StringName("%s_%s" % [kind, slot])
+
+
+func _gap(height: float) -> Control:
+	var gap := Control.new()
+	gap.custom_minimum_size.y = height
+	return gap
+
+
+func _ask_forge(column: int, level: int) -> void:
+	var pick := _forge_picks[column]
+	var question := "Rèn %s cho %s?" % [_forge_slot_name(pick.kind, pick.slot).to_lower(),
+			"tướng" if pick.kind == &"general" else "mưu sĩ"]
+	_ask_custom(question, func() -> void:
+		var started := _state.start_forge(pick.kind, pick.slot, column)
+		_forge_started(started),
 		func(view: RequirementView) -> void:
 			view.costs(Equipment.forge_cost(level), _state.stockpile, "Chi phí:")
 			view.line(&"time", "Xong sau %d lượt" % Equipment.FORGE_TURNS)
-			view.gain("1 món ngẫu nhiên: %s" % ", ".join(parts)), "Rèn đồ", "Rèn"))
-	start.custom_minimum_size = Vector2(140, 40)
-	start.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	start.disabled = result != Equipment.Result.OK
-	_forge_box.add_child(start)
-	if result != Equipment.Result.OK and result != Equipment.Result.CANNOT_AFFORD and result != Equipment.Result.FULL:
-		var reason := _label(Equipment.describe(result), 13)
-		reason.add_theme_color_override("font_color", WARNING_COLOR)
-		_forge_box.add_child(reason)
+			view.gain(_forge_odds_text(level)), "Rèn đồ", "Rèn")
 
 
-## The job in progress: what is being made, for whom, when it is ready and the odds it was rolled with.
-func _show_forge_job(job: Dictionary) -> void:
-	var icon := ItemIcon.new()
-	# A general's weapon type is rolled when it is finished: show a sword meanwhile.
-	icon.setup_type(&"kiem" if job.kind == &"general" and job.slot == &"weapon" else StringName("%s_%s" % [job.kind, job.slot]), 3)
-	var column := VBoxContainer.new()
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_child(_label("Đang rèn: %s cho %s" % [_forge_slot_name(job.kind, job.slot),
-			"tướng" if job.kind == &"general" else "mưu sĩ"], 16))
-	column.add_child(_label("Xong sau %d lượt (lượt %d). Độ hiếm biết khi rèn xong; món mới vào kho đồ." % [job.turns,
-			_state.turn + job.turns], 14))
-	_forge_box.add_child(_row([icon, column]))
-	_forge_box.add_child(_label("Mỗi lúc chỉ rèn được 1 món; chọn món tiếp theo khi món này xong.", 13))
+func _forge_started(result: Equipment.Result) -> void:
+	if result == Equipment.Result.OK:
+		set_status("Bắt đầu rèn, xong sau %d lượt." % Equipment.FORGE_TURNS)
+		Sfx.play(&"forge")
+		_refresh_forge()
+	else:
+		set_status(Equipment.describe(result), false)
+
+
+func _open_merge(column: int) -> void:
+	var window := ForgeMergeWindow.new()
+	add_child(window)
+	window.open(_state)
+	window.chosen.connect(func(items: Array[Item]) -> void:
+		_forge_started(_state.equipment.start_merge(_state.forge_level(), items, column)))
+
+
+## The job in progress in one column: what is being made, for whom, and when it is ready.
+func _show_forge_job(box: VBoxContainer, job: Dictionary) -> void:
+	if job.has("items"):
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		for item: Item in job.items:
+			var part := ItemIcon.new()
+			part.setup(item, 2)
+			row.add_child(part)
+		box.add_child(row)
+		box.add_child(_centered("Đang ghép 1 món %s" % Item.RARITY_NAMES[Equipment.merged_rarity(job.items[0].rarity)]))
+	else:
+		var icon := ItemIcon.new()
+		icon.setup_type(_forge_icon(job.kind, job.slot), 3)
+		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(icon)
+		box.add_child(_centered("Đang rèn %s cho %s" % [_forge_slot_name(job.kind, job.slot).to_lower(),
+				"tướng" if job.kind == &"general" else "mưu sĩ"]))
+	box.add_child(_centered("Còn %d lượt" % job.turns, UiPalette.HEADER))
+
+
+func _centered(text: String, color: Color = UiPalette.TEXT) -> Label:
+	var label := _label(text, 14)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_color_override("font_color", color)
+	return label
+
+
+func _forge_choice(text: String, chosen: bool, on_pressed: Callable) -> Button:
+	var button := _choice_button(text, chosen, on_pressed)
+	button.custom_minimum_size = Vector2(0, 34)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return button
 
 
 ## "Vũ khí (đao, thương…)" for generals, "Quạt / Bút" … for advisors.
@@ -594,6 +733,178 @@ func _choice_button(text: String, chosen: bool, on_pressed: Callable) -> Button:
 	button.button_pressed = chosen
 	button.custom_minimum_size = Vector2(110, 36)
 	return button
+
+
+# --- Ways and jobs (GDD §54d, M28b) -------------------------------------------------------
+
+func _clear_box(box: VBoxContainer) -> void:
+	for child in box.get_children():
+		box.remove_child(child)
+		child.queue_free()
+
+
+## A card with a title and what it gives; returns the box to add the rest to.
+func _choice_card(parent: Control, title: String, gains: Array[String]) -> VBoxContainer:
+	var card := PanelContainer.new()
+	card.theme_type_variation = &"InsetPanel"
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(card)
+	var margin := MarginContainer.new()
+	for side in ["left", "top", "right", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 12)
+	card.add_child(margin)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	margin.add_child(box)
+	var head := _label(title, 18)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_theme_color_override("font_color", ACCENT)
+	box.add_child(head)
+	var view := RequirementView.new()
+	view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(view)
+	for text in gains:
+		view.gain(text)
+	return box
+
+
+func _card_row(box: VBoxContainer) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	box.add_child(row)
+	return row
+
+
+func _refresh_paths() -> void:
+	_clear_box(_path_box)
+	var row := _card_row(_path_box)
+	for path in [1, 2]:
+		var box := _choice_card(row, _building.path_names[path - 1], _building.path_lines(path))
+		box.add_child(_button("Chọn", _ask_path.bind(path)))
+
+
+func _ask_path(path: int) -> void:
+	var path_name := _building.path_names[path - 1]
+	_ask_custom("%s thành %s?" % [_name(), path_name], func() -> void:
+		if _state.choose_path(_origin, path):
+			Sfx.play(&"level_up")
+			construction_started.emit("Đã lập %s." % path_name)
+			close(),
+		func(view: RequirementView) -> void:
+			for line in _building.path_lines(path):
+				view.gain(line)
+			view.requirement("Chọn rồi không đổi được", false),
+		"Chọn hướng", "Chọn")
+
+
+func _refresh_job() -> void:
+	_clear_box(_job_box)
+	match _building.building_id:
+		BuildingJobs.TEMPLE:
+			_refresh_rites()
+		BuildingJobs.MAGISTRATE:
+			var order: int = Population.MEMORY[Population.TRIAL]
+			var box := _choice_card(_job_box, "Xử án", ["+%d lòng dân, mỗi lượt phai 1" % order] as Array[String])
+			_job_button(box, BuildingJobs.TRIAL_COST, _state.jobs.check_trial(_state), func() -> void:
+				if _state.jobs.hold_trial(_state) == BuildingJobs.Result.OK:
+					_job_done("Đã xử án, dân chúng hài lòng."))
+		BuildingJobs.INFIRMARY:
+			_refresh_healing()
+		BuildingJobs.ACADEMY:
+			_refresh_teaching()
+
+
+func _job_done(text: String) -> void:
+	Sfx.play(&"level_up")
+	set_status(text)
+
+
+func _refresh_rites() -> void:
+	var jobs := _state.jobs
+	if jobs.rite != &"":
+		_job_box.add_child(_colored("%s: còn %d lượt" % [BuildingJobs.RITES[jobs.rite].name, jobs.rite_turns], UiPalette.GOOD))
+	var row := _card_row(_job_box)
+	for id in BuildingJobs.RITES:
+		var rite: Dictionary = BuildingJobs.RITES[id]
+		var box := _choice_card(row, rite.name, [rite.text] as Array[String])
+		_job_button(box, BuildingJobs.RITE_COST, jobs.check_rite(_state), func() -> void:
+			if jobs.hold_rite(_state, id) == BuildingJobs.Result.OK:
+				_job_done("Đã làm lễ %s." % String(rite.name).to_lower()))
+
+
+## The cost and the button of a card; while the building rests, the turns left instead.
+func _job_button(box: VBoxContainer, cost: Dictionary[StringName, int], result: BuildingJobs.Result, on_pressed: Callable) -> void:
+	var left := _state.jobs.rest_left(_state, _building.building_id)
+	if left > 0:
+		box.add_child(_centered("Làm lại sau %d lượt" % left, UiPalette.HEADER))
+		return
+	var view := RequirementView.new()
+	view.costs(cost, _state.stockpile, "Chi phí:")
+	box.add_child(view)
+	var button := _button("Làm", on_pressed)
+	button.disabled = result != BuildingJobs.Result.OK
+	box.add_child(button)
+
+
+func _refresh_healing() -> void:
+	var left := _state.jobs.rest_left(_state, _building.building_id)
+	if left > 0:
+		_job_box.add_child(_colored("Làm lại sau %d lượt" % left, UiPalette.HEADER))
+	var hurt := BuildingJobs.wounded(_state)
+	if hurt.is_empty():
+		_job_box.add_child(_muted("Không có ai bị thương."))
+	for officer in hurt:
+		var button := _button("Chữa", func() -> void:
+			if _state.jobs.heal(_state, officer) == BuildingJobs.Result.OK:
+				_job_done("%s đã khỏi." % officer.name))
+		button.disabled = _state.jobs.check_heal(_state, officer) != BuildingJobs.Result.OK
+		_job_box.add_child(_officer_job_row(officer, "Bị thương, còn %d lượt" % officer.wounded_turns,
+				BuildingJobs.heal_cost(officer), button))
+
+
+func _refresh_teaching() -> void:
+	var learning := BuildingJobs.student(_state)
+	if learning != null:
+		_job_box.add_child(_officer_job_row(learning, "Đang học: còn %d lượt, nhận %d kinh nghiệm" % [
+				learning.study_turns, learning.study_xp], {}, null))
+		return
+	var view := RequirementView.new()
+	view.gain("+%d kinh nghiệm sau %d lượt, trong lúc học không làm việc khác" % [
+			BuildingJobs.teach_xp(_state.board.get_building_level(_origin)), BuildingJobs.TEACH_TURNS])
+	view.costs(BuildingJobs.TEACH_COST, _state.stockpile, "Chi phí:")
+	_job_box.add_child(view)
+	var pupils := BuildingJobs.pupils(_state)
+	if pupils.is_empty():
+		_job_box.add_child(_muted("Chưa có ai học được lúc này."))
+	for officer in pupils:
+		var button := _button("Cho học", func() -> void:
+			if _state.jobs.teach(_state, officer) == BuildingJobs.Result.OK:
+				_job_done("%s bắt đầu học." % officer.name))
+		button.disabled = _state.jobs.check_teach(_state, officer) != BuildingJobs.Result.OK
+		_job_box.add_child(_officer_job_row(officer, officer.level_text(), {}, button))
+
+
+## Portrait, name, one line and what it costs, then the button.
+func _officer_job_row(officer: Officer, line: String, cost: Dictionary[StringName, int], button: Button) -> Control:
+	var portrait := PortraitView.new()
+	portrait.setup(officer, CANDIDATE_PORTRAIT_SCALE)
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	var head := _label("%s %s · %s" % [officer.name, officer.star_text(), "Tướng" if officer is General else "Mưu sĩ"], 15)
+	head.add_theme_color_override("font_color", officer.name_color())
+	column.add_child(head)
+	column.add_child(_muted(line))
+	if not cost.is_empty():
+		var view := RequirementView.new()
+		view.costs(cost, _state.stockpile, "Chi phí:")
+		column.add_child(view)
+	var row := _row([portrait, column])
+	if button != null:
+		button.custom_minimum_size = Vector2(110, 40)
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(button)
+	return row
 
 
 # --- Techniques (the Học quán) -------------------------------------------------------------

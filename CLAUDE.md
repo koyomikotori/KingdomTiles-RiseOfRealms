@@ -163,7 +163,7 @@ Each milestone goes on its own branch (`mN/<topic>`); the user merges it into `m
   `BattleScreen._show_weather`. `Triumph` (`scripts/battle/triumph.gd`, static `against_odds`) + `Fanfare.triumph(title,
   line, side)` (parade under rockets, no reward); `Kingdom._triumph` is set by the annex / fallen capital reports and
   played by `_play_battle` over the report. Tests: `tests/test_m27c_weather.gd`.
-- **M27d vassal council — done, pushed, PR not merged yet** (branch `m27d/vassal-council`): GDD §53d. `VassalCouncil`
+- **M27d vassal council — done, merged (PR #104)** (branch `m27d/vassal-council`): GDD §53d. `VassalCouncil`
   (`scripts/realm/vassal_council.gd`, `Realm.council`): tempers, petitions (`make` / `options` / `answer`), campaign
   (`attack_ratio`, read by `RealmVassals`); rolled at the end of `Realm._submission_turn`, shown by `CouncilWindow` +
   `CouncilHall` in the turn-start chain. `Realm.Nation`: `temper`, `service` → `rank()` (`SERVICE_RANKS`, `RANK_*`),
@@ -171,3 +171,15 @@ Each milestone goes on its own branch (`mN/<topic>`); the user merges it into `m
   `KingdomState.modifier`), `over_reach()` (`DIRECT_*`). Every vassal has loyalty now (a crowned king keeps `General.loyalty`, others start at 50); `_restore` when a crowned king
   breaks away; plots (`PLOT_*`). Early vassals: `protection_from` / `pending_protection` (SubmissionWindow) and
   `RealmDiplomacy.demand*` (`EnvoyDialog.Mode.DEMAND`). Tests: `tests/test_m27d_council.gd`.
+- **M28a upkeep, forge, wonders — done, pushed, PR not merged yet** (branch `m28a/upkeep-forge-wonders`): GDD §54a–c.
+  `BuildingData.upkeep_at` adds materials from `MATERIAL_FROM` (+ `rare_upkeep`); `KingdomState._pay_buildings`: food
+  short → `buildings_supplied` false, materials short → `buildings_worn` (`work_share(cell)`, `worn_loss()`).
+  `Equipment.forge_jobs` (one per column, `forge_columns(level)`), `start_merge` / `merged_rarity`, `ForgeMergeWindow`;
+  `end_turn().forged` is an Array[Item]. Wonders: `MAX_WONDERS`, `SECOND_WONDER_COST`, `needed_terrain/needed_cells`
+  (dike), `BuildRules.count_wonders`. Tests: `tests/test_m28a_upkeep_forge.gd`.
+- **M28b building jobs and paths — done, pushed, PR not merged yet** (branch `m28b/building-jobs`, on top of M28a): GDD §54d.
+  `BuildingJobs` (`state.jobs`): heal / hold_rite / hold_trial / teach, `value(effect)` for the rite, `waiting(state)` =
+  origins `BoardView.waiting` outlines (pulsing `_glow` child). Paths: `CellData.building_path`, `BuildingData.path_names`
+  / `path_effects` (added in `KingdomState.building_effect`), `choose_path`. `Officer.study_turns` (away meanwhile).
+  `BlackMarket.last_visit` / `visit_cut` / `is_due`. Watchtower raid cut is the effect `raid_chance`.
+  Tests: `tests/test_m28b_jobs_paths.gd`.

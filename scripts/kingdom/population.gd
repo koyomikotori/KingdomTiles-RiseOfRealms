@@ -60,12 +60,15 @@ const CONSCRIPTION: StringName = &"conscription"
 ## M27a: bowing to a strong clan's tribute demand.
 const TRIBUTE_PAID: StringName = &"tribute_paid"
 const HOSTAGE_SENT: StringName = &"hostage_sent"
+## M28b: the Quan phủ judged the people's cases.
+const TRIAL: StringName = &"trial"
 const MEMORY: Dictionary[StringName, int] = {HOME_WIN: 5, EDICT: 5, LAND_LOST: -10, CONSCRIPTION: -1,
-		TRIBUTE_PAID: -5, HOSTAGE_SENT: -12}
+		TRIBUTE_PAID: -5, HOSTAGE_SENT: -12, TRIAL: 10}
 const MEMORY_MOST: Dictionary[StringName, int] = {HOME_WIN: 10, EDICT: 10, LAND_LOST: -20, CONSCRIPTION: -20,
-		TRIBUTE_PAID: -15, HOSTAGE_SENT: -24}
+		TRIBUTE_PAID: -15, HOSTAGE_SENT: -24, TRIAL: 10}
 const MEMORY_NAMES: Dictionary[StringName, String] = {HOME_WIN: "Thắng trận giữ nhà", EDICT: "Hoàn thành chiếu chỉ",
-		LAND_LOST: "Mất đất", CONSCRIPTION: "Bắt lính", TRIBUTE_PAID: "Nộp cống", HOSTAGE_SENT: "Gửi con tin"}
+		LAND_LOST: "Mất đất", CONSCRIPTION: "Bắt lính", TRIBUTE_PAID: "Nộp cống", HOSTAGE_SENT: "Gửi con tin",
+		TRIAL: "Xử án"}
 
 var people := CASTLE_PEOPLE
 var order := BASE_ORDER
@@ -116,6 +119,9 @@ func factors(state: KingdomState) -> Array[Dictionary]:
 	if state.buildings_supplied and state.buildings.has(WATCHTOWER):
 		add.call(state.buildings[WATCHTOWER].display_name,
 				mini(WATCH_MOST, WATCH_ORDER * state.board.count_buildings(WATCHTOWER)))
+	var by_path := _path_order(state)
+	for path_name in by_path:
+		add.call(path_name, roundi(by_path[path_name]))
 	if not state.buildings_supplied:
 		add.call("Thiếu phí duy trì công trình", UNPAID_ORDER)
 	if hungry:
@@ -126,6 +132,22 @@ func factors(state: KingdomState) -> Array[Dictionary]:
 	add.call("Tướng tuần thành", state.patrol_order())
 	for kind in memory:
 		add.call(MEMORY_NAMES[kind], memory[kind])
+	return result
+
+
+## What the buildings' chosen ways (Nghĩa thương, Sở cảnh sát, M28b) add, by name.
+static func _path_order(state: KingdomState) -> Dictionary[String, float]:
+	var result: Dictionary[String, float] = {}
+	if not state.buildings_supplied:
+		return result
+	for cell in state.board.get_all_cells():
+		if cell.building_path == 0 or cell.coord != cell.building_origin or cell.is_idle() or not state.buildings.has(cell.building_id):
+			continue
+		var building := state.buildings[cell.building_id]
+		var order_added := building.path_effect(&"order", cell.building_path) * state.work_share(cell)
+		if order_added != 0.0:
+			var path_name := building.name_at(cell.building_level, cell.building_path)
+			result[path_name] = result.get(path_name, 0.0) + order_added
 	return result
 
 
@@ -170,6 +192,7 @@ func growth(state: KingdomState) -> int:
 	var gain := (GROWTH + people * GROWTH_SHARE) * (1.0 + TAX_GROWTH[tax])
 	if tier() == TIER_NAMES.size() - 1:
 		gain *= 1.0 + HAPPY_GROWTH
+	gain *= 1.0 + state.building_effect(&"growth")
 	return mini(free, roundi(gain))
 
 

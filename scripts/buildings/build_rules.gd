@@ -3,7 +3,7 @@ extends RefCounted
 ## Decides whether a building may be constructed, and constructs it (paying its cost).
 
 enum Result { OK, OUT_OF_BOUNDS, NOT_OWNED, OCCUPIED, WRONG_TERRAIN, LIMIT_REACHED, CANNOT_AFFORD, CASTLE_TOO_LOW,
-		NO_BUILDERS, UNDER_CONSTRUCTION, REBELS, WONDER_BUILT, NEEDS_TECH }
+		NO_BUILDERS, UNDER_CONSTRUCTION, REBELS, WONDER_BUILT, NEEDS_TECH, NEEDS_LAKE }
 
 
 ## How many of this building the kingdom may have at this castle level; 0 = unlimited. Each castle
@@ -24,15 +24,31 @@ static func count(board: BoardData, building: BuildingData) -> int:
 	return board.count_buildings(building.building_id, true)
 
 
+## Wonders built or being built.
+static func count_wonders(board: BoardData) -> int:
+	var total := 0
+	for id in BuildingData.WONDER_IDS:
+		total += board.count_buildings(id, true)
+	return total
+
+
+## Enough covered cells of BuildingData.needed_terrain (M28a).
+static func _has_needed(board: BoardData, building: BuildingData, origin: Vector2i) -> bool:
+	var found := 0
+	for y in building.size.y:
+		for x in building.size.x:
+			found += int(board.get_cell(origin + Vector2i(x, y)).terrain_id == building.needed_terrain)
+	return building.needed_cells <= 0 or found >= building.needed_cells
+
+
 ## Whether another one may be built at all (castle level, limit, builders), wherever it goes.
 static func check_type(board: BoardData, building: BuildingData, castle_level: int = 1,
 		builders_free: bool = true) -> Result:
 	if castle_level < building.required_castle_level:
 		return Result.CASTLE_TOO_LOW
 	if building.is_wonder():
-		for id in BuildingData.WONDER_IDS:
-			if board.count_buildings(id, true) > 0:
-				return Result.WONDER_BUILT
+		if count_wonders(board) >= BuildingData.MAX_WONDERS:
+			return Result.WONDER_BUILT
 	var most := limit(building, castle_level)
 	if most > 0 and count(board, building) >= most:
 		return Result.LIMIT_REACHED
@@ -61,6 +77,8 @@ static func check(board: BoardData, stockpile: Stockpile, building: BuildingData
 			if not building.allowed_terrains.has(cell.terrain_id) and (not building.allowed_terrains.is_empty()
 					or BoardData.is_fixed(cell)):
 				return Result.WRONG_TERRAIN
+	if not _has_needed(board, building, origin):
+		return Result.NEEDS_LAKE
 	var type_result := check_type(board, building, castle_level, builders_free)
 	if type_result != Result.OK:
 		return type_result
@@ -88,6 +106,8 @@ static func check_move(board: BoardData, building: BuildingData, from_origin: Ve
 			if not building.allowed_terrains.has(cell.terrain_id) and (not building.allowed_terrains.is_empty()
 					or BoardData.is_fixed(cell)):
 				return Result.WRONG_TERRAIN
+	if not _has_needed(board, building, to_origin):
+		return Result.NEEDS_LAKE
 	return Result.OK
 
 
@@ -127,9 +147,11 @@ static func describe(result: Result) -> String:
 		Result.REBELS:
 			return "Vùng này đang bị quân nổi loạn chiếm: thảo phạt trước đã."
 		Result.WONDER_BUILT:
-			return "Mỗi vương quốc chỉ có một kỳ quan."
+			return "Mỗi vương quốc chỉ có tối đa %d kỳ quan." % BuildingData.MAX_WONDERS
 		Result.NEEDS_TECH:
 			return "Cần nghiên cứu thêm kỹ thuật."
+		Result.NEEDS_LAKE:
+			return "Chưa phủ đủ ô sông hồ."
 		Result.UNDER_CONSTRUCTION:
 			return "Công trình đang thi công."
 	return ""

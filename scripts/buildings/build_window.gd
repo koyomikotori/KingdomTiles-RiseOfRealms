@@ -76,7 +76,10 @@ func _fill_requirements(id: StringName, view: RequirementView) -> void:
 	for terrain_id in building.allowed_terrains:
 		var terrain: TerrainData = _state.terrains.get(terrain_id)
 		terrains.append(terrain.display_name if terrain != null else String(terrain_id))
-	if not terrains.is_empty():
+	if building.needed_cells > 0:
+		view.note("Phủ ít nhất %d ô %s, phần còn lại là đất thường." % [building.needed_cells,
+				_state.terrains[building.needed_terrain].display_name])
+	elif not terrains.is_empty():
 		view.note("Xây trên ô %s." % " / ".join(terrains))
 	if building.required_castle_level > 1:
 		view.requirement("Thành chính cấp %d (đang cấp %d)" % [building.required_castle_level, _state.castle_level],
@@ -84,8 +87,10 @@ func _fill_requirements(id: StringName, view: RequirementView) -> void:
 	for tech in building.required_techs:
 		view.requirement("Kỹ thuật %s" % Research.LIST[tech].name, _state.research.has(tech))
 	if building.is_wonder():
-		view.requirement("Vương quốc chưa có kỳ quan nào", BuildingData.WONDER_IDS.all(func(id: StringName) -> bool:
-			return _state.board.count_buildings(id, true) == 0))
+		var wonders := BuildRules.count_wonders(_state.board)
+		view.requirement("Còn chỗ cho kỳ quan (%d/%d)" % [wonders, BuildingData.MAX_WONDERS], wonders < BuildingData.MAX_WONDERS)
+		if wonders > 0:
+			view.note("Kỳ quan thứ hai đắt gấp đôi.")
 		view.note("Chiếm %d×%d ô." % [building.size.x, building.size.y])
 	var most := BuildRules.limit(building, _state.castle_level)
 	if most > 0 and not building.is_wonder():

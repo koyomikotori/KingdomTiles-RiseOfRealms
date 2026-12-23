@@ -171,7 +171,7 @@ static func can_give(state: KingdomState, entry: Dictionary) -> bool:
 		"expeditions_cleared":
 			return state.uprising.is_active()
 		"items_forged":
-			return state.forge_level() > 0 and state.equipment.forge_job.is_empty()
+			return state.equipment.free_column(state.forge_level()) >= 0
 		"spars_won":
 			return state.generals.generals.any(func(general: General) -> bool: return state.check_spar(general) == Spar.Result.OK)
 		"memories_won":

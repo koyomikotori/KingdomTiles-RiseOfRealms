@@ -17,3 +17,6 @@ category = 1
 build_turns = 2
 upgrade_levels = 6
 replenish_per_level = 0.005
+rare_upkeep = Dictionary[StringName, int]({&"ore": 1})
+path_names = Array[String](["Trại tân binh", "Thao trường"])
+path_effects = Array[Dictionary]([{&"reserve_training": 3.0}, {&"drill": 0.25}])

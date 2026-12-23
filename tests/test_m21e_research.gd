@@ -146,10 +146,9 @@ func test_wonder_conditions() -> void:
 	check_eq(state.check_build(&"great_dike", Vector2i(0, 0)), BuildRules.Result.CASTLE_TOO_LOW, "Castle 6")
 	state.castle_level = 6
 	state.board.set_terrain(Vector2i(1, 1), &"forest")
-	check(state.check_build(&"great_dike", Vector2i(0, 0)) != BuildRules.Result.OK, "Grass only")
+	check(state.check_build(&"arsenal", Vector2i(0, 0)) != BuildRules.Result.OK, "Grass only")
 	state.board.set_terrain(Vector2i(1, 1), &"grass")
-	check_eq(state.build(&"great_dike", Vector2i(0, 0)), BuildRules.Result.OK, "Built")
-	check_eq(state.check_build(&"arsenal", Vector2i(0, 4)), BuildRules.Result.WONDER_BUILT, "Only one")
+	check_eq(state.build(&"arsenal", Vector2i(0, 0)), BuildRules.Result.OK, "Built")
 
 
 func test_a_wonder_takes_twelve_turns() -> void:

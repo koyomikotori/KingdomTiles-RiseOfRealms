@@ -18,3 +18,4 @@ category = 1
 build_turns = 3
 upgrade_levels = 3
 castle_level_gap = 2
+rare_upkeep = Dictionary[StringName, int]({&"horses": 2})
