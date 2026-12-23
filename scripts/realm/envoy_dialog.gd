@@ -2,11 +2,11 @@ class_name EnvoyDialog
 extends ModalWindow
 ## Sending an envoy to a nation (GDD §37, M18f-b2b): pick a ready advisor, then, to ask for peace,
 ## goods to send along and whether to hand a town back; the chance shows before sending. Also an
-## alliance request and a courtesy visit. The envoy is away until the turn ends.
+## alliance request, a courtesy visit and the demand to bow to us (M27d). The envoy is away until the turn ends.
 
 signal done(text: String, good: bool)
 
-enum Mode { PEACE, ALLIANCE, VISIT }
+enum Mode { PEACE, ALLIANCE, VISIT, DEMAND }
 
 const WIDTH := 0.56
 const PORTRAIT := 0.5
@@ -28,7 +28,7 @@ func open(state: KingdomState, nation: Realm.Nation, mode: Mode) -> void:
 	_state = state
 	_nation = nation
 	_mode = mode
-	var titles := ["Cầu hòa với %s", "Xin liên minh với %s", "Thăm hỏi %s"]
+	var titles := ["Cầu hòa với %s", "Xin liên minh với %s", "Thăm hỏi %s", "Đòi %s xưng thần"]
 	var body := build_frame(titles[mode] % nation.name, UiPalette.ACCENT, WIDTH)
 	body.add_child(_label("Chọn một mưu sĩ đi sứ (vắng mặt tới hết lượt). Ngoại giao càng cao càng dễ thành.", 14))
 	var cards := HFlowContainer.new()
@@ -135,6 +135,8 @@ func _check() -> RealmDiplomacy.Result:
 			return dip.check_peace(_state.realm, _state, _nation.id, _advisor, _goods)
 		Mode.ALLIANCE:
 			return dip.check_alliance(_state.realm, _state, _nation.id, _advisor)
+		Mode.DEMAND:
+			return dip.check_demand(_state.realm, _state, _nation.id, _advisor)
 	return dip.check_visit(_state.realm, _state, _nation.id, _advisor)
 
 
@@ -166,10 +168,19 @@ func _refresh() -> void:
 			_preview.note("Liên minh %d lượt: quân của họ ưu tiên đánh kẻ thù của ta và chặn quân địch sắp đánh trấn ta gần họ." %
 					RealmDiplomacy.ALLIANCE_TURNS)
 		Mode.VISIT:
-			if _nation.submitted:
+			if _nation.vassal != null:
 				_preview.line(&"scroll", "Trung thành +%d (hiện %d/%d)" % [Realm.LOYALTY_VISIT, _nation.loyalty, Realm.LOYALTY_MAX])
 			else:
 				_preview.line(&"scroll", "Quan hệ +%d ngay (phai dần như mọi sự kiện)" % roundi(RealmDiplomacy.visit_gain(_advisor)))
+		Mode.DEMAND:
+			_preview.line(&"time", "Khả năng khuất phục: %d%%" % roundi(dip.demand_chance(realm, _state, _nation.id, _advisor) * 100.0))
+			for factor in dip.demand_factors(realm, _state, _nation.id, _advisor):
+				var share := roundi(factor.value * 100.0)
+				if share != 0:
+					_preview.line(&"gain" if share > 0 else &"cross", "%s %+d%%" % [factor.text, share],
+							UiPalette.GOOD if share > 0 else UiPalette.WARNING)
+			_preview.note("Khước từ: quan hệ %d, %d lượt sau mới đòi lại được." % [roundi(RealmDiplomacy.DEMAND_INSULT),
+					RealmDiplomacy.DEMAND_WAIT])
 	var result := _check()
 	set_status(RealmDiplomacy.describe(result) if result != RealmDiplomacy.Result.OK else "", result == RealmDiplomacy.Result.OK)
 
@@ -200,9 +211,12 @@ func _send() -> void:
 			text = ("%s đồng ý liên minh!" if good else "%s khước từ liên minh.") % _nation.name
 		Mode.VISIT:
 			dip.visit(realm, _state, _nation.id, _advisor)
-			text = ("Sứ giả thăm hỏi %s: lòng trung thành tăng." if _nation.submitted
+			text = ("Sứ giả thăm hỏi %s: lòng trung thành tăng." if _nation.vassal != null
 					else "Sứ giả thăm hỏi %s: quan hệ được cải thiện.") % _nation.name
-	Sfx.play(&"click" if good else &"error")
+		Mode.DEMAND:
+			good = dip.demand(realm, _state, _nation.id, _advisor).accepted
+			text = ("%s cúi đầu xưng thần, từ nay là chư hầu của ta!" if good else "%s nổi giận đuổi sứ giả về.") % _nation.name
+	Sfx.play((&"complete" if _mode == Mode.DEMAND else &"click") if good else &"error")
 	done.emit(text, good)
 	close()
 

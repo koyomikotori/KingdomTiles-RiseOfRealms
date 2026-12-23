@@ -1438,7 +1438,7 @@ Phần còn lại của M18f-b2 chia đôi: **b2b** (phần này: quan hệ, hò
   - **Trấn họ chiếm được là của họ** (họ lớn lên); chiếm kinh đô thì nước kia bị diệt, các trấn về tay họ.
   - Không nổi loạn, không có quân chư hầu giữ trấn của ta (họ giữ trấn của họ bằng quân thủ như trước).
   - Sức ta (khi các nước tính) không gồm quân của chư hầu quy phục.
-- **Trung thành** (0–100, bắt đầu 50; chư hầu phong vương không có, không bao giờ phản):
+- **Trung thành** (0–100, bắt đầu 50; từ M27d chư hầu phong vương cũng có, xem §53d):
   - Mỗi lượt sức họ ≥ sức ta: −5 (tới khi ta mạnh hơn trở lại).
   - Ta mất một trấn: −10; mất một kinh đô (bất kỳ vùng nào): −20.
   - Ta thắng trận lớn (công thành, giữ thành, đánh chặn): +3.
@@ -2180,7 +2180,7 @@ Gia tộc mạnh đòi ta cống nạp (sự kiện `tribute_demand`), họ ch�
 | Võ tăng | Kim cương: thủ +3 / thủ +3 / không vỡ trận 15 giây đầu | La hán: công +3 / công +3 / mỗi đơn vị địch vỡ +10 nhuệ khí |
 
 
-### 53c. Thời tiết đổi giữa trận và khải hoàn (M27c) — đã làm, chờ chơi thử
+### 53c. Thời tiết đổi giữa trận và khải hoàn (M27c) — đã merge (PR #103)
 
 **Thời tiết đổi giữa trận**
 - 35% số trận có thời tiết đổi, tối đa một lần, vào giây 20–45, sang một thời tiết khác có trong mùa. Không báo trước; trận kết thúc sớm hơn thì thôi.
@@ -2191,3 +2191,40 @@ Gia tộc mạnh đòi ta cống nạp (sự kiện `tribute_demand`), họ ch�
 **Khải hoàn** (chỉ là màn diễn, không thưởng, không lựa chọn)
 - Khi: tự tay thôn tính một gia tộc; hạ kinh đô diệt một nước; thắng khi địch đông từ 1,5 lần quân ta và có ít nhất 100 lính.
 - Đoàn quân vừa thắng (tướng, mưu sĩ, tối đa 4 đơn vị) diễu hành dưới pháo hoa khoảng 5 giây, bấm để bỏ qua, rồi tới báo cáo trận.
+
+### 53d. Chư hầu sớm và hội đồng chư hầu (M27d) — đã làm, đã chơi thử
+
+Mục tiêu: có chư hầu ngay từ đầu giai đoạn Thiên hạ và có lý do để giữ họ, thay vì chinh phục hết rồi mới phong vương.
+
+**Hai đường có chư hầu sớm**
+- **Xin bảo hộ:** một nước giáp ta (hoặc giáp nước đã quy phục ta), yếu hơn ta, ngoài khối chống ta, đang chiến tranh với một nước giáp ranh mạnh từ 1,5 lần, có 10% + 1% mỗi điểm Ngoại giao (chức Ngoại giao) mỗi lượt xin che chở. Nhận thì họ quy phục (§38) và ta chiến tranh với kẻ uy hiếp họ. Không xin khi ta đang có hiệp ước với kẻ đó. Mỗi lượt nhiều nhất một nước, chung cửa sổ với quy phục.
+- **Đòi xưng thần:** nút ở bảng ngoại giao, mưu sĩ đi sứ (vắng 1 lượt), chỉ với nước giáp ta hoặc giáp nước quy phục. Khả năng (hiện từng yếu tố trước khi gửi, tối đa 80%): 25% × (sức ta / sức họ − 1), trong ±40%; +12% mỗi trấn họ đã mất (tối đa 36%); quan hệ × 0,2%; +2% mỗi điểm Ngoại giao của sứ giả; +10% khi đang bị uy hiếp; −20% khi ở trong khối; −8% mỗi nước đã quy phục ta. Bị từ chối: quan hệ −15, 5 lượt sau mới đòi lại.
+
+**Tầm cai trị:** ta tự cai quản tốt tối đa 8 trấn chiếm được. Mỗi trấn vượt mức làm mọi trấn tự cai quản thu ít đi 5% (tối đa 50%) và nổi loạn thêm 0,3%. Trấn trong vùng có chư hầu phong vương không tính.
+
+**Thâm niên:** phụng sự đủ 5 / 15 / 30 lượt thì lên bậc Phiên thần / Phên dậu / Trụ cột: cống nạp +25% / +50% / +100%, đạo quân +10% / +20% / +30% lính, trung thành +5 và cho vương quốc một lợi ích riêng:
+
+| Nước | Lợi ích ở bậc 1 / 2 / 3 |
+|---|---|
+| Xích Viêm | tấn công cận chiến +2 / 4 / 6% |
+| Bắc Mạc | xung kích +5 / 10 / 15% |
+| Thương Lan | cung nỏ +3 / 6 / 10% |
+| Hoàng Thổ | hỏa khí +4 / 8 / 12% |
+| Tử Vân | nhuệ khí +1 / 2 / 3 |
+| Thanh Khâu | phòng thủ +2 / 4 / 6% |
+| Hắc Phong | tốc độ bổ sung quân +5 / 10 / 15% |
+| Bạch Ngọc | mọi sát thương +1 / 2 / 4% |
+
+**Trung thành cho mọi chư hầu** (thay luật "vua phong không bao giờ phản" ở §38): vua ta phong giữ nguyên trung thành họ có khi còn là tướng (hiện trên thẻ và phần xem trước lúc phong), nước xin bảo hộ, xưng thần hay quy phục đều bắt đầu 50; tăng giảm như §38, đều thăm hỏi được. Về 0 thì ly khai; vua ta phong ly khai thì nước cũ dựng lại với các trấn ta đang giữ trong vùng, đạo quân ta ở đó phải lui (nếu ta không còn giữ kinh đô cũ thì các trấn về tay phiến quân). **Kéo bè:** từ hai chư hầu dưới 25 trung thành, mỗi lượt 15% hai người thấp nhất cùng nổi dậy; các lượt trước đó có tin họ ngầm qua lại.
+
+**Hội đồng:** lần đầu sau khi có chư hầu 3 lượt, rồi 8 lượt một kỳ. Một vua (hai vua khi có từ 3 chư hầu) dâng thỉnh cầu, ta phải chọn cách xử lý; mỗi lựa chọn ghi rõ giá và trung thành thay đổi. Mỗi vua có tính cách: Trung hậu (bị từ chối giảm một nửa), Tham tài (ơn +25%), Hiếu chiến, Đa nghi (từ chối ×1,5, ơn −25%); tính cách cũng quyết định họ hay xin gì.
+
+| Thỉnh cầu | Lựa chọn (trung thành trước khi tính tính cách) |
+|---|---|
+| Xin tiền lương | Ban đủ +12 / ban một nửa +5 / khước từ −8 |
+| Xin miễn cống | Miễn 8 lượt +14 / giảm nửa 8 lượt +6 / khước từ −6 |
+| Xin cứu viện (đang bị đánh hoặc hao quân) | Gửi lương, binh khí: quân đầy lại và thêm một đạo, +12 / để tự lo −10 |
+| Tranh chấp ranh giới (với chư hầu khác) | Xử cho một bên: +10 / −10 / bồi thường cả hai +4 |
+| Xin cùng xuất chinh | 8 lượt mọi chư hầu dám đánh nước đó khi mạnh 1,4 lần (thường 2 lần), +8; ta tuyên chiến nếu chưa đánh / chưa phải lúc −4 |
+| Dâng lễ vật (từ 70 trung thành) | Nhận sản vật (6 lượt cống) +2 / nhận một tướng hoặc mưu sĩ 3–4 sao +2 / trả về +8 |
+| Tố giác (chư hầu dưới 40) | Khiển trách: −6, không kéo bè được 8 lượt, người tố +6 / vỗ về: tốn tài nguyên, +14, người tố −3 / bỏ ngoài tai −5 |

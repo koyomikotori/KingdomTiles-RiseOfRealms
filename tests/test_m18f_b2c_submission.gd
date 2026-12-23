@@ -193,7 +193,7 @@ func test_at_zero_it_breaks_away() -> void:
 	check(realm.tribute().is_empty(), "No more tribute")
 
 
-func test_crowned_vassals_never_break_away() -> void:
+func test_a_crowned_vassal_bears_one_lost_town() -> void:
 	var state := _state()
 	var realm := state.realm
 	var nation := realm.nation_in(1)

@@ -70,7 +70,7 @@ func _card(general: General) -> Button:
 	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info.add_child(_on_wood("%s %s" % [general.name, general.star_text()], 14, UiPalette.ON_WOOD))
-	info.add_child(_on_wood("Võ %d · Thống %d" % [general.might, general.command], 12,
+	info.add_child(_on_wood("Võ %d · Thống %d · Trung %d" % [general.might, general.command, general.loyalty], 12,
 			UiPalette.ON_WOOD_MUTED))
 	if reason != "":
 		info.add_child(_on_wood(reason, 12, UiPalette.WARNING_ON_WOOD))
@@ -94,6 +94,8 @@ func _refresh() -> void:
 		_preview.note("Chọn một tướng để xem chư hầu mạnh yếu ra sao (theo sao, Võ lực, Thống suất của tướng).")
 		return
 	_preview.header("Vua chư hầu %s %s" % [_general.name, _general.star_text()])
+	_preview.line(&"scroll", "Trung thành ban đầu của chư hầu: %d/%d" % [_general.loyalty, Realm.LOYALTY_MAX],
+			UiPalette.WARNING if _general.loyalty < Realm.PLOT_BELOW else UiPalette.GOOD)
 	_preview.line(&"achievement_military", "Quân chư hầu giữ mỗi trấn của vùng: %d lính (40 + 5 × Võ lực %d)" % [
 			Realm.guard_for(_general), _general.might])
 	var cut := Realm.VASSAL_COMMAND_CUT * _general.command
