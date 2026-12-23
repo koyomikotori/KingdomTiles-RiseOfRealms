@@ -1,6 +1,6 @@
 class_name HallScene
 extends Cutscene
-## The throne hall (M28c): the vassal kings coming in one by one before the council's petitions, or
+## The throne hall (M28c): a messenger with news of the realm (M27e), the vassal kings coming in one by one before the council's petitions, or
 ## one of our generals receiving the seal of a vassal kingdom.
 
 const GROUND := 200.0
@@ -21,6 +21,7 @@ var _state: KingdomState
 var _kings: Array[Realm.Nation] = []
 var _petition: Dictionary = {}
 var _crowned: Realm.Nation
+var _message := ""
 
 
 ## The council: `petition` (VassalCouncil) is what the first speaker comes forward with.
@@ -40,8 +41,18 @@ static func of_crowning(state: KingdomState, nation: Realm.Nation) -> HallScene:
 	return scene
 
 
+## A messenger runs in, kneels and says `text` (an event of the realm, M27e).
+static func of_message(state: KingdomState, text: String) -> HallScene:
+	var scene := HallScene.new()
+	scene._state = state
+	scene._message = text
+	return scene
+
+
 func _compose() -> void:
-	if _crowned != null:
+	if _message != "":
+		_compose_message()
+	elif _crowned != null:
 		_compose_crowning()
 	else:
 		_compose_council()
@@ -83,6 +94,20 @@ func _compose_council() -> void:
 		say(speaker, VassalCouncil.speech(_state.realm, _petition), speech_at + 0.6)
 		speech_at += 0.6
 	length = speech_at + 1.3
+
+
+func _compose_message() -> void:
+	var spots: Array[float] = [150.0, -400.0, 215.0, -460.0, 280.0]
+	var court := best_officers(_state, spots.size())
+	for i in court.size():
+		add_officer(court[i], _state.player_color, Vector2(spots[i], 262.0 + 12.0 * (i % 2)))
+	var messenger := add_soldier(&"spearman", _state.player_color, Vector2(-half_width - 40.0, 312.0))
+	messenger.walk_to(Vector2(-205, 312), 0.2, 0.9)
+	messenger.facing = 1.0
+	say(messenger, _message, 1.35)
+	length = 3.4
+	messenger.kneel = Vector2(1.1, length - 0.1)
+	cue(0.1, &"horn")
 
 
 func _compose_crowning() -> void:

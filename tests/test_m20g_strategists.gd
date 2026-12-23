@@ -63,7 +63,7 @@ func _enemy_town(state: KingdomState, force: Realm.Force) -> int:
 
 func test_the_realm_raises_the_advisor_cap() -> void:
 	var state := _state()
-	check_eq(state.advisors.max_advisors, Advisors.MAX_ADVISORS, "3 before the realm")
+	check_eq(state.advisors.max_advisors, Advisors.BASE_ADVISORS, "3 before the realm")
 	for i in 3:
 		_advisor(state)
 	check(state.advisors.is_full(), "full at 3")
@@ -135,3 +135,16 @@ func test_strategists_learn_from_sieges_and_are_saved() -> void:
 	check(saved.advisor != null and saved.advisor.name == advisor.name, "strategist saved")
 	check(saved.advisor.away, "still away after loading")
 	check_eq(saved.advisor.post, Advisor.NO_POST, "no post after loading")
+
+
+func test_the_advisor_cap_follows_the_castle() -> void:
+	check_eq(range(1, 7).map(func(level: int) -> int: return Advisors.cap_for(level)), [3, 3, 3, 4, 5, 6], "By castle level")
+	var state := _state()
+	var was := state.realm.active
+	state.realm.active = false
+	state.castle_level = 5
+	check_eq(state.advisors.max_advisors, 5, "Set when the castle grows")
+	state.realm.active = true
+	state.castle_level = 6
+	check_eq(state.advisors.max_advisors, Realm.MAX_ADVISORS, "9 in the realm")
+	state.realm.active = was

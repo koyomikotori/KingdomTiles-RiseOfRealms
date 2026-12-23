@@ -17,7 +17,7 @@ extends RefCounted
 enum Pact { WAR, PEACE, NEUTRAL, NAP, ALLIANCE }
 enum Result { OK, NOT_LIVE, AT_WAR, NOT_AT_WAR, REFUSED_RECENTLY, NO_ADVISOR, ADVISOR_BUSY, TOO_LOW, IN_BLOC,
 		NO_DIPLOMAT, DISCORD_TOO_SOON, SAME_NATION,
-		ENEMY_OF_ALLY, ALREADY, TOO_SOON, CANNOT_AFFORD, NOT_NEIGHBOR }
+		ENEMY_OF_ALLY, ALREADY, TOO_SOON, CANNOT_AFFORD, NOT_NEIGHBOR, TRUCE, NO_KING }
 
 const PACT_NAMES: Array[String] = ["Chiến tranh", "Hòa ước", "Trung lập", "Bất tương xâm", "Liên minh"]
 
@@ -186,13 +186,13 @@ func side(id: StringName) -> StringName:
 	return Realm.PLAYER if followers.has(id) else id
 
 
-## Whether `a` and `b` fight each other (the rebels fight everyone; vassals fight our wars).
+## Whether `a` and `b` fight each other (the rebels and the horde fight everyone; vassals fight our wars).
 func at_war(a: StringName, b: StringName) -> bool:
 	a = side(a)
 	b = side(b)
 	if a == b:
 		return false
-	if a == Realm.REBELS or b == Realm.REBELS:
+	if Realm.is_outsider(a) or Realm.is_outsider(b):
 		return true
 	return pair(a, b).pact == Pact.WAR
 
@@ -202,7 +202,7 @@ func relation(a: StringName, b: StringName) -> int:
 
 
 func allied(a: StringName, b: StringName) -> bool:
-	return a != b and a != Realm.REBELS and b != Realm.REBELS and pair(a, b).pact == Pact.ALLIANCE
+	return a != b and not Realm.is_outsider(a) and not Realm.is_outsider(b) and pair(a, b).pact == Pact.ALLIANCE
 
 
 ## The nations allied with the kingdom (not the bloc against it).
@@ -369,7 +369,7 @@ func status_text(nation_id: StringName) -> String:
 
 
 func add_memory(a: StringName, b: StringName, amount: float) -> void:
-	if a == b or a == Realm.REBELS or b == Realm.REBELS:
+	if a == b or Realm.is_outsider(a) or Realm.is_outsider(b):
 		return
 	pair(a, b).memory += amount
 
@@ -439,14 +439,14 @@ func declare_war(realm: Realm, state: KingdomState, by: StringName, on: StringNa
 
 ## A town of `owner` was taken by `by` (AI peace waits for a quiet war).
 func note_capture(by: StringName, owner: StringName, turn: int) -> void:
-	if by == owner or by == Realm.REBELS or owner == Realm.REBELS:
+	if by == owner or Realm.is_outsider(by) or Realm.is_outsider(owner):
 		return
 	pair(by, owner).last_capture = turn
 
 
 ## We attacked a town of `owner`: its bloc mates take it badly.
 func note_player_attack(realm: Realm, owner: StringName) -> void:
-	if owner == Realm.REBELS or owner == Realm.PLAYER:
+	if Realm.is_outsider(owner) or owner == Realm.PLAYER:
 		return
 	for id in parties(realm):
 		if id != Realm.PLAYER and id != owner and allied(id, owner):
@@ -562,6 +562,8 @@ func _declarations(realm: Realm, state: KingdomState) -> Array[String]:
 			var rel := p.relation()
 			if a == Realm.PLAYER or b == Realm.PLAYER:
 				var nation := b if a == Realm.PLAYER else a
+				if realm.events.in_crisis(nation) or realm.events.truce_with(nation):
+					continue
 				var strong := power(realm, state, nation) >= STRONGER * power(realm, state, Realm.PLAYER) \
 						and borders(realm, nation, Realm.PLAYER)
 				if rel <= HATE or (rel < 0 and strong):
@@ -573,6 +575,8 @@ func _declarations(realm: Realm, state: KingdomState) -> Array[String]:
 				continue
 			var by := a if power(realm, state, a) >= power(realm, state, b) else b
 			var on := b if by == a else a
+			if realm.events.in_crisis(by):
+				continue
 			if rel <= AI_HATE or (rel < BLOC_LEAVE and power(realm, state, by) >= STRONGER * power(realm, state, on)):
 				declare_war(realm, state, by, on)
 				news.append("%s tuyên chiến với %s." % [name_of(realm, by), name_of(realm, on)])
@@ -603,7 +607,7 @@ func _ai_peace(realm: Realm, state: KingdomState) -> Array[String]:
 
 ## A nation standing on its own (not destroyed, not the rebels, not our vassal).
 func _live(realm: Realm, nation_id: StringName) -> bool:
-	return realm.nations.has(nation_id) and nation_id != Realm.REBELS and not realm.nations[nation_id].destroyed \
+	return realm.nations.has(nation_id) and not Realm.is_outsider(nation_id) and not realm.nations[nation_id].destroyed \
 			and not realm.nations[nation_id].submitted
 
 
@@ -853,6 +857,8 @@ func check_declare(realm: Realm, nation_id: StringName) -> Result:
 		return Result.NOT_LIVE
 	if at_war(Realm.PLAYER, nation_id):
 		return Result.AT_WAR
+	if realm.events.truce_with(nation_id):
+		return Result.TRUCE
 	return Result.OK
 
 
@@ -880,6 +886,8 @@ func cancel_alliance(realm: Realm, state: KingdomState, nation_id: StringName) -
 func check_demand(realm: Realm, state: KingdomState, nation_id: StringName, advisor: Advisor) -> Result:
 	if not _live(realm, nation_id):
 		return Result.NOT_LIVE
+	if realm.events.in_crisis(nation_id):
+		return Result.NO_KING
 	if not realm.borders_us(nation_id):
 		return Result.NOT_NEIGHBOR
 	if state.turn < realm.nations[nation_id].demand_after:
@@ -992,6 +1000,10 @@ static func describe(result: Result) -> String:
 			return "Chọn hai nước khác nhau."
 		Result.NOT_LIVE:
 			return "Nước này không còn."
+		Result.TRUCE:
+			return "Đang đình chiến tới khi nước này có vua mới."
+		Result.NO_KING:
+			return "Ngôi vua đang bỏ trống, không ai trả lời."
 		Result.AT_WAR:
 			return "Đang chiến tranh: phải cầu hòa trước."
 		Result.NOT_AT_WAR:

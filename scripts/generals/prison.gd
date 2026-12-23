@@ -291,7 +291,7 @@ static func origin_text(state: KingdomState, captive: Captive) -> String:
 			return nation.name if nation != null else "Nước khác"
 		BANDITS:
 			return "Thủ lĩnh đạo tặc"
-	return "Tướng phản loạn"
+	return "Man tộc" if captive.from == Realm.HORDE else "Tướng phản loạn"
 
 
 func to_save() -> Array:

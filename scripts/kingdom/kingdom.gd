@@ -108,6 +108,8 @@ var _ambience: MapAmbience
 var _fanfare: Fanfare
 ## The turn whose council's kings have walked in.
 var _council_seen := -1
+## The turn and kind of the realm event the messenger already told (M27e).
+var _event_told := ""
 ## The great victory the battle just finished won (M27c): {"title", "line"}, {} for none.
 var _triumph := {}
 var _season_icon: TextureRect
@@ -1196,6 +1198,10 @@ func _continue_turn_start() -> void:
 	if not state.realm.council.petitions.is_empty() and not state.victory.lost:
 		_show_council()
 		return
+	state.realm.events.drop_stale(state.realm)
+	if not state.realm.events.pending.is_empty() and not state.victory.lost:
+		_show_realm_event()
+		return
 	if not state.clan_wars.pending_call.is_empty() and not state.victory.lost:
 		_show_call_to_arms()
 		return
@@ -1280,6 +1286,47 @@ func _show_council() -> void:
 		_refresh_notices()
 		_autosave()
 		_continue_turn_start())
+
+
+## An event of the realm (M27e, GDD §53e): a messenger tells it, then its window; a tournament goes
+## back and forth between the bracket and our matches.
+func _show_realm_event() -> void:
+	_clear_selection()
+	var events := state.realm.events
+	var kind := events.pending[0]
+	var key := "%d %s" % [state.turn, kind]
+	var under_way := kind == RealmEvents.TOURNAMENT and events.tournament.general != null
+	if not kind in [RealmEvents.CROWNED, RealmEvents.FREED] and not under_way and _event_told != key:
+		_event_told = key
+		Cutscene.play($UI, HallScene.of_message(state, events.report(state.realm)), _show_realm_event)
+		return
+	Sfx.play(&"event")
+	if kind == RealmEvents.TOURNAMENT:
+		var bracket := TournamentWindow.new()
+		$UI.add_child(bracket)
+		bracket.open(state)
+		bracket.closed.connect(func() -> void:
+			if bracket.wants_fight:
+				_play_tournament_match()
+			else:
+				_after_realm_event())
+		return
+	var window: RealmEventWindow = HordeWindow.new() if kind == RealmEvents.HORDE else RealmEventWindow.new()
+	$UI.add_child(window)
+	window.open(state)
+	window.closed.connect(_after_realm_event)
+
+
+func _after_realm_event() -> void:
+	_refresh_economy()
+	_refresh_notices()
+	_autosave()
+	_continue_turn_start()
+
+
+func _play_tournament_match() -> void:
+	var tournament := state.realm.events.tournament
+	_play_spar(tournament.general, 1.0, tournament, _after_realm_event)
 
 
 ## M19b (GDD §43): an ally attacked over its alliance with us asks us to join its war.
@@ -1789,21 +1836,27 @@ func _open_spar(general: General, bonus: float = 1.0, after: Callable = Callable
 		if after.is_valid():
 			after.call()
 		return
+	_play_spar(general, bonus, null, func() -> void:
+		if after.is_valid():
+			after.call()
+			return
+		_autosave()
+		_open_officer(general))
+
+
+## A spar or a match of `tournament`, with the battle music, then `after`.
+func _play_spar(general: General, bonus: float, tournament: Tournament, after: Callable) -> void:
 	ScreenFade.cut()
 	var screen := SparScreen.new()
 	$UI.add_child(screen)
-	screen.start(state, general, 0, bonus)
+	screen.start(state, general, 0, bonus, &"", tournament)
 	Sfx.music(&"battle")
 	_ambience.active = false
 	screen.finished.connect(func(_result: Dictionary) -> void:
 		ScreenFade.cut()
 		_ambience.active = true
 		Sfx.music(&"kingdom")
-		if after.is_valid():
-			after.call()
-			return
-		_autosave()
-		_open_officer(general))
+		after.call())
 
 
 ## The memory card mini game (M16k); the advisor's window opens again afterwards to show the XP.
@@ -1984,6 +2037,8 @@ func _income_source_text(entry: Dictionary) -> String:
 			return "Mưu sĩ Nội chính (thêm sản lượng)"
 		&"worn":
 			return "Thiếu vật liệu tu bổ công trình"
+		&"disaster":
+			return "Thiên tai ở đất nhà"
 		&"granary":
 			return "Kho lương (giảm lương thực nuôi quân)"
 		&"magistrate":
@@ -2310,7 +2365,7 @@ func _besiege(group: Array, town_id: int, after: Callable = Callable()) -> void:
 		var report := BattleReport.new()
 		$UI.add_child(report)
 		var lines := report.army_loss_lines(result, state.units)
-		lines.append("%s mất %d lính, trấn còn %d." % [nation.name if nation.id == Realm.REBELS else "Quân " + nation.name,
+		lines.append("%s mất %d lính, trấn còn %d." % [nation.name if Realm.is_outsider(nation.id) else "Quân " + nation.name,
 				result.enemy_lost, town.garrison])
 		lines.append_array(_realm_lines(result))
 		var loot := UiFormat.amounts(result.loot, _resource_types)
@@ -2437,4 +2492,8 @@ func _realm_lines(result: Dictionary) -> Array[String]:
 	var lines := _ally_lines(merged)
 	if result.has("enemy_general"):
 		lines.append_array(_enemy_officer_lines({"enemy_officers": {"general": result.enemy_general}}))
+	var spoils: Dictionary = result.get("spoils", {})
+	if not spoils.is_empty():
+		lines.append("Chiến lợi phẩm từ Man tộc: %s." % UiFormat.amounts(spoils, _resource_types))
+	lines.append_array(result.get("seal_news", []))
 	return lines

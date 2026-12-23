@@ -40,11 +40,11 @@ const ALLY_FOCUS := 1.5
 const ALLY_INTERCEPT_RATIO := 1.2
 
 
-## Every nation still fighting on its own (not destroyed, not the rebels, not our vassal).
+## Every nation still fighting on its own (not destroyed, not the rebels or the horde, not our vassal).
 static func live_nations(realm: Realm) -> Array[Realm.Nation]:
 	var result: Array[Realm.Nation] = []
 	for nation: Realm.Nation in realm.nations.values():
-		if not nation.destroyed and nation.id != Realm.REBELS and not nation.submitted:
+		if not nation.destroyed and not Realm.is_outsider(nation.id) and not nation.submitted:
 			result.append(nation)
 	return result
 
@@ -53,7 +53,7 @@ static func income(realm: Realm, nation_id: StringName, difficulty: int) -> floa
 	var total := 0.0
 	for town in realm.towns:
 		if town.owner == nation_id:
-			total += CAPITAL_INCOME if town.is_capital() else TOWN_INCOME
+			total += (CAPITAL_INCOME if town.is_capital() else TOWN_INCOME) * realm.events.yield_share(town.id)
 	return total * INCOME_BY_DIFFICULTY[clampi(difficulty, 0, INCOME_BY_DIFFICULTY.size() - 1)]
 
 
@@ -116,24 +116,25 @@ static func run_turn(realm: Realm, state: KingdomState) -> Dictionary:
 	for nation in live_nations(realm):
 		var treasury: float = realm.treasury.get(nation.id, 0.0) + income(realm, nation.id, state.difficulty)
 		var owned := realm.count_owned(nation.id)
-		if treasury >= ARMY_COST and realm.armies_of(nation.id).size() < max_armies(owned) \
+		if treasury >= ARMY_COST and not realm.events.in_crisis(nation.id) and realm.armies_of(nation.id).size() < max_armies(owned) \
 				and realm.towns[nation.capital()].owner == nation.id:
 			treasury -= ARMY_COST
 			raise_army(realm, state, nation)
 		realm.treasury[nation.id] = minf(treasury, MAX_TREASURY)
 	for army in realm.armies:
-		if realm.towns[army.town].owner == army.nation and army.soldiers < army.max_soldiers \
-				and not realm.is_ally(army):
+		# The horde acts on its own (Hordes.run_turn) and gets no fresh men.
+		if army.nation != Realm.HORDE and realm.towns[army.town].owner == army.nation and army.soldiers < army.max_soldiers \
+				and not realm.is_ally(army) and realm.events.recovers(army.town):
 			army.soldiers = mini(army.max_soldiers, army.soldiers + ceili(army.max_soldiers * ARMY_REGEN * (1.0 + realm.enemy_regen)))
 	news.append_array(ally_intercepts(realm, state))
 	# Attacks announced on an earlier turn, grouped by nation and town.
 	var groups := {}
 	for army in realm.armies:
-		if not army.has_target() or army.order_turn >= turn or realm.is_ally(army):
+		if not army.has_target() or army.order_turn >= turn or realm.is_ally(army) or army.nation == Realm.HORDE:
 			continue
 		var target := realm.towns[army.target]
-		if not RealmMap.are_neighbors(army.town, target.id) or target.owner == army.nation \
-				or not realm.diplomacy.at_war(army.nation, target.owner):
+		if not RealmMap.are_neighbors(army.town, target.id) or realm.events.road_cut(army.town, target.id) or target.owner == army.nation \
+				or not realm.events.may_attack(realm, army.nation, target.owner):
 			army.target = -1
 			continue
 		var key := "%s:%d" % [army.nation, target.id]
@@ -154,7 +155,8 @@ static func run_turn(realm: Realm, state: KingdomState) -> Dictionary:
 		for id in entry.armies:
 			busy[int(id)] = true
 	for army in realm.armies.duplicate():
-		if busy.has(army.id) or army.has_target() or not realm.armies.has(army) or realm.is_ally(army):
+		if busy.has(army.id) or army.has_target() or not realm.armies.has(army) or realm.is_ally(army) \
+				or army.nation == Realm.HORDE or realm.events.in_crisis(army.nation):
 			continue
 		var target := pick_target(realm, state, army)
 		if target >= 0:
@@ -175,6 +177,9 @@ static func run_turn(realm: Realm, state: KingdomState) -> Dictionary:
 static func ally_intercepts(realm: Realm, state: KingdomState) -> Array[String]:
 	var news: Array[String] = []
 	var allies := realm.diplomacy.allies_of_player(realm)
+	for id in realm.events.hordes.rallied:
+		if not allies.has(id):
+			allies.append(id)
 	if allies.is_empty():
 		return news
 	for enemy in realm.armies.duplicate():
@@ -182,12 +187,13 @@ static func ally_intercepts(realm: Realm, state: KingdomState) -> Array[String]:
 				or enemy.order_turn >= state.turn or realm.towns[enemy.target].owner != Realm.PLAYER:
 			continue
 		for ally_id in allies:
-			if not realm.diplomacy.at_war(ally_id, enemy.nation):
+			if not realm.diplomacy.at_war(ally_id, enemy.nation) or realm.events.in_crisis(ally_id):
 				continue
 			var group: Array = []
 			var power := 0
 			for army in realm.armies_of(ally_id):
-				if not army.has_target() and RealmMap.are_neighbors(army.town, enemy.town):
+				if not army.has_target() and RealmMap.are_neighbors(army.town, enemy.town) \
+						and not realm.events.road_cut(army.town, enemy.town):
 					group.append(army)
 					power += army.soldiers
 			if group.is_empty() or power < enemy.soldiers * ALLY_INTERCEPT_RATIO:
@@ -215,25 +221,31 @@ static func ally_intercepts(realm: Realm, state: KingdomState) -> Array[String]:
 static func pick_target(realm: Realm, state: KingdomState, army: NationArmy) -> int:
 	var best := -1
 	var best_score := 0.0
-	for id in RealmMap.neighbors(army.town):
+	for id in realm.events.open_neighbors(army.town):
 		var town := realm.towns[id]
 		# Our capital too (GDD §40): taking it wins the war.
-		if town.owner == army.nation or not realm.diplomacy.at_war(army.nation, town.owner):
+		if town.owner == army.nation or not realm.events.may_attack(realm, army.nation, town.owner):
 			continue
 		var power := 0.0
 		for mate in realm.armies_at(army.town):
 			if mate.nation == army.nation and (not mate.has_target() or mate.target == id):
 				power += mate.soldiers
 		var ratio := power / maxf(1.0, defense_of(realm, town, state))
-		if ratio < (ATTACK_RATIO if town.owner == Realm.PLAYER else NATION_RATIO):
+		# A nation that answered our call goes for the horde first (Hordes.rallied).
+		var hunts := town.owner == Realm.HORDE and realm.events.hordes.rallied.has(army.nation)
+		if ratio < (ATTACK_RATIO if town.owner == Realm.PLAYER or hunts else NATION_RATIO):
 			continue
 		var score := ratio
 		if town.owner == Realm.PLAYER:
 			score *= PLAYER_WEIGHT[clampi(state.difficulty, 0, PLAYER_WEIGHT.size() - 1)]
 		if town.is_capital():
 			score *= CAPITAL_WEIGHT
+		if hunts:
+			score *= Hordes.RALLY_FOCUS
+		if id == realm.events.seal.town:
+			score *= RealmSeal.FOCUS
 		# Our allies go first for our enemies (GDD §37).
-		if realm.diplomacy.allied(Realm.PLAYER, army.nation) and town.owner != Realm.REBELS \
+		if realm.diplomacy.allied(Realm.PLAYER, army.nation) and not Realm.is_outsider(town.owner) \
 				and realm.diplomacy.at_war(Realm.PLAYER, town.owner):
 			score *= ALLY_FOCUS
 		if score > best_score:
@@ -256,7 +268,7 @@ static func step_to_border(realm: Realm, army: NationArmy) -> int:
 			while came_from[step] != army.town:
 				step = came_from[step]
 			return step if realm.towns[step].owner == army.nation else -1
-		for next in RealmMap.neighbors(town):
+		for next in realm.events.open_neighbors(town):
 			if not came_from.has(next):
 				came_from[next] = town
 				queue.append(next)
@@ -272,6 +284,10 @@ static func army_side(realm: Realm, state: KingdomState, group: Array, title: St
 	for army: NationArmy in group:
 		soldiers += army.soldiers
 	realm.add_nation_units(side, nation, soldiers, state)
+	if nation.id == Realm.HORDE and realm.events.seal.mastered_by(Realm.HORDE):
+		for unit in side.units:
+			unit.attack_mult += RealmSeal.HORDE_ATTACK
+			unit.range_mult += RealmSeal.HORDE_ATTACK
 	var leader := leader_of(group)
 	if leader != null and leader.general != null:
 		state.generals.lead_officer(side, leader.general)
@@ -337,7 +353,10 @@ static func fight(realm: Realm, state: KingdomState, group: Array, town: Realm.T
 	for army: NationArmy in group:
 		if realm.armies.has(army):
 			army.town = town.id
-	if town.is_capital() and owner.id != Realm.REBELS and owner.capital() == town.id:
+	if town.is_capital() and not Realm.is_outsider(owner.id) and owner.capital() == town.id:
+		if attacker.id == Realm.HORDE:
+			# The horde wants loot, not a realm: the nation lives on in its other towns (Hordes.sweep).
+			return "%s chiếm kinh đô %s của %s!" % [attacker.name, town.name, owner.name]
 		fall(realm, owner, attacker.id)
 		return "%s chiếm kinh đô %s: %s bị diệt!" % [attacker.name, town.name, owner.name]
 	return "%s chiếm trấn %s của %s." % [attacker.name, town.name, owner.name]

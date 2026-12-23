@@ -3,6 +3,7 @@ extends RefCounted
 ## An army of an AI nation on the realm map (GDD §35, M18f-b1): one general (generated, never
 ## ours), a number of soldiers of the nation's kind, the town it stands in and the town it has
 ## announced an attack on (target, a turn ahead: drawn on the map so the player can answer).
+## An army of the horde (Hordes) stands in town -1 while it is outside the map.
 
 var id := 0
 var nation: StringName
@@ -14,6 +15,8 @@ var town := -1
 ## turn ends.
 var target := -1
 var order_turn := 0
+## The horde: it stays where it is until this turn ends.
+var rest_until := 0
 
 
 func has_target() -> bool:
@@ -22,7 +25,8 @@ func has_target() -> bool:
 
 func to_save() -> Dictionary:
 	return {"id": id, "nation": String(nation), "general": general.to_save() if general != null else {},
-			"soldiers": soldiers, "max": max_soldiers, "town": town, "target": target, "order_turn": order_turn}
+			"soldiers": soldiers, "max": max_soldiers, "town": town, "target": target, "order_turn": order_turn,
+			"rest": rest_until}
 
 
 static func from_save(data: Dictionary) -> NationArmy:
@@ -36,4 +40,5 @@ static func from_save(data: Dictionary) -> NationArmy:
 	army.town = int(data.town)
 	army.target = int(data.get("target", -1))
 	army.order_turn = int(data.get("order_turn", 0))
+	army.rest_until = int(data.get("rest", 0))
 	return army

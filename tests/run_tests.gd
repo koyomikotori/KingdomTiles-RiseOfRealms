@@ -94,6 +94,8 @@ const TEST_FILES := [
 	"res://tests/test_m28a_upkeep_forge.gd",
 	"res://tests/test_m28b_jobs_paths.gd",
 	"res://tests/test_m28c_cutscenes.gd",
+	"res://tests/test_m27e_events.gd",
+	"res://tests/test_m27e_hordes.gd",
 ]
 
 
@@ -109,6 +111,7 @@ func _initialize() -> void:
 	KingdomState.reserve_on = false
 	KingdomState.land_rewards_on = false
 	KingdomState.finds_on = false
+	RealmEvents.enabled = false
 	# Never the player's achievements (M18b).
 	AchievementStore.use_file("user://test_achievements.cfg")
 	var total := 0

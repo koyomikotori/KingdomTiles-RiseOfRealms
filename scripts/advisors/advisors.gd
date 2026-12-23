@@ -1,6 +1,6 @@
 class_name Advisors
 extends RefCounted
-## The kingdom's advisors (mưu sĩ, GDD §8 M11f): up to MAX_ADVISORS, each holding at most one of
+## The kingdom's advisors (mưu sĩ, GDD §8 M11f): up to max_advisors, each holding at most one of
 ## the three posts. Nội chính helps the economy, Ngoại giao the diplomacy, Quân sự goes to battle
 ## (army bonuses + stratagems). Owned by KingdomState; takes what it needs as arguments.
 ## Recruitment goes through the shared candidate list in Generals.
@@ -9,7 +9,7 @@ signal changed
 ## An advisor joined (recruited, an event, the start); for the statistics (M18h).
 signal joined(advisor: Advisor)
 
-const MAX_ADVISORS := 3
+const BASE_ADVISORS := 3
 const POSTS: Array[StringName] = [&"admin", &"diplomacy", &"military"]
 const POST_NAMES: Dictionary[StringName, String] = {&"admin": "Nội chính", &"diplomacy": "Ngoại giao",
 		&"military": "Quân sự"}
@@ -82,8 +82,14 @@ func generate(stars: int) -> Advisor:
 	return advisor
 
 
-## The cap in this game: MAX_ADVISORS, Realm.MAX_ADVISORS in the realm phase (set by KingdomState).
-var max_advisors := MAX_ADVISORS
+## The cap in this game: cap_for the castle, Realm.MAX_ADVISORS in the realm phase (set by
+## KingdomState.sync_officer_caps).
+var max_advisors := BASE_ADVISORS
+
+
+## One per post up to castle level 3, then as many as the castle's level (6 at level 6).
+static func cap_for(castle_level: int) -> int:
+	return maxi(BASE_ADVISORS, castle_level)
 
 
 func is_full() -> bool:

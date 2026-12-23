@@ -24,7 +24,8 @@ func moves(realm: Realm) -> Dictionary[RefCounted, Array]:
 		if places.has(force) and places[force] != force.town:
 			result[force] = RealmMap.path(places[force], force.town)
 	for army in realm.armies:
-		if places.has(army) and places[army] != army.town:
+		# An army of the horde rode in from outside the map: no road to replay.
+		if places.has(army) and places[army] >= 0 and places[army] != army.town:
 			result[army] = RealmMap.path(places[army], army.town)
 	return result
 
