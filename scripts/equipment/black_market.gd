@@ -13,6 +13,9 @@ signal changed
 enum Result { OK, SOLD, CANNOT_AFFORD, STORAGE_FULL, NO_REFRESHES, CLOSED, AWAY, NOT_OWNED }
 
 const INTERVAL := 8
+## Night markets (M28b) bring the merchant back sooner, by MAX_CUT turns at most, and cheaper.
+const MAX_CUT := 3
+const MAX_NIGHT_DISCOUNT := 0.15
 const SLOTS := 6
 const MAX_REFRESHES := 3
 const REFRESH_COST: Dictionary[StringName, int] = {&"ore": 10, &"hardwood": 10}
@@ -34,6 +37,9 @@ const SELL_FACTOR := 1.5
 
 ## Share off every price when the offers are laid out (an advisor's Phú thương, set by KingdomState).
 var discount := 0.0
+## Turns off INTERVAL (KingdomState), and the turn of the last visit.
+var visit_cut := 0
+var last_visit := 0
 ## Offers while the merchant is here: {"item": Item or null (a scroll), "cost": amounts, "sold": bool}.
 var offers: Array[Dictionary] = []
 var refreshes_left := 0
@@ -42,13 +48,12 @@ var open := false
 var rng := RandomNumberGenerator.new()
 
 
-static func is_visit_turn(turn: int) -> bool:
-	return turn > 0 and turn % INTERVAL == 0
+func interval() -> int:
+	return INTERVAL - clampi(visit_cut, 0, MAX_CUT)
 
 
-## Turns until the next visit (0 on a visit turn).
-static func turns_until_visit(turn: int) -> int:
-	return posmod(-turn, INTERVAL)
+func is_due(turn: int) -> bool:
+	return turn - last_visit >= interval()
 
 
 ## The merchant arrives: fresh offers and refreshes.
@@ -274,10 +279,12 @@ func to_save() -> Dictionary:
 	for offer in offers:
 		saved.append({"item": offer.item.to_save() if offer.item != null else {}, "cost": offer.cost.duplicate(),
 				"sold": offer.sold})
-	return {"open": open, "refreshes_left": refreshes_left, "offers": saved}
+	return {"open": open, "refreshes_left": refreshes_left, "offers": saved, "last_visit": last_visit}
 
 
-func load_save(data: Dictionary) -> void:
+## Saves from before M28b came every INTERVAL turns exactly.
+func load_save(data: Dictionary, turn: int = 0) -> void:
+	last_visit = int(data.get("last_visit", turn - turn % INTERVAL))
 	open = bool(data.get("open", false))
 	refreshes_left = int(data.get("refreshes_left", 0))
 	offers.clear()

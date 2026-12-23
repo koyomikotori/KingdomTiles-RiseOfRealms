@@ -80,7 +80,7 @@ const MAX_TRADE_GAIN_PER_TURN := 3
 ## Total value of goods a clan accepts from the player per turn (stops buy-here-sell-there loops).
 const TRADE_CAPACITY_PER_TURN := 40
 ## Markets make prices at most this much better (GDD §8 M14e).
-const MAX_MARKET_PRICE := 0.15
+const MAX_MARKET_PRICE := 0.5
 ## Clans below this tier refuse to trade.
 const MIN_TRADE_TIER := Tier.NEUTRAL
 

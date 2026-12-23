@@ -114,6 +114,8 @@ var edicts := Edicts.new()
 var policies := Policies.new()
 ## The techniques studied in the Học quán (GDD §47e, M21e).
 var research := Research.new()
+## What the one-of-a-kind buildings can be told to do (GDD §54d, M28b).
+var jobs := BuildingJobs.new()
 ## False when building upkeep could not be paid last turn; building effects pause.
 var buildings_supplied := true
 ## Materials of the upkeep were short last turn (M28a): buildings from BuildingData.MATERIAL_FROM on
@@ -273,7 +275,9 @@ func _sync_advisors() -> void:
 	diplomacy.wariness_cut = advisors.wariness_cut() - policies.value(&"wariness")
 	diplomacy.set_persuasion(advisors.persuasion())
 	diplomacy.set_policy_relation(roundi(policies.value(&"relation")), roundi(building_effect(&"relation")))
-	black_market.discount = advisors.passive_amount(AdvisorPassive.MERCHANT) + modifier(&"trade")
+	black_market.discount = advisors.passive_amount(AdvisorPassive.MERCHANT) + modifier(&"trade") \
+			+ minf(BlackMarket.MAX_NIGHT_DISCOUNT, building_effect(&"market_discount"))
+	black_market.visit_cut = roundi(building_effect(&"market_visits"))
 	wars.regen_bonus = policies.value(&"enemy_regen")
 	realm.enemy_regen = policies.value(&"enemy_regen")
 	_sync_unrest()
@@ -514,7 +518,7 @@ func to_save() -> Dictionary:
 	return {"turn": turn, "buildings_supplied": buildings_supplied, "buildings_worn": buildings_worn, "castle_level": castle_level,
 			"castle_turns": castle_turns, "board": board.to_save(),
 			"hand": hand.to_save(), "hand_extra": hand.extra_to_save(), "land_features": true, "stockpile": stockpile.to_save(), "army": army.to_save(generals.generals), "corps": true,
-			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(), "renown": renown.to_save(), "edicts": edicts.to_save(), "policies": policies.to_save(), "research": research.to_save(), "population": population.to_save(), "reserve": reserve,
+			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(), "renown": renown.to_save(), "edicts": edicts.to_save(), "policies": policies.to_save(), "research": research.to_save(), "jobs": jobs.to_save(), "population": population.to_save(), "reserve": reserve,
 			"events": events.to_save(), "generals": generals.to_save(), "advisors": advisors.to_save(),
 			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "prison": prison.to_save(), "clan_leaders": clan_leaders.to_save(), "hostages": hostages.to_save(), "clan_wars": clan_wars.to_save(), "finds": finds.to_save(), "unlocks": unlocks.to_save(),
 			"difficulty": difficulty, "kingdom_name": kingdom_name, "player_color": player_color.to_html(false), "ruler": ruler.to_save(), "counselor": counselor,
@@ -528,6 +532,7 @@ func load_save(data: Dictionary) -> void:
 	buildings_supplied = bool(data.buildings_supplied)
 	buildings_worn = bool(data.get("buildings_worn", false))
 	unlocks.load_save(data.get("unlocks", {}))
+	jobs.load_save(data.get("jobs", {}))
 	# Saves from before M14h: Normal, the default name and color.
 	difficulty = clampi(int(data.get("difficulty", Difficulty.Level.NORMAL)), 0, Difficulty.NAMES.size() - 1)
 	kingdom_name = String(data.get("kingdom_name", DEFAULT_KINGDOM_NAME))
@@ -586,7 +591,7 @@ func load_save(data: Dictionary) -> void:
 	# Saves from before M16c have no scrolls.
 	scrolls = int(data.get("scrolls", 0))
 	# Saves from before M16d have no black market.
-	black_market.load_save(data.get("black_market", {}))
+	black_market.load_save(data.get("black_market", {}), turn)
 	# Saves from before M16e have no morale effects.
 	morale_effects.load_save(data.get("morale_effects", []))
 	raid_pressure.load_save(data.get("raid_pressure", []))
@@ -786,7 +791,7 @@ func _advance_construction() -> Array[Dictionary]:
 		if upgrading:
 			board.set_building_level(origin, cell.building_level + 1)
 		var data: BuildingData = buildings.get(cell.building_id)
-		finished.append({"name": data.name_at(cell.building_level) if data != null else String(cell.building_id),
+		finished.append({"name": data.name_at(cell.building_level, cell.building_path) if data != null else String(cell.building_id),
 				"level": cell.building_level, "upgrade": upgrading, "origin": origin})
 		_note_built(cell.building_id, upgrading)
 	for made in Housing.merge(board, buildings):
@@ -811,7 +816,8 @@ func priced(amounts: Dictionary[StringName, int], effect: StringName) -> Diction
 
 ## Policies, techniques, the wonder and our vassals' gifts (M27d) together on one effect, signed (M21d, M21e).
 func modifier(effect: StringName) -> float:
-	return policies.value(effect) + research.value(effect) + building_effect(effect) + realm.vassal_perk(effect)
+	return policies.value(effect) + research.value(effect) + building_effect(effect) + realm.vassal_perk(effect) \
+			+ jobs.value(effect)
 
 
 func knows_techs(building: BuildingData) -> bool:
@@ -880,11 +886,31 @@ func move_building(from_origin: Vector2i, to_origin: Vector2i) -> BuildRules.Res
 	var result := BuildRules.check_move(board, building, from_origin, to_origin)
 	if result == BuildRules.Result.OK:
 		var level := board.get_building_level(from_origin)
+		var path := board.get_building_path(from_origin)
 		board.remove_building(from_origin)
 		board.place_building(building.building_id, to_origin, building.size)
 		board.set_building_level(to_origin, level)
+		board.set_building_path(to_origin, path)
 		Housing.merge(board, buildings)
 	return result
+
+
+# --- Ways a building goes (GDD §54d, M28b) ------------------------------------------------
+
+func can_choose_path(origin: Vector2i) -> bool:
+	var cell := board.get_cell(origin)
+	return cell != null and buildings.has(cell.building_id) and buildings[cell.building_id].has_paths() \
+			and cell.building_level >= BuildingData.PATH_LEVEL and cell.building_path == 0 and not cell.is_idle()
+
+
+## Sets the building at `origin` on way 1 or 2 for good.
+func choose_path(origin: Vector2i, path: int) -> bool:
+	if not can_choose_path(origin) or path < 1 or path > 2:
+		return false
+	board.set_building_path(origin, path)
+	_apply_origin()
+	jobs.changed.emit()
+	return true
 
 
 # --- Building levels (GDD §8, economy v2) -------------------------------------------------
@@ -1136,7 +1162,9 @@ func building_effect(effect_id: StringName) -> float:
 	for cell in board.get_all_cells():
 		if cell.has_building() and cell.coord == cell.building_origin and not cell.is_idle() \
 				and buildings.has(cell.building_id):
-			total += buildings[cell.building_id].effect_at(effect_id, cell.building_level) * work_share(cell)
+			var building := buildings[cell.building_id]
+			total += (building.effect_at(effect_id, cell.building_level)
+					+ building.path_effect(effect_id, cell.building_path)) * work_share(cell)
 	return total
 
 
@@ -1218,7 +1246,7 @@ func training_xp() -> float:
 	for cell in board.get_all_cells():
 		if cell.has_building() and cell.coord == cell.building_origin and not cell.is_idle() 				and buildings.has(cell.building_id) and buildings[cell.building_id].enables_replenishment:
 			amount += Experience.TRAINING_XP_PER_LEVEL * (cell.building_level - 1)
-	return amount
+	return amount * (1.0 + building_effect(&"drill"))
 
 
 ## A barracks at Experience.ELITE_TRAINING_LEVEL trains squads on to the top level.
@@ -1258,7 +1286,7 @@ func get_turn_yield() -> Dictionary[StringName, int]:
 
 
 ## What changes yields and upkeep by a share, each with its own line in the income breakdown.
-const BONUS_SOURCES: Array[StringName] = [&"policy", &"research", &"wonder", &"people", &"tax", &"order"]
+const BONUS_SOURCES: Array[StringName] = [&"policy", &"research", &"wonder", &"people", &"tax", &"order", &"rite"]
 
 
 func _bonus_value(source: StringName, effect: StringName) -> float:
@@ -1267,6 +1295,8 @@ func _bonus_value(source: StringName, effect: StringName) -> float:
 			return policies.value(effect)
 		&"research":
 			return research.value(effect)
+		&"rite":
+			return jobs.value(effect)
 		&"people", &"tax", &"order":
 			return _people_value(source) if population_on and effect in [&"farm", &"craft"] else 0.0
 	return building_effect(effect)
@@ -1518,7 +1548,7 @@ func reserve_cap() -> int:
 	var cap := RESERVE_PER_CASTLE_LEVEL * castle_level
 	for level in _barracks_levels():
 		cap += RESERVE_PER_BARRACKS_LEVEL * level
-	return cap
+	return cap + roundi(building_effect(&"reserve_cap"))
 
 
 ## Soldiers the barracks train a turn: RESERVE_TRAIN_BASE + RESERVE_TRAIN_PER_LEVEL × level each,
@@ -1527,6 +1557,7 @@ func reserve_training() -> int:
 	var amount := 0
 	for level in _barracks_levels():
 		amount += RESERVE_TRAIN_BASE + RESERVE_TRAIN_PER_LEVEL * level
+	amount += roundi(building_effect(&"reserve_training"))
 	return roundi(amount * (1.0 + modifier(&"replenish")))
 
 
@@ -1823,6 +1854,7 @@ func end_turn() -> Dictionary:
 	var agreements := diplomacy.run_agreements(stockpile)
 	var completed := _advance_construction()
 	var studied := research.end_turn(self)
+	jobs.end_turn(self)
 	var back_to_work := board.tick_disabled()
 	# An invasion may have taken the forge.
 	if board.count_buildings(FORGE_ID, true) == 0:
@@ -1854,7 +1886,7 @@ func end_turn() -> Dictionary:
 		population.uprising_started()
 	var realm_report := realm.end_turn(self)
 	var trained := _train_reserve() if reserve_on else 0
-	var jobs := _do_jobs()
+	var worked := _do_jobs()
 	clan_officers.end_turn(wars)
 	morale_effects.end_turn()
 	raid_pressure.end_turn()
@@ -1863,7 +1895,7 @@ func end_turn() -> Dictionary:
 	Loyalty.end_turn(self)
 	_on_officers_changed()
 	var healing := roundi(building_effect(&"wound_healing"))
-	var healed := generals.end_turn(castle_level, turn, healing, jobs.rested)
+	var healed := generals.end_turn(castle_level, turn, healing, worked.rested)
 	var advisors_healed := advisors.end_turn(healing)
 	_teach_officers()
 	sync_season()
@@ -1876,7 +1908,7 @@ func end_turn() -> Dictionary:
 			"buildings_supplied": buildings_supplied, "replenished": replenished, "agreements": agreements}
 	report["completed"] = completed
 	report["trained"] = trained
-	report["jobs"] = jobs
+	report["jobs"] = worked
 	report["studied"] = studied
 	report["back_to_work"] = back_to_work
 	report["forged"] = forged
@@ -1923,7 +1955,7 @@ func end_turn() -> Dictionary:
 		report["pending_invasion"] = {"clan_id": invader, "simulator": invasion}
 	elif raid != null and (events.raid_forced or rng.randf() < RaidSystem.get_raid_chance(self, raid)):
 		events.raid_forced = false
-		var bandits := RaidSystem.create_bandit_side(raid, enemy_units, turn, rng, wars.enemy_scale)
+		var bandits := RaidSystem.create_bandit_side(raid, enemy_units, turn, rng, wars.enemy_scale * (1.0 - building_effect(&"raid_size")))
 		clan_officers.lead_bandits(bandits, turn)
 		var defenders := create_kingdom_side(&"")
 		morale_effects.apply(defenders, bandits, ClanOfficers.BANDITS)
@@ -1935,7 +1967,9 @@ func end_turn() -> Dictionary:
 	# The merchant stays one turn only (GDD §20, M16d).
 	if black_market.open:
 		black_market.leave()
-	if BlackMarket.is_visit_turn(turn) and not victory.lost:
+	_apply_origin()
+	if black_market.is_due(turn) and not victory.lost:
+		black_market.last_visit = turn
 		black_market.arrive(equipment)
 		report["black_market"] = true
 	if edicts_on:

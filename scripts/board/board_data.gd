@@ -247,6 +247,7 @@ func place_building(building_id: StringName, origin: Vector2i, size: Vector2i) -
 		cell.building_id = building_id
 		cell.building_origin = origin
 		cell.building_level = 1
+		cell.building_path = 0
 		cell.building_turns = 0
 		cell.building_upgrading = false
 		cell_changed.emit(coord)
@@ -256,6 +257,17 @@ func place_building(building_id: StringName, origin: Vector2i, size: Vector2i) -
 func get_building_level(origin: Vector2i) -> int:
 	var cell := get_cell(origin)
 	return cell.building_level if cell != null and cell.has_building() else 0
+
+
+func get_building_path(origin: Vector2i) -> int:
+	var cell := get_cell(origin)
+	return cell.building_path if cell != null and cell.has_building() else 0
+
+
+func set_building_path(origin: Vector2i, path: int) -> void:
+	for cell in get_building_cells(origin):
+		cell.building_path = path
+		cell_changed.emit(cell.coord)
 
 
 func set_building_level(origin: Vector2i, level: int) -> void:
@@ -415,6 +427,7 @@ func expand(direction: Vector2i, amount: int) -> void:
 		cell.building_id = old.building_id
 		cell.building_origin = old.building_origin + shift
 		cell.building_level = old.building_level
+		cell.building_path = old.building_path
 		cell.building_turns = old.building_turns
 		cell.building_upgrading = old.building_upgrading
 		cell.occupied = old.occupied
@@ -432,7 +445,7 @@ func to_save() -> Dictionary:
 		if cell.has_terrain() or cell.owned or cell.is_key or cell.has_building():
 			cells.append({"x": cell.coord.x, "y": cell.coord.y, "terrain": String(cell.terrain_id), "owned": cell.owned,
 					"key": cell.is_key, "building": String(cell.building_id),
-					"origin": [cell.building_origin.x, cell.building_origin.y], "level": cell.building_level,
+					"origin": [cell.building_origin.x, cell.building_origin.y], "level": cell.building_level, "path": cell.building_path,
 					"turns": cell.building_turns, "upgrading": cell.building_upgrading, "disabled": cell.disabled_turns,
 					"region_paid": cell.region_paid})
 	return {"width": width, "height": height, "cells": cells, "feature_seed": feature_seed}
@@ -457,6 +470,7 @@ static func from_save(data: Dictionary) -> BoardData:
 			cell.terrain_id = &"farmland"
 		cell.building_origin = Vector2i(int(entry.origin[0]), int(entry.origin[1]))
 		cell.building_level = int(entry.level)
+		cell.building_path = int(entry.get("path", 0))
 		# Saves from before M12d have no construction: everything there is finished.
 		cell.building_turns = int(entry.get("turns", 0))
 		cell.building_upgrading = bool(entry.get("upgrading", false))

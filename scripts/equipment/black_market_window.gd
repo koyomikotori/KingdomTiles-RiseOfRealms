@@ -37,7 +37,7 @@ var _mode_button: Button
 func open(state: KingdomState) -> void:
 	_state = state
 	# When it leaves is in the title, so the left column stays short enough for the screen.
-	var body := build_frame("Chợ đen · chỉ ở lại lượt này, %d lượt sau mới quay lại" % BlackMarket.INTERVAL,
+	var body := build_frame("Chợ đen · chỉ ở lại lượt này, %d lượt sau mới quay lại" % state.black_market.interval(),
 			UiPalette.ACCENT, 0.85)
 	var row := _row([])
 	row.add_theme_constant_override("separation", 16)

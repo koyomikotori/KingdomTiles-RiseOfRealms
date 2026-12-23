@@ -271,5 +271,5 @@ Chi tiết ở GDD §54. Làm trước M27e.
 | Milestone | Nội dung | Ghi chú |
 |---|---|---|
 | M28a | Duy trì tốn gỗ, đá từ cấp 3; lò rèn 3 cột và ghép 3 món; kỳ quan kén đất, xây được hai | đã làm (GDD §54a–c) |
-| M28b | Công trình phụ: việc để giao hoặc hướng để chọn, mỗi nơi một kiểu | cần bàn |
+| M28b | Việc để giao (Y quán, Chùa, Học quán, Quan phủ); hướng từ cấp 3 (Chợ, Kho lương, Trạm lính canh, Doanh trại); viền nhấp nháy báo công trình rảnh | đã làm (GDD §54d) |
 | M28c | Cutscene kiểu Kairosoft: hội đồng chư hầu, sự kiện quan trọng, xây xong kỳ quan | cần bàn |

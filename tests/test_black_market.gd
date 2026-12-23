@@ -34,12 +34,13 @@ func _ensure(state: KingdomState, scroll: bool) -> int:
 
 
 func test_visit_turns() -> void:
-	check(not BlackMarket.is_visit_turn(0), "Never on turn 0")
-	check(not BlackMarket.is_visit_turn(7), "Not on turn 7")
-	check(BlackMarket.is_visit_turn(8), "Turn 8")
-	check(BlackMarket.is_visit_turn(16), "Turn 16")
-	check_eq(BlackMarket.turns_until_visit(5), 3, "3 turns from turn 5")
-	check_eq(BlackMarket.turns_until_visit(8), 0, "0 on a visit turn")
+	var timing := BlackMarket.new()
+	check(not timing.is_due(0), "Never on turn 0")
+	check(not timing.is_due(7), "Not on turn 7")
+	check(timing.is_due(8), "Turn 8")
+	timing.last_visit = 8
+	check(not timing.is_due(15), "Not on turn 15")
+	check(timing.is_due(16), "Turn 16")
 
 
 func test_arrive_stocks_six_offers() -> void:

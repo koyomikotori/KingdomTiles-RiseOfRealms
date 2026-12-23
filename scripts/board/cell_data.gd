@@ -17,6 +17,8 @@ var building_id: StringName = NO_BUILDING
 var building_origin: Vector2i = Vector2i.ZERO
 ## Level of the building covering this cell (same on all its cells; GDD §8, economy v2).
 var building_level := 1
+## The way chosen for it at BuildingData.PATH_LEVEL: 1 or 2, 0 = none yet (M28b).
+var building_path := 0
 ## Turns of construction left (GDD §8, M12d); 0 = finished. While above 0 the building does nothing.
 var building_turns := 0
 ## The construction is an upgrade to building_level + 1 (the building stays at building_level).

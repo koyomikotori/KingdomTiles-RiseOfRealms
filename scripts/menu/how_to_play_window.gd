@@ -48,7 +48,7 @@ const PAGES := [
 		"Thành chính mở khóa công trình và giới hạn mới. Muốn lên cấp thành, bạn phải đã thôn tính (hoặc liên minh với) đủ số gia tộc: 1 / 4 / 8 / 14 / 21 cho cấp 2–6. Cứ 2 gia tộc bị thôn tính, đất vương quốc nở thêm, tối đa 24×24.",
 		"Bấm vào thành để Chiêu hiền: chiêu mộ tướng và mưu sĩ.",
 		"# Thiếu tài nguyên",
-		"Không đủ lương nuôi quân thì lính bỏ trốn. Không đủ lương thực duy trì thì công trình tạm ngừng tác dụng. Từ cấp 3, công trình còn tốn gỗ, đá để tu bổ; thiếu thì chỉ làm được một nửa.",
+		"Không đủ lương nuôi quân thì lính bỏ trốn. Không đủ lương thực duy trì thì công trình tạm ngừng tác dụng. Từ cấp 3, công trình còn tốn gỗ, đá để tu bổ; thiếu thì chỉ làm được một nửa. Viền vàng nhấp nháy: công trình chờ chọn hướng phát triển (từ cấp 3). Viền xanh: công trình đang rảnh, có việc giao được ngay.",
 	]],
 	["Quân đội", [
 		"# Lính",

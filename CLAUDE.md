@@ -177,3 +177,9 @@ Each milestone goes on its own branch (`mN/<topic>`); the user merges it into `m
   `Equipment.forge_jobs` (one per column, `forge_columns(level)`), `start_merge` / `merged_rarity`, `ForgeMergeWindow`;
   `end_turn().forged` is an Array[Item]. Wonders: `MAX_WONDERS`, `SECOND_WONDER_COST`, `needed_terrain/needed_cells`
   (dike), `BuildRules.count_wonders`. Tests: `tests/test_m28a_upkeep_forge.gd`.
+- **M28b building jobs and paths — done, pushed, PR not merged yet** (branch `m28b/building-jobs`, on top of M28a): GDD §54d.
+  `BuildingJobs` (`state.jobs`): heal / hold_rite / hold_trial / teach, `value(effect)` for the rite, `waiting(state)` =
+  origins `BoardView.waiting` outlines (pulsing `_glow` child). Paths: `CellData.building_path`, `BuildingData.path_names`
+  / `path_effects` (added in `KingdomState.building_effect`), `choose_path`. `Officer.study_turns` (away meanwhile).
+  `BlackMarket.last_visit` / `visit_cut` / `is_due`. Watchtower raid cut is the effect `raid_chance`.
+  Tests: `tests/test_m28b_jobs_paths.gd`.

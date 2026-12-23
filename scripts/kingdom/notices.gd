@@ -94,7 +94,7 @@ static func _building_items(state: KingdomState, report: Dictionary) -> Array[Di
 	for origin in state.board.get_construction_origins():
 		var cell := state.board.get_cell(origin)
 		var data: BuildingData = state.buildings.get(cell.building_id)
-		var building_name := data.name_at(cell.building_level) if data != null else String(cell.building_id)
+		var building_name := data.name_at(cell.building_level, cell.building_path) if data != null else String(cell.building_id)
 		if cell.building_upgrading:
 			building.append("%s lên cấp %d: còn %d lượt" % [building_name, cell.building_level + 1, cell.building_turns])
 		else:
@@ -118,12 +118,12 @@ static func _building_items(state: KingdomState, report: Dictionary) -> Array[Di
 	for cell in state.board.get_all_cells():
 		if cell.disabled_turns > 0 and cell.has_building() and cell.coord == cell.building_origin:
 			var data: BuildingData = state.buildings.get(cell.building_id)
-			idle.append("%s bỏ hoang: còn %d lượt" % [data.name_at(cell.building_level) if data != null else String(cell.building_id),
+			idle.append("%s bỏ hoang: còn %d lượt" % [data.name_at(cell.building_level, cell.building_path) if data != null else String(cell.building_id),
 					cell.disabled_turns])
 	for origin: Vector2i in report.get("back_to_work", []):
 		var data: BuildingData = state.buildings.get(state.board.get_cell(origin).building_id)
 		if data != null:
-			idle.append("%s hoạt động trở lại" % data.name_at(state.board.get_building_level(origin)))
+			idle.append("%s hoạt động trở lại" % data.name_at(state.board.get_building_level(origin), state.board.get_building_path(origin)))
 	var unpaid: Array[String] = []
 	if not state.buildings_supplied:
 		unpaid.append("Không đủ phí duy trì: công trình tạm ngưng tác dụng lượt này")

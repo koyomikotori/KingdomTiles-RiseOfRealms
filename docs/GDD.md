@@ -2246,5 +2246,36 @@ Lý do: gỗ và đá không có khoản chi đều nào. Đo trên save thật:
 - Đại đê: 3×3 có ít nhất 5 ô sông hồ, còn lại là đất thường (chỗ 3×3 toàn sông hồ không có ở 8% bản đồ). Trường thành: đồi. Vạn Phật tự: rừng. Thần binh các, Vạn quốc lâu: cỏ. Kỳ quan đã xây trong save cũ giữ nguyên.
 - Được xây hai kỳ quan khác nhau; cái thứ hai đắt gấp đôi. Phá đi hoàn một nửa số đã trả.
 
-### 54d. Công trình phụ (chưa làm, cần bàn thêm)
-Người chơi chốt: có cả việc để giao và hướng để chọn ở cấp cao, nhưng mỗi nơi một kiểu, không áp dụng tất cả. Ví dụ Chợ chỉ chọn hướng, Y quán chữa gấp cho tướng, Kho lương phát chẩn.
+### 54d. Việc để giao và hướng phát triển (M28b) — đã làm, đã chơi thử
+**Người chơi chốt:**
+- Công trình chỉ xây một cái cả ván: có **việc để giao**, tốn tài nguyên và thời gian chờ, không cần cử tướng hay mưu sĩ.
+- Công trình xây được nhiều: lên cấp 3 thì chọn **một trong hai hướng**, mỗi cái chọn riêng, giữ luôn không đổi.
+- Công trình sản xuất chưa có hướng; Nông trại cấp 3 vẫn thành Trang trại.
+- **Viền nhấp nháy nhẹ** trên bản đồ thay cho thông báo cuối lượt: công trình chờ chọn hướng (bấm vào mở bảng chọn), công trình có việc đang rảnh (gồm Xưởng rèn còn cột trống). Không thêm dòng nào vào bảng thông báo.
+
+**Việc để giao:**
+
+| Công trình | Việc | Giá | Tác dụng | Chờ |
+|---|---|---|---|---|
+| Y quán | Chữa gấp một người đang bị thương | 15 lương thực, 3 gỗ cứng × số lượt còn lại | Khỏi ngay | 5 lượt |
+| Chùa | Cầu an hoặc cầu mùa | 40 lương thực, 20 gỗ | Cầu an: quân ta +3 nhuệ khí; cầu mùa: Nông trại, Bến cá +20%; 3 lượt | 8 lượt |
+| Học quán | Giảng tập cho một tướng hoặc mưu sĩ | 30 lương thực, 10 gỗ | Học 3 lượt, không làm việc khác, xong nhận 60 + 15 × cấp kinh nghiệm | học xong là rảnh |
+| Quan phủ | Xử án | 40 lương thực, 20 gỗ, 20 đá | +10 lòng dân, mỗi lượt phai 1 | 8 lượt |
+
+Từ cấp 4 thời gian chờ của Y quán, Chùa và Quan phủ bớt 1 lượt.
+
+**Hướng từ cấp 3 (cộng thêm vào tác dụng sẵn có):**
+
+| Công trình | Hướng 1 | Hướng 2 |
+|---|---|---|
+| Chợ | Chợ phiên: đổi thêm 10 giá trị hàng, giá lợi hơn 3% | Chợ đêm: chợ đen ghé sớm 1 lượt (mọi chợ gộp lại tối đa 3, từ 8 còn 5 lượt), bán rẻ 5% (tối đa 15%) |
+| Kho lương | Nghĩa thương: +3 lòng dân, dân sinh nhanh hơn 10% | Quân nhu: giảm thêm 3% lương nuôi quân, kho dự bị +20 |
+| Trạm lính canh | Pháo đài: khi bị tấn công, phòng thủ quân ta +3% | Sở cảnh sát: +2 lòng dân, giảm thêm 1% khả năng bị cướp, quân cướp ít hơn 5% |
+| Doanh trại | Trại tân binh: luyện thêm 3 quân dự bị mỗi lượt | Thao trường: huấn luyện lính nhanh hơn 25% |
+
+- Kho lương và Trạm lính canh trước đây không nâng cấp được, nay nâng tới cấp 3: mỗi cấp thêm 1% giảm lương nuôi quân (Kho) hoặc 1% giảm khả năng bị cướp (Trạm).
+- Mức lợi giá tối đa của các Chợ nâng từ 15% lên 50% để Chợ phiên có nghĩa khi đã đủ 5 chợ.
+- Hai màu viền: vàng khi chờ chọn hướng, xanh lam nhạt khi có việc đang rảnh.
+- Viền chỉ sáng khi làm được ngay: đủ tài nguyên, và có người bị thương (Y quán) hoặc có người học được / có kỹ thuật nghiên cứu được (Học quán).
+- Người đi học không ra trận, không giữ chức; quân của tướng đó vẫn giữ thành.
+- Save cũ: công trình đã từ cấp 3 trở lên sẽ nhấp nháy để chọn hướng.

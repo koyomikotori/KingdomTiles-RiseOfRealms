@@ -20,6 +20,9 @@ var wounded_turns := 0
 var away := false
 ## What keeps an away officer busy in the realm phase (Realm, M18f), for the UI; "" = an expedition. Not saved.
 var duty := ""
+## Taught at the Học quán (BuildingJobs, M28b; away meanwhile): turns left and the XP it brings.
+var study_turns := 0
+var study_xp := 0
 var level := 1
 ## XP gathered toward the next level (reset on each level up).
 var xp := 0
@@ -55,6 +58,8 @@ static func random_name(rng: RandomNumberGenerator, female: bool, given_names: A
 
 ## Why the officer is away, lowercase: their realm duty (M18f) or the expedition.
 func away_text() -> String:
+	if study_turns > 0:
+		return "đang học ở Học quán"
 	return duty if duty != "" else "đang thảo phạt"
 
 
@@ -146,7 +151,7 @@ func _officer_save() -> Dictionary:
 	for slot in items:
 		worn[String(slot)] = items[slot].to_save()
 	return {"name": name, "stars": stars, "wounded_turns": wounded_turns, "level": level, "xp": xp, "points": points,
-			"look": look.to_save(), "items": worn, "away": away, "breaks": breaks,
+			"look": look.to_save(), "items": worn, "away": away, "study_turns": study_turns, "study_xp": study_xp, "breaks": breaks,
 			"loyalty": loyalty, "service_turns": service_turns, "idle_turns": idle_turns, "gifts": gifts.duplicate(),
 			"last_reward_turn": last_reward_turn, "wish_progress": wish_progress, "wish_done": wish_done}
 
@@ -156,6 +161,8 @@ func _officer_load(data: Dictionary) -> void:
 	stars = int(data.stars)
 	wounded_turns = int(data.wounded_turns)
 	away = bool(data.get("away", false))
+	study_turns = int(data.get("study_turns", 0))
+	study_xp = int(data.get("study_xp", 0))
 	level = int(data.level)
 	xp = int(data.xp)
 	points = int(data.points)

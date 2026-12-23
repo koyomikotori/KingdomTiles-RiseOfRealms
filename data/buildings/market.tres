@@ -18,3 +18,5 @@ build_turns = 2
 upgrade_levels = 6
 effects = Dictionary[StringName, float]({&"trade_capacity": 8.0, &"trade_price": 0.03, &"production_bonus": 0.01})
 level_effects = Dictionary[StringName, float]({&"trade_capacity": 2.0})
+path_names = Array[String](["Chợ phiên", "Chợ đêm"])
+path_effects = Array[Dictionary]([{&"trade_capacity": 10.0, &"trade_price": 0.03}, {&"market_visits": 1.0, &"market_discount": 0.05}])
