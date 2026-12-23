@@ -22,6 +22,7 @@ import world_art
 import map_art
 import house_art
 import wonder_art
+import throne_art
 
 
 # --- Tiles (24×24, seamless, no outline) -------------------------------------------------------
@@ -1023,6 +1024,7 @@ def main() -> None:
                        ("temple", temple)):
         draw().save(f"buildings/{name}.png")
     wonder_art.draw_all(anim_strip)
+    throne_art.draw_all()
     house_art.draw_all(anim_strip)
     for name, draw in (("food", icon_food), ("wood", icon_wood), ("stone", icon_stone), ("ore", icon_ore),
                        ("hardwood", icon_hardwood), ("horses", icon_horses)):
