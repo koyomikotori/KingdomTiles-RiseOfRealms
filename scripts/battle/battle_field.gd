@@ -2,8 +2,8 @@ class_name BattleField
 extends RefCounted
 ## M21b (GDD §47b): where a battle is fought and in what weather. Terrain comes from the place
 ## (the board's edge, the clan's land on the world map, the realm town); weather is rolled by the
-## season. Both stay the same for the whole battle and are read by BattleSimulator through the
-## BattleRecord (`terrain`, `weather`).
+## season. Read by BattleSimulator through the BattleRecord (`terrain`, `weather`). The weather may
+## turn once during the battle (M27c, plan_change); the terrain stays.
 
 enum Terrain { PLAIN, FOREST, HILL }
 enum Weather { SUNNY, RAIN, FOG, WIND, SNOW }
@@ -24,7 +24,7 @@ const HILL_SHOOTING := 1.15
 const RAIN_GUNS := 0.5
 const RAIN_ARROWS := 0.8
 const RAIN_FIRE := 0.5
-## Fog: shooting is blind until it lifts at FOG_TIME battle-seconds.
+## Fog: shooting is blind until it lifts, FOG_TIME battle-seconds after it came.
 const FOG_SHOOTING := 0.6
 const FOG_TIME := 20.0
 ## Wind: arrows drift, fire spreads.
@@ -33,6 +33,16 @@ const WIND_FIRE := 1.5
 ## Snow: horses struggle, the cold slows getting one's breath back.
 const SNOW_CAVALRY_CHARGE := 0.75
 const SNOW_REST := 0.5
+
+## M27c (GDD §53c): the weather turns once in this share of the battles, unannounced, at a moment
+## between CHANGE_FROM and CHANGE_TO battle-seconds; the picture fades over CHANGE_FADE.
+const CHANGE_CHANCE := 0.35
+const CHANGE_FROM := 20.0
+const CHANGE_TO := 45.0
+const CHANGE_FADE := 3.0
+## Said on the battlefield when the weather turns, in Weather order.
+const CHANGE_LINES: Array[String] = ["Trời quang mây tạnh!", "Trời đổ mưa!", "Sương mù kéo tới!", "Gió lớn nổi lên!",
+		"Tuyết bắt đầu rơi!"]
 
 ## Weather weights by season (Seasons.Season), in Weather order.
 const WEATHER_WEIGHTS: Array[Array] = [
@@ -51,6 +61,16 @@ const EDGE_DEPTH := 3
 
 static func roll_weather(season: int, rng: RandomNumberGenerator) -> int:
 	return _pick(WEATHER_WEIGHTS[clampi(season, 0, WEATHER_WEIGHTS.size() - 1)], rng.randf())
+
+
+## Whether, when and to what the weather turns in a battle that starts in `weather`: {} for never,
+## else {"time": float, "weather": int} (another weather of the same season).
+static func plan_change(season: int, weather: int, rng: RandomNumberGenerator) -> Dictionary:
+	if rng.randf() >= CHANGE_CHANCE:
+		return {}
+	var weights: Array = WEATHER_WEIGHTS[clampi(season, 0, WEATHER_WEIGHTS.size() - 1)].duplicate()
+	weights[weather] = 0
+	return {"time": rng.randf_range(CHANGE_FROM, CHANGE_TO), "weather": _pick(weights, rng.randf())}
 
 
 static func roll_terrain(rng: RandomNumberGenerator) -> int:

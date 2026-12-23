@@ -257,8 +257,8 @@ Chi tiết ở GDD §53.
 | Milestone | Nội dung | Ghi chú |
 |---|---|---|
 | M27a | Con tin và cống nạp hai chiều: gia tộc yếu có thể gửi tướng làm con tin thay hàng cống; gia tộc mạnh đòi ta nộp cống, gửi con tin họ chỉ định, hoặc khước từ | đã merge (PR #101) |
-| M27b | Chiến công của bộ + đặc tính đơn vị lão luyện | đã làm, chờ chơi thử (GDD §53b) |
-| M27c | Thời tiết đổi giữa trận + màn ăn mừng sau trận lớn | |
+| M27b | Chiến công của bộ + đặc tính đơn vị lão luyện | đã merge (PR #102) |
+| M27c | Thời tiết đổi giữa trận + màn ăn mừng sau trận lớn | đã làm, chờ chơi thử (GDD §53c) |
 | M27d | Hội đồng chư hầu ở Thiên hạ | |
 | M27e | Sự kiện thiên hạ lớn | |
 | M27f | Bộ trang bị | |

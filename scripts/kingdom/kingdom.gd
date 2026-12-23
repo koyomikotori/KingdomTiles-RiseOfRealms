@@ -106,6 +106,8 @@ var _season_overlay: SeasonOverlay
 ## M22d: the map's sounds, and the big moments (a 5–6★ officer, a new rank).
 var _ambience: MapAmbience
 var _fanfare: Fanfare
+## The great victory the battle just finished won (M27c): {"title", "line"}, {} for none.
+var _triumph := {}
 var _season_icon: TextureRect
 ## The people and lòng dân in the top bar (M21g); opens PeopleWindow.
 var _people_button: Button
@@ -725,7 +727,12 @@ func _play_battle(simulator: BattleSimulator, player_side: int, title: String, o
 		_battle_screen = null
 		_ambience.active = true
 		Sfx.music(&"kingdom")
-		on_finished.call(record))
+		_triumph = {}
+		on_finished.call(record)
+		if _triumph.is_empty() and Triumph.against_odds(record, player_side):
+			_triumph = {"title": "Lấy ít thắng nhiều", "line": Triumph.odds_line(record, player_side)}
+		if not _triumph.is_empty():
+			_fanfare.triumph(_triumph.title, _triumph.line, record.sides[player_side]))
 
 
 ## A big battle (clan wars, invasions, the realm): the player answers mid-battle decisions (M25c).
@@ -817,6 +824,7 @@ func _show_attack_report(clan_id: StringName, result: Dictionary) -> void:
 	var title_text := "Chiến thắng!" if result.won else "Thất bại!"
 	if result.annexed:
 		title_text = "%s đã bị sáp nhập!" % _clan_name(clan_id)
+		_triumph = {"title": "Thôn tính %s" % _clan_name(clan_id), "line": "Đất đai của họ nay thuộc về %s" % state.kingdom_name}
 	elif taken_by != &"":
 		title_text = "%s thôn tính %s!" % [_clan_name(taken_by), _clan_name(clan_id)]
 	report.show_battle(title_text, result.won, "Vương quốc tấn công %s." % _clan_name(clan_id), record,
@@ -2259,6 +2267,7 @@ func _besiege(group: Array, town_id: int, after: Callable = Callable()) -> void:
 		if not loot.is_empty():
 			lines.append("Thu được khi chiếm trấn: %s." % loot)
 		if result.destroyed != &"":
+			_triumph = {"title": "Diệt %s" % nation.name, "line": "Kinh đô %s thất thủ" % town.name}
 			lines.append("Kinh đô thất thủ: %s bị diệt! %d trấn còn lại về tay ta." % [nation.name, result.gained.size()])
 			for id: int in result.holdouts:
 				var holdout: Realm.Town = state.realm.towns[id]

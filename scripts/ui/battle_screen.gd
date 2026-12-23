@@ -33,6 +33,8 @@ var _cut_in: SkillCutIn
 var _tense := false
 var _info_panels: Array[BattleInfoPanel] = []
 var _time_label: Label
+## Terrain and weather in the top bar.
+var _field_row: Control
 var _pause_button: Button
 var _speed_buttons: Array[Button] = []
 var _skip_button: Button
@@ -139,6 +141,7 @@ func _process(delta: float) -> void:
 	_play_sounds(events, delta)
 	_show_stratagems(events, battle_delta)
 	_show_decision_lines(events)
+	_show_weather(events)
 	if _decision == null and _playback.simulator.pending_decision != &"":
 		_show_decision(_playback.simulator.pending_decision)
 	_refresh_orders()
@@ -237,7 +240,8 @@ func _build_top_bar(title: String, record: BattleRecord) -> Control:
 	title_label.add_theme_font_size_override("font_size", 20)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.get_child(0).add_child(title_label)
-	bar.get_child(0).add_child(field_row(record, 20))
+	_field_row = field_row(record, 20)
+	bar.get_child(0).add_child(_field_row)
 	_time_label = Label.new()
 	_time_label.add_theme_font_size_override("font_size", 20)
 	bar.get_child(0).add_child(_time_label)
@@ -401,6 +405,17 @@ func _show_decision_lines(events: Array[Dictionary]) -> void:
 		if event.type == &"decision" and event.side == _player_side:
 			var name := BattleDecision.choice_name(event.situation, event.choice)
 			_add_battle_line("%s thành công!" % name if event.get("success", true) else "%s thất bại, quân ta lúng túng!" % name)
+
+
+## The weather turned (M27c): a line over the field and the new icon in the top bar.
+func _show_weather(events: Array[Dictionary]) -> void:
+	for event in events:
+		if event.type == &"weather":
+			_add_battle_line(BattleField.CHANGE_LINES[event.weather])
+			var row := field_row(_playback.simulator.record, 20)
+			_field_row.add_sibling(row)
+			_field_row.queue_free()
+			_field_row = row
 
 
 func _add_battle_line(line: String) -> void:

@@ -113,6 +113,8 @@ var appear_chance := BattleDecision.APPEAR_CHANCE
 var success_chances: Array[float] = BattleDecision.SUCCESS.duplicate()
 ## Its own rolls, so a battle's fighting goes the same whether decisions are on or not.
 var _decision_rng := RandomNumberGenerator.new()
+## The planned turn of the weather (set_weather_change), {} when none is left.
+var _weather_change := {}
 
 
 func _init(attacker: BattleSide, defender: BattleSide, seed_value: int) -> void:
@@ -135,7 +137,25 @@ func _init(attacker: BattleSide, defender: BattleSide, seed_value: int) -> void:
 func set_field(terrain: int, weather: int) -> BattleSimulator:
 	record.terrain = terrain
 	record.weather = weather
+	record.weather_before = weather
 	return self
+
+
+## The weather turns during this battle (M27c, BattleField.plan_change; {} = it stays).
+func set_weather_change(change: Dictionary) -> BattleSimulator:
+	_weather_change = change
+	return self
+
+
+func _turn_weather() -> void:
+	if _weather_change.is_empty() or time < _weather_change.time:
+		return
+	record.weather_before = record.weather
+	record.weather = _weather_change.weather
+	record.weather_since = time
+	_weather_change = {}
+	record.events.append({"time": time, "type": &"weather", "side": BattleRecord.NO_SIDE, "unit": -1,
+			"weather": record.weather})
 
 
 static func simulate(attacker: BattleSide, defender: BattleSide, seed_value: int,
@@ -169,6 +189,7 @@ func step() -> void:
 		for side in _sides:
 			for unit in side.units:
 				unit.start_morale = unit.morale
+	_turn_weather()
 	_end_skills()
 	for s in 2:
 		_advance_moves(s)
@@ -801,7 +822,7 @@ func shooting_factor(s: int, data: UnitData, unit: BattleSide.Unit = null) -> fl
 			if not gun:
 				factor *= BattleField.WIND_ARROWS
 		BattleField.Weather.FOG:
-			if time < BattleField.FOG_TIME:
+			if time - record.weather_since < BattleField.FOG_TIME:
 				factor *= BattleField.FOG_SHOOTING
 	return factor
 
