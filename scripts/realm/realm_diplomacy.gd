@@ -17,7 +17,7 @@ extends RefCounted
 enum Pact { WAR, PEACE, NEUTRAL, NAP, ALLIANCE }
 enum Result { OK, NOT_LIVE, AT_WAR, NOT_AT_WAR, REFUSED_RECENTLY, NO_ADVISOR, ADVISOR_BUSY, TOO_LOW, IN_BLOC,
 		NO_DIPLOMAT, DISCORD_TOO_SOON, SAME_NATION,
-		ENEMY_OF_ALLY, ALREADY, TOO_SOON, CANNOT_AFFORD }
+		ENEMY_OF_ALLY, ALREADY, TOO_SOON, CANNOT_AFFORD, NOT_NEIGHBOR }
 
 const PACT_NAMES: Array[String] = ["Chiến tranh", "Hòa ước", "Trung lập", "Bất tương xâm", "Liên minh"]
 
@@ -78,6 +78,21 @@ const ALLIANCE_PER_RELATION := 1.0 / 80.0
 const ALLIANCE_PER_DIPLOMACY := 0.02
 const ALLIANCE_MAX := 0.95
 ## Goods sent with a peace offer: shares of the value in food, wood and stone.
+## Demanding that a neighbor bow to us (M27d): the chance adds up from our strength over theirs,
+## the towns they lost, the relation, the envoy, a strong enemy at their door, their bloc, and how
+## many nations bowed already; a refusal costs relation and DEMAND_WAIT turns.
+const DEMAND_STRENGTH := 0.25
+const DEMAND_STRENGTH_MOST := 0.4
+const DEMAND_PER_TOWN := 0.12
+const DEMAND_TOWNS_MOST := 0.36
+const DEMAND_PER_RELATION := 0.002
+const DEMAND_PER_DIPLOMACY := 0.02
+const DEMAND_PRESSED := 0.1
+const DEMAND_BLOC := 0.2
+const DEMAND_WARY := 0.08
+const DEMAND_MAX := 0.8
+const DEMAND_WAIT := 5
+const DEMAND_INSULT := -15.0
 ## Sowing discord (GDD §38, M18f-b2c): the Ngoại giao post holder, once every DISCORD_COOLDOWN turns;
 ## DISCORD_BASE + DISCORD_PER_DIPLOMACY per point, at most DISCORD_MAX. Success: the two nations'
 ## relation DISCORD_HIT at once and DISCORD_PER_TURN for DISCORD_TURNS turns; exposed: both
@@ -596,6 +611,11 @@ func _submitted(realm: Realm, nation_id: StringName) -> bool:
 	return realm.nations.has(nation_id) and realm.nations[nation_id].submitted and not realm.nations[nation_id].destroyed
 
 
+## Any vassal of ours, crowned kings too (M27d).
+func _vassal(realm: Realm, nation_id: StringName) -> bool:
+	return realm.nations.has(nation_id) and realm.nations[nation_id].vassal != null
+
+
 func _check_envoy(advisor: Advisor, state: KingdomState) -> Result:
 	if advisor == null or not state.advisors.advisors.has(advisor):
 		return Result.NO_ADVISOR
@@ -802,7 +822,7 @@ func ask_alliance(realm: Realm, state: KingdomState, nation_id: StringName, advi
 
 
 func check_visit(realm: Realm, state: KingdomState, nation_id: StringName, advisor: Advisor) -> Result:
-	if not _live(realm, nation_id) and not _submitted(realm, nation_id):
+	if not _live(realm, nation_id) and not _vassal(realm, nation_id):
 		return Result.NOT_LIVE
 	if state.turn - pair(Realm.PLAYER, nation_id).visit_turn < VISIT_COOLDOWN:
 		return Result.TOO_SOON
@@ -818,7 +838,7 @@ func visit(realm: Realm, state: KingdomState, nation_id: StringName, advisor: Ad
 	var result := check_visit(realm, state, nation_id, advisor)
 	if result == Result.OK:
 		var p := pair(Realm.PLAYER, nation_id)
-		if _submitted(realm, nation_id):
+		if _vassal(realm, nation_id):
 			var nation: Realm.Nation = realm.nations[nation_id]
 			nation.loyalty = mini(Realm.LOYALTY_MAX, nation.loyalty + Realm.LOYALTY_VISIT)
 		else:
@@ -853,6 +873,67 @@ func cancel_alliance(realm: Realm, state: KingdomState, nation_id: StringName) -
 			add_memory(Realm.PLAYER, id, BREAK_OTHERS)
 	set_pact(realm, state, Realm.PLAYER, nation_id, Pact.NEUTRAL)
 	return Result.OK
+
+
+# --- Demanding submission (M27d, GDD §53d) -------------------------------------------------------
+
+func check_demand(realm: Realm, state: KingdomState, nation_id: StringName, advisor: Advisor) -> Result:
+	if not _live(realm, nation_id):
+		return Result.NOT_LIVE
+	if not realm.borders_us(nation_id):
+		return Result.NOT_NEIGHBOR
+	if state.turn < realm.nations[nation_id].demand_after:
+		return Result.REFUSED_RECENTLY
+	return _check_envoy(advisor, state)
+
+
+## What weighs on the answer: [{"text", "value"}] (shares of 1); their sum is the chance.
+func demand_factors(realm: Realm, state: KingdomState, nation_id: StringName, advisor: Advisor) -> Array[Dictionary]:
+	var nation: Realm.Nation = realm.nations[nation_id]
+	var ours := float(power(realm, state, Realm.PLAYER))
+	var theirs := maxf(1.0, power(realm, state, nation_id))
+	var lost := 0
+	for slot in RealmMap.TOWNS_PER_REGION:
+		lost += int(realm.towns[RealmMap.town_id(nation.region, slot)].owner != nation_id)
+	var result: Array[Dictionary] = [
+		{"text": "Sức ta so với họ (%d / %d)" % [roundi(ours), roundi(theirs)],
+				"value": clampf((ours / theirs - 1.0) * DEMAND_STRENGTH, -DEMAND_STRENGTH_MOST, DEMAND_STRENGTH_MOST)},
+		{"text": "Trấn họ đã mất: %d" % lost, "value": minf(DEMAND_TOWNS_MOST, lost * DEMAND_PER_TOWN)},
+		{"text": "Quan hệ", "value": relation(Realm.PLAYER, nation_id) * DEMAND_PER_RELATION},
+		{"text": "Ngoại giao của sứ giả", "value": DEMAND_PER_DIPLOMACY * (advisor.power_for(&"diplomacy") if advisor != null else 0.0)},
+	]
+	if realm.protection_from(state, nation, state.turn + 100000) != null:
+		result.append({"text": "Đang bị nước mạnh uy hiếp", "value": DEMAND_PRESSED})
+	if in_bloc(nation_id):
+		result.append({"text": "Có khối liên minh chống lưng", "value": -DEMAND_BLOC})
+	var submitted := realm.submitted_nations().size()
+	if submitted > 0:
+		result.append({"text": "Các nước cảnh giác (%d nước đã quy phục)" % submitted, "value": -DEMAND_WARY * submitted})
+	return result
+
+
+func demand_chance(realm: Realm, state: KingdomState, nation_id: StringName, advisor: Advisor) -> float:
+	var chance := 0.0
+	for factor in demand_factors(realm, state, nation_id, advisor):
+		chance += factor.value
+	return clampf(chance, 0.0, DEMAND_MAX)
+
+
+## The envoy tells them to bow. Returns {"result", "accepted", "chance"}.
+func demand(realm: Realm, state: KingdomState, nation_id: StringName, advisor: Advisor) -> Dictionary:
+	var result := check_demand(realm, state, nation_id, advisor)
+	if result != Result.OK:
+		return {"result": result, "accepted": false, "chance": 0.0}
+	var chance := demand_chance(realm, state, nation_id, advisor)
+	var nation: Realm.Nation = realm.nations[nation_id]
+	_send(advisor, nation.name)
+	var accepted := realm.rng.randf() < chance
+	if accepted:
+		realm.submit(state, nation)
+	else:
+		nation.demand_after = state.turn + DEMAND_WAIT
+		add_memory(Realm.PLAYER, nation_id, DEMAND_INSULT)
+	return {"result": result, "accepted": accepted, "chance": chance}
 
 
 # --- Sowing discord (GDD §38, M18f-b2c) ----------------------------------------------------------
@@ -931,6 +1012,8 @@ static func describe(result: Result) -> String:
 			return "Đã có hiệp ước này (gia hạn được trong %d lượt cuối)." % RENEW_WINDOW
 		Result.TOO_SOON:
 			return "Vừa thăm hỏi gần đây; %d lượt mới thăm lại được." % VISIT_COOLDOWN
+		Result.NOT_NEIGHBOR:
+			return "Họ không giáp đất ta hay chư hầu của ta."
 		Result.CANNOT_AFFORD:
 			return "Không đủ hàng kèm theo."
 	return ""

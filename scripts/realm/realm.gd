@@ -131,7 +131,8 @@ const SUBMIT_PER_DIPLOMACY := 0.02
 const SUBMIT_REFUSE_WAIT := 5
 ## A submitted nation's king: the stars of its nation's generals + this.
 const SUBMIT_KING_STARS := 1
-## Loyalty of a submitted nation (0..LOYALTY_MAX, starts at LOYALTY_START; at 0 it breaks away).
+## Loyalty of a vassal (0..LOYALTY_MAX; a nation that bowed to us starts at LOYALTY_START,
+## a king we crowned with the loyalty they had as our general, M27d; at 0 it breaks away).
 const LOYALTY_START := 50
 const LOYALTY_MAX := 100
 const LOYALTY_STRONGER := -5
@@ -164,6 +165,43 @@ class Town:
 		return owner == PLAYER and nation != PLAYER
 
 
+## M27d (GDD §53d). Two vassals both below PLOT_BELOW loyalty (and not watched) plot together: each
+## turn PLOT_CHANCE that they rise at once, whatever loyalty they have left.
+const PLOT_BELOW := 25
+const PLOT_CHANCE := 0.15
+## Years of service: a vassal reaches the next rank after SERVICE_RANKS turns: more tribute, larger
+## armies, its nation's gift to our kingdom (PERKS) and RANK_LOYALTY.
+const SERVICE_RANKS: Array[int] = [5, 15, 30]
+const RANK_NAMES: Array[String] = ["Tân phiên", "Phiên thần", "Phên dậu", "Trụ cột"]
+const RANK_TRIBUTE: Array[float] = [1.0, 1.25, 1.5, 2.0]
+const RANK_ARMY: Array[float] = [1.0, 1.1, 1.2, 1.3]
+const RANK_LOYALTY := 5
+## nation id -> [KingdomState.modifier effect, its value at ranks 1–3, its text].
+const PERKS: Dictionary[StringName, Array] = {
+	&"xich_viem": [&"melee", [0.02, 0.04, 0.06], "tấn công cận chiến của quân ta"],
+	&"bac_mac": [&"charge", [0.05, 0.1, 0.15], "xung kích của quân ta"],
+	&"thuong_lan": [&"bow", [0.03, 0.06, 0.1], "sát thương cung nỏ của quân ta"],
+	&"hoang_tho": [&"gun", [0.04, 0.08, 0.12], "sát thương hỏa khí của quân ta"],
+	&"tu_van": [&"morale", [1.0, 2.0, 3.0], "nhuệ khí của quân ta"],
+	&"thanh_khau": [&"defense", [0.02, 0.04, 0.06], "phòng thủ của quân ta"],
+	&"hac_phong": [&"replenish", [0.05, 0.1, 0.15], "tốc độ bổ sung quân"],
+	&"bach_ngoc": [&"attack", [0.01, 0.02, 0.04], "mọi sát thương của quân ta"],
+}
+## The reach of our own rule: captured towns outside a vassal's land beyond DIRECT_LIMIT cost every
+## one of them DIRECT_YIELD of its yield (at most DIRECT_YIELD_MOST) and add DIRECT_REVOLT to its
+## revolt chance, each.
+const DIRECT_LIMIT := 8
+const DIRECT_YIELD := 0.05
+const DIRECT_YIELD_MOST := 0.5
+const DIRECT_REVOLT := 0.003
+## A nation at war with a neighbor PROTECT_RATIO times its strength, weaker than us and next to our
+## side, asks for our protection: PROTECT_CHANCE + PROTECT_PER_DIPLOMACY per point of the Ngoại
+## giao post a turn.
+const PROTECT_RATIO := 1.5
+const PROTECT_CHANCE := 0.1
+const PROTECT_PER_DIPLOMACY := 0.01
+
+
 class Nation:
 	extends RefCounted
 	var id: StringName
@@ -180,6 +218,22 @@ class Nation:
 	var submitted := false
 	var loyalty := 0
 	var submit_after := 0
+	## M27d: the king's character (VassalCouncil.Temper), turns served as our vassal, turns the
+	## tribute is let off (`relief`, its share) and turns it is watched (cannot plot).
+	var temper := 0
+	var service := 0
+	var relief_turns := 0
+	var relief := 0.0
+	var watched := 0
+	## We may demand its submission again from this turn.
+	var demand_after := 0
+
+	## 0–3 (RANK_NAMES).
+	func rank() -> int:
+		var result := 0
+		for turns in SERVICE_RANKS:
+			result += int(service >= turns)
+		return result
 
 	func capital() -> int:
 		return RealmMap.town_id(region, RealmMap.CAPITAL)
@@ -246,6 +300,10 @@ var rng := RandomNumberGenerator.new()
 var diplomacy := RealmDiplomacy.new()
 ## The nation asking to submit at the start of the turn (GDD §38), &"" for none; saved.
 var pending_submission: StringName = &""
+## The strong nation a pending submission asks protection from (M27d), &"" for none; saved.
+var pending_protection: StringName = &""
+## The vassals' council (M27d, GDD §53d).
+var council := VassalCouncil.new()
 
 
 ## Starts the phase: the nations take shuffled regions, every town gets its name and garrison.
@@ -966,6 +1024,8 @@ func town_yield(town: Town) -> Dictionary[StringName, int]:
 	if not town.is_captured():
 		return result
 	var factor := float(CAPITAL_YIELD if town.is_capital() else 1)
+	if vassal_of(town) == null:
+		factor *= 1.0 - minf(DIRECT_YIELD_MOST, DIRECT_YIELD * over_reach())
 	for resource_id in TOWN_YIELD:
 		var amount := roundi(TOWN_YIELD[resource_id] * factor)
 		if amount > 0:
@@ -978,6 +1038,15 @@ func total_yield() -> Dictionary[StringName, int]:
 	for town in captured_towns():
 		Economy.add_into(total, town_yield(town))
 	return total
+
+
+## Captured towns we rule ourselves (no vassal over them, M27d).
+func direct_towns() -> int:
+	return captured_towns().filter(func(town: Town) -> bool: return vassal_of(town) == null).size()
+
+
+func over_reach() -> int:
+	return maxi(0, direct_towns() - DIRECT_LIMIT)
 
 
 func squad_bonus() -> int:
@@ -1013,8 +1082,10 @@ func revolt_chance(town: Town, turn: int) -> float:
 	if not town.is_captured() or turn - town.captured_turn < REVOLT_GRACE:
 		return 0.0
 	if nations[town.nation].destroyed:
-		return pacified_chance(nations[town.nation], turn) * (1.0 + unrest)
-	return (REVOLT_GUARDED if not forces_at(town.id).is_empty() else REVOLT_CHANCE) * (1.0 + unrest)
+		var stretched := DIRECT_REVOLT * over_reach() if vassal_of(town) == null else 0.0
+		return (pacified_chance(nations[town.nation], turn) + stretched) * (1.0 + unrest)
+	return ((REVOLT_GUARDED if not forces_at(town.id).is_empty() else REVOLT_CHANCE) + DIRECT_REVOLT * over_reach()) \
+			* (1.0 + unrest)
 
 
 func rebels_for(town: Town, scale: float) -> int:
@@ -1084,12 +1155,43 @@ static func tribute_of(king: General) -> Dictionary[StringName, int]:
 	return result
 
 
+## What `nation` pays a turn now: its king's tribute, more with years of service, less while let off.
+func tribute_from(nation: Nation) -> Dictionary[StringName, int]:
+	var result: Dictionary[StringName, int] = {}
+	var share := RANK_TRIBUTE[nation.rank()] * (1.0 - (nation.relief if nation.relief_turns > 0 else 0.0))
+	var full := tribute_of(nation.vassal)
+	for resource_id in full:
+		var amount := roundi(full[resource_id] * share)
+		if amount > 0:
+			result[resource_id] = amount
+	return result
+
+
 ## Every vassal's tribute together (part of the kingdom's income).
 func tribute() -> Dictionary[StringName, int]:
 	var total: Dictionary[StringName, int] = {}
 	for nation in vassals():
-		Economy.add_into(total, tribute_of(nation.vassal))
+		Economy.add_into(total, tribute_from(nation))
 	return total
+
+
+## What our vassals add to `effect` of the kingdom (PERKS; part of KingdomState.modifier).
+func vassal_perk(effect: StringName) -> float:
+	var total := 0.0
+	for nation in vassals():
+		var perk: Array = PERKS.get(nation.id, [])
+		if nation.rank() > 0 and not perk.is_empty() and perk[0] == effect:
+			total += perk[1][nation.rank() - 1]
+	return total
+
+
+## "+4% xung kích của quân ta" at `rank` (1–3), "" for a nation without one.
+static func perk_text(nation_id: StringName, rank: int) -> String:
+	var perk: Array = PERKS.get(nation_id, [])
+	if perk.is_empty() or rank < 1:
+		return ""
+	var value: float = perk[1][rank - 1]
+	return "+%s %s" % ["%d" % roundi(value) if value >= 1.0 else "%d%%" % roundi(value * 100.0), perk[2]]
 
 
 ## Whether `general` may be crowned king of the destroyed `nation_id`'s land.
@@ -1123,10 +1225,19 @@ func crown(state: KingdomState, nation_id: StringName, general: General) -> Resu
 	state.generals.dismiss(general)
 	nation.vassal = general
 	nation.vassal_turn = state.turn
+	_begin_service(nation, general.loyalty)
 	treasury[nation_id] = 0.0
 	RealmVassals.raise_army(self, state, nation)
 	sync_followers()
 	return Result.OK
+
+
+func _begin_service(nation: Nation, loyalty: int) -> void:
+	nation.loyalty = loyalty
+	nation.temper = rng.randi() % VassalCouncil.TEMPER_NAMES.size()
+	nation.service = 0
+	nation.relief_turns = 0
+	nation.watched = 0
 
 
 ## Vassals whose whole land is lost fall: the king is gone, their armies break up. Returns the
@@ -1171,6 +1282,36 @@ func submitted_nations() -> Array[Nation]:
 # --- Submission (GDD §38, M18f-b2c) ------------------------------------------------------------
 
 ## Whether `nation` is weak enough and close enough to ask to submit this turn (the roll aside).
+## The strong neighbor `nation` would ask our protection from this turn, or null (M27d).
+func protection_from(state: KingdomState, nation: Nation, turn: int) -> Nation:
+	if nation.destroyed or nation.submitted or nation.id == REBELS or turn < nation.submit_after \
+			or diplomacy.in_bloc(nation.id) or not borders_us(nation.id):
+		return null
+	var theirs := RealmDiplomacy.power(self, state, nation.id)
+	if RealmDiplomacy.power(self, state, PLAYER) <= theirs:
+		return null
+	var worst: Nation = null
+	var most := theirs * PROTECT_RATIO
+	for other in RealmWar.live_nations(self):
+		# Never against someone we have a treaty with: taking them in means war.
+		if other == nation or not diplomacy.at_war(nation.id, other.id) \
+				or diplomacy.pact(PLAYER, other.id) not in [RealmDiplomacy.Pact.WAR, RealmDiplomacy.Pact.NEUTRAL] \
+				or not RealmDiplomacy.borders(self, nation.id, other.id):
+			continue
+		var power := RealmDiplomacy.power(self, state, other.id)
+		if power >= most:
+			most = power
+			worst = other
+	return worst
+
+
+## Whether `nation_id`'s land touches ours or a vassal's.
+func borders_us(nation_id: StringName) -> bool:
+	if RealmDiplomacy.borders(self, nation_id, PLAYER):
+		return true
+	return submitted_nations().any(func(vassal: Nation) -> bool: return RealmDiplomacy.borders(self, nation_id, vassal.id))
+
+
 func can_submit(state: KingdomState, nation: Nation, turn: int) -> bool:
 	if nation.destroyed or nation.submitted or nation.id == REBELS or turn < nation.submit_after:
 		return false
@@ -1191,10 +1332,14 @@ static func king_stars(nation: Nation, difficulty: int) -> int:
 ## Accepts the pending offer: the nation becomes our vassal with its own king.
 func accept_submission(state: KingdomState) -> Result:
 	var nation_id := pending_submission
+	var enemy := pending_protection
 	pending_submission = &""
+	pending_protection = &""
 	if not nations.has(nation_id) or nations[nation_id].destroyed or nations[nation_id].submitted:
 		return Result.NOT_CONQUERED
 	submit(state, nations[nation_id])
+	if nations.has(enemy) and not nations[enemy].destroyed:
+		diplomacy.player_declares(self, state, enemy)
 	return Result.OK
 
 
@@ -1202,6 +1347,7 @@ func refuse_submission(state: KingdomState) -> void:
 	if nations.has(pending_submission):
 		nations[pending_submission].submit_after = state.turn + SUBMIT_REFUSE_WAIT
 	pending_submission = &""
+	pending_protection = &""
 
 
 ## `nation` becomes our vassal: a king of its own, loyalty LOYALTY_START, out of the bloc, every
@@ -1211,7 +1357,7 @@ func submit(state: KingdomState, nation: Nation) -> void:
 	nation.vassal_turn = state.turn
 	nation.submitted = true
 	state.note_deed(&"nation_submitted")
-	nation.loyalty = LOYALTY_START
+	_begin_service(nation, LOYALTY_START)
 	diplomacy.remove(nation.id)
 	diplomacy.set_pact(self, state, PLAYER, nation.id, RealmDiplomacy.Pact.NEUTRAL)
 	for army in armies_of(nation.id):
@@ -1219,18 +1365,58 @@ func submit(state: KingdomState, nation: Nation) -> void:
 	sync_followers()
 
 
+func add_loyalty(nation: Nation, amount: int) -> void:
+	nation.loyalty = clampi(nation.loyalty + amount, 0, LOYALTY_MAX)
+
+
 func change_loyalty(amount: int) -> void:
-	for nation in submitted_nations():
-		nation.loyalty = clampi(nation.loyalty + amount, 0, LOYALTY_MAX)
+	for nation in vassals():
+		add_loyalty(nation, amount)
+
+
+## A king we crowned takes the land with them (M27d): the old nation stands again with the towns we
+## held there, our armies in them fall back. Without the old capital there is nothing to stand on:
+## the towns fall to rebels and the vassal is gone.
+func _restore(state: KingdomState, nation: Nation) -> void:
+	var land := region_towns(nation.region)
+	var standing := towns[nation.capital()].owner == PLAYER
+	if not standing:
+		_rebels()
+	for town in land:
+		town.owner = nation.id if standing else REBELS
+		town.max_garrison = garrison_for(town.id, state.wars.enemy_scale)
+		town.garrison = town.max_garrison
+	for town in land:
+		var fallback := _fallback(town.id)
+		for force in forces_at(town.id):
+			force.town = fallback
+			_set_order(force, &"", -1, 0)
+	nation.destroyed = not standing
+	if not standing:
+		treasury.erase(nation.id)
+		for army in armies_of(nation.id):
+			remove_army(army)
+	pending_attacks.assign(pending_attacks.filter(func(entry: Dictionary) -> bool:
+		return towns[entry.town].owner == PLAYER))
+	if not pending_revolt.is_empty() and towns[pending_revolt.town].owner != PLAYER:
+		pending_revolt = {}
 
 
 ## `nation` breaks away: no longer our vassal, at war with us, at peace with no one else.
 func break_away(state: KingdomState, nation: Nation) -> void:
+	if not nation.submitted:
+		_restore(state, nation)
+	for army in armies_of(nation.id):
+		if towns[army.town].owner != nation.id and towns[nation.capital()].owner == nation.id:
+			army.town = nation.capital()
+			army.target = -1
 	nation.submitted = false
 	nation.vassal = null
 	nation.loyalty = 0
 	nation.submit_after = state.turn + SUBMIT_REFUSE_WAIT
 	sync_followers()
+	if nation.destroyed:
+		return
 	for id in RealmDiplomacy.parties(self):
 		if id != nation.id and id != PLAYER:
 			diplomacy.set_pact(self, state, nation.id, id, RealmDiplomacy.Pact.NEUTRAL)
@@ -1238,14 +1424,22 @@ func break_away(state: KingdomState, nation: Nation) -> void:
 	diplomacy.add_memory(PLAYER, nation.id, BREAKAWAY_MEMORY)
 
 
-## End of a turn for the submitted nations: loyalty falls while they are as strong as we are; at 0
-## they break away. Then, with no offer yet, one weak neighbor may ask to submit. Returns
+## End of a turn for the vassals: another turn of service, loyalty falls while they are as strong as we
+## are; at 0 they break away, and two shaky ones may rise together (PLOT_CHANCE). Then one weak
+## neighbor may ask to submit, or one hard pressed ask for protection. Returns
 ## {"news": [String], "broke_away": [names]}.
 func _submission_turn(state: KingdomState) -> Dictionary:
 	var news: Array[String] = []
 	var broke: Array[String] = []
 	var ours := RealmDiplomacy.power(self, state, PLAYER)
-	for nation in submitted_nations():
+	for nation in vassals():
+		var rank := nation.rank()
+		nation.service += 1
+		if nation.rank() > rank:
+			add_loyalty(nation, RANK_LOYALTY)
+			news.append("Chư hầu %s phụng sự đủ %d lượt, lên bậc %s." % [nation.name, nation.service, RANK_NAMES[nation.rank()]])
+		nation.relief_turns = maxi(0, nation.relief_turns - 1)
+		nation.watched = maxi(0, nation.watched - 1)
 		if RealmDiplomacy.power(self, state, nation.id) >= ours:
 			nation.loyalty = maxi(0, nation.loyalty + LOYALTY_STRONGER)
 			news.append("Chư hầu %s thấy mình không kém ta, lòng trung thành giảm (còn %d)." % [nation.name, nation.loyalty])
@@ -1255,12 +1449,33 @@ func _submission_turn(state: KingdomState) -> Dictionary:
 			break_away(state, nation)
 			broke.append(nation.name)
 			news.append("Chư hầu %s ly khai và tuyên chiến với ta!" % nation.name)
+	var plotters := vassals().filter(func(nation: Nation) -> bool: return nation.loyalty < PLOT_BELOW and nation.watched == 0)
+	if plotters.size() >= 2:
+		plotters.sort_custom(func(a: Nation, b: Nation) -> bool: return a.loyalty < b.loyalty)
+		var pair_names := "%s và %s" % [plotters[0].name, plotters[1].name]
+		if rng.randf() < PLOT_CHANCE:
+			for nation: Nation in plotters.slice(0, 2):
+				break_away(state, nation)
+				broke.append(nation.name)
+			news.append("Chư hầu %s kéo bè cùng nổi dậy chống ta!" % pair_names)
+		else:
+			news.append("Có tin chư hầu %s ngầm qua lại với nhau." % pair_names)
 	pending_submission = &""
+	pending_protection = &""
 	var chance := submission_chance(state)
 	for nation in RealmWar.live_nations(self):
 		if can_submit(state, nation, state.turn + 1) and rng.randf() < chance:
 			pending_submission = nation.id
 			break
+	if pending_submission == &"":
+		var plea := PROTECT_CHANCE + PROTECT_PER_DIPLOMACY * state.advisors.post_stat(&"diplomacy")
+		for nation in RealmWar.live_nations(self):
+			var enemy := protection_from(state, nation, state.turn + 1)
+			if enemy != null and rng.randf() < plea:
+				pending_submission = nation.id
+				pending_protection = enemy.id
+				break
+	council.end_turn(self, state)
 	return {"news": news, "broke_away": broke}
 
 
@@ -1732,9 +1947,16 @@ func to_save(state: KingdomState) -> Dictionary:
 		if nation.vassal != null:
 			entry["vassal"] = nation.vassal.to_save()
 			entry["vassal_turn"] = nation.vassal_turn
+			entry["loyalty"] = nation.loyalty
+			entry["temper"] = nation.temper
+			entry["service"] = nation.service
+			entry["relief_turns"] = nation.relief_turns
+			entry["relief"] = nation.relief
+			entry["watched"] = nation.watched
 		if nation.submitted:
 			entry["submitted"] = true
-			entry["loyalty"] = nation.loyalty
+		if nation.demand_after > 0:
+			entry["demand_after"] = nation.demand_after
 		if nation.submit_after > 0:
 			entry["submit_after"] = nation.submit_after
 		nation_saves[String(nation.id)] = entry
@@ -1753,7 +1975,8 @@ func to_save(state: KingdomState) -> Dictionary:
 	return {"v": SAVE_VERSION, "battles": battle_saves, "towns": town_saves, "nations": nation_saves, "forces": force_saves,
 			"revolt": pending_revolt, "armies": armies.map(func(army: NationArmy) -> Dictionary: return army.to_save()),
 			"treasury": treasury_saves, "next_army": next_army_id, "attacks": pending_attacks,
-			"diplomacy": diplomacy.to_save(state), "submission": String(pending_submission)}
+			"diplomacy": diplomacy.to_save(state), "submission": String(pending_submission),
+			"protection": String(pending_protection), "council": council.to_save()}
 
 
 static func _officer_from(state: KingdomState, ref: Dictionary) -> Officer:
@@ -1775,11 +1998,14 @@ func load_save(data: Dictionary, state: KingdomState) -> void:
 	pending_attacks.clear()
 	battles.clear()
 	pending_submission = &""
+	pending_protection = &""
+	council.load_save(data.get("council", {}))
 	diplomacy.followers.clear()
 	next_army_id = 1
 	if not active:
 		return
 	pending_submission = StringName(data.get("submission", ""))
+	pending_protection = StringName(data.get("protection", ""))
 	var revolt: Dictionary = data.get("revolt", {})
 	if not revolt.is_empty():
 		pending_revolt = {"town": int(revolt.town), "rebels": int(revolt.rebels)}
@@ -1795,7 +2021,14 @@ func load_save(data: Dictionary, state: KingdomState) -> void:
 			nation.vassal = General.from_save(vassal_data)
 			nation.vassal_turn = int(entry.get("vassal_turn", 0))
 		nation.submitted = bool(entry.get("submitted", false)) and nation.vassal != null
-		nation.loyalty = int(entry.get("loyalty", 0))
+		# Before M27d a crowned king had no loyalty and no one counted the turns served.
+		nation.loyalty = int(entry.get("loyalty", nation.vassal.loyalty if nation.vassal != null else 0))
+		nation.service = int(entry.get("service", maxi(0, state.turn - nation.vassal_turn) if nation.vassal != null else 0))
+		nation.temper = int(entry.get("temper", nation_id.length() % VassalCouncil.TEMPER_NAMES.size()))
+		nation.relief_turns = int(entry.get("relief_turns", 0))
+		nation.relief = float(entry.get("relief", 0.0))
+		nation.watched = int(entry.get("watched", 0))
+		nation.demand_after = int(entry.get("demand_after", 0))
 		nation.submit_after = int(entry.get("submit_after", 0))
 		nation.color = REBEL_COLOR if nation.id == REBELS else RealmMap.nation_color(nation.id, state.player_color)
 		nations[nation.id] = nation

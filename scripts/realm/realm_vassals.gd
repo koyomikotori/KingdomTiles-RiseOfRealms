@@ -30,8 +30,8 @@ static func raise_army(realm: Realm, state: KingdomState, nation: Realm.Nation) 
 	realm.next_army_id += 1
 	army.nation = nation.id
 	army.general = state.generals.generate(clampi(nation.vassal.stars - STARS_BELOW_KING, 1, RealmWar.MAX_STARS))
-	army.max_soldiers = ARMY_SIZE
-	army.soldiers = ARMY_SIZE
+	army.max_soldiers = roundi(ARMY_SIZE * Realm.RANK_ARMY[nation.rank()])
+	army.soldiers = army.max_soldiers
 	army.town = home.id
 	realm.armies.append(army)
 	return army
@@ -48,6 +48,8 @@ static func income(realm: Realm, nation: Realm.Nation) -> float:
 static func run_turn(realm: Realm, state: KingdomState) -> Array[String]:
 	var news: Array[String] = []
 	for nation in realm.vassals():
+		for army in realm.armies_of(nation.id):
+			army.max_soldiers = maxi(army.max_soldiers, roundi(ARMY_SIZE * Realm.RANK_ARMY[nation.rank()]))
 		var land := realm.land_of(nation)
 		if land.is_empty():
 			continue
@@ -191,7 +193,7 @@ static func _new_orders(realm: Realm, nation: Realm.Nation, turn: int) -> void:
 				if mate.nation == nation.id and (not mate.has_target() or mate.target == id):
 					power += mate.soldiers
 			var ratio := power / maxf(1.0, RealmWar.defense_of(realm, town))
-			if ratio >= RealmWar.NATION_RATIO and ratio > best_ratio:
+			if ratio >= realm.council.attack_ratio(town.owner) and ratio > best_ratio:
 				best = id
 				best_ratio = ratio
 		if best >= 0:

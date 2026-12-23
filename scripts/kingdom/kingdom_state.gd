@@ -804,9 +804,9 @@ func priced(amounts: Dictionary[StringName, int], effect: StringName) -> Diction
 	return result
 
 
-## Policies, techniques and the wonder together on one effect, signed (M21d, M21e).
+## Policies, techniques, the wonder and our vassals' gifts (M27d) together on one effect, signed (M21d, M21e).
 func modifier(effect: StringName) -> float:
-	return policies.value(effect) + research.value(effect) + building_effect(effect)
+	return policies.value(effect) + research.value(effect) + building_effect(effect) + realm.vassal_perk(effect)
 
 
 func knows_techs(building: BuildingData) -> bool:

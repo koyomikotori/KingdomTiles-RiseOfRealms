@@ -203,6 +203,13 @@ func _fill_roster() -> void:
 			button.add_theme_color_override("font_color", RealmMapView.order_color(force.order).lightened(0.55))
 		row.add_child(button)
 		_panel.add_child(row)
+	var direct := realm.direct_towns()
+	if direct > 0:
+		_panel.add_child(_line("Tự cai quản %d/%d trấn chiếm được%s" % [direct, Realm.DIRECT_LIMIT, "" if realm.over_reach() == 0
+				else " — quá tầm: thu −%d%%, nổi loạn +%s%%" % [
+						roundi(minf(Realm.DIRECT_YIELD_MOST, Realm.DIRECT_YIELD * realm.over_reach()) * 100.0),
+						CrownDialog._percent(Realm.DIRECT_REVOLT * realm.over_reach())]], 14,
+				UiPalette.MUTED if realm.over_reach() == 0 else UiPalette.WARNING))
 	var buttons: Array[Button] = []
 	if not realm.forces.is_empty():
 		buttons.append(_button(Touch.keys("Đạo kế tiếp (Tab)"), select_next_force))
@@ -221,16 +228,21 @@ func _fill_nations() -> void:
 	var realm := _state.realm
 	var dip := realm.diplomacy
 	var nations := RealmWar.live_nations(realm)
-	nations.append_array(realm.submitted_nations())
+	var vassals := realm.vassals()
+	nations.append_array(vassals)
 	if nations.is_empty():
 		return
 	_panel.add_child(_line("Các nước", 14, UiPalette.HEADER))
+	if not vassals.is_empty() and realm.council.next_turn > 0:
+		_panel.add_child(_line("Hội đồng chư hầu họp sau %d lượt%s" % [realm.council.turns_left(_state.turn),
+				" · đang cùng đánh %s, còn %d lượt" % [RealmDiplomacy.name_of(realm, realm.council.campaign),
+						realm.council.campaign_turns] if realm.council.campaign_turns > 0 else ""], 13, UiPalette.MUTED))
 	for nation in nations:
 		# The bloc against us shows as a red name, not as a status (M19b).
 		var status := "Chiến tranh" if dip.in_bloc(nation.id) else dip.status_text(nation.id)
 		var text := "%s · %s · %+d" % [nation.name, status, dip.relation(Realm.PLAYER, nation.id)]
-		if nation.submitted:
-			text = "%s · Chư hầu · trung thành %d" % [nation.name, nation.loyalty]
+		if nation.vassal != null:
+			text = "%s · %s · trung thành %d" % [nation.name, Realm.RANK_NAMES[nation.rank()], nation.loyalty]
 		var button := _button(text,
 				func() -> void:
 					_force = null
@@ -241,7 +253,7 @@ func _fill_nations() -> void:
 		button.add_theme_font_size_override("font_size", 13)
 		button.custom_minimum_size.y = 32
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if dip.in_bloc(nation.id) and not nation.submitted:
+		if dip.in_bloc(nation.id) and nation.vassal == null:
 			for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 				button.add_theme_color_override(key, BLOC_TEXT_COLOR)
 		var row := HBoxContainer.new()
@@ -351,15 +363,46 @@ func _fill_vassal(town: Realm.Town, nation: Realm.Nation) -> void:
 	_panel.add_child(_line("Chư hầu %s — vua %s %s" % [nation.name, king.name, king.star_text()], 15, UiPalette.HEADER))
 	_panel.add_child(_line("Võ %d · Thống %d · quân chư hầu giữ trấn %d lính" % [king.might, king.command,
 			realm.vassal_guard(town)], 13))
-	var view := RequirementView.new()
-	_panel.add_child(view)
-	view.amounts("Cống nạp mỗi lượt", Realm.tribute_of(king))
+	_fill_service(nation)
 	var armies := realm.armies_of(nation.id)
 	var soldiers := 0
 	for army in armies:
 		soldiers += army.soldiers
 	_panel.add_child(_line("%d đạo quân chư hầu (%d lính) · ngân khố %d/%d" % [armies.size(), soldiers,
 			floori(realm.treasury.get(nation.id, 0.0)), roundi(RealmWar.MAX_TREASURY)], 13, UiPalette.MUTED))
+	_fill_visit(nation)
+
+
+## A vassal's loyalty, character, years of service and what they bring (M27d).
+func _fill_service(nation: Realm.Nation) -> void:
+	var realm := _state.realm
+	var low := nation.loyalty < Realm.PLOT_BELOW
+	_panel.add_child(_line("Trung thành %d/%d%s · %s" % [nation.loyalty, Realm.LOYALTY_MAX,
+			" — nguy cơ làm phản!" if low else "", VassalCouncil.TEMPER_NAMES[nation.temper]], 14,
+			UiPalette.WARNING if low else UiPalette.GOOD))
+	var rank := nation.rank()
+	var next := "" if rank >= Realm.SERVICE_RANKS.size() else " (bậc sau: %d)" % Realm.SERVICE_RANKS[rank]
+	_panel.add_child(_line("%s · phụng sự %d lượt%s" % [Realm.RANK_NAMES[rank], nation.service, next], 13))
+	var view := RequirementView.new()
+	_panel.add_child(view)
+	view.amounts("Cống nạp mỗi lượt", realm.tribute_from(nation))
+	if nation.relief_turns > 0:
+		view.line(&"time", "%s, còn %d lượt" % ["Đang miễn cống" if nation.relief >= 1.0 else "Đang giảm nửa cống", nation.relief_turns])
+	if Realm.perk_text(nation.id, 1) != "":
+		if rank > 0:
+			view.gain(Realm.perk_text(nation.id, rank))
+		if rank < Realm.SERVICE_RANKS.size():
+			view.note("Bậc sau: %s" % Realm.perk_text(nation.id, rank + 1))
+
+
+func _fill_visit(nation: Realm.Nation) -> void:
+	var reasons: Array[String] = []
+	var buttons: Array[Button] = [_diplomacy_button("Thăm hỏi (+%d trung thành)" % Realm.LOYALTY_VISIT,
+			_open_envoy.bind(nation, EnvoyDialog.Mode.VISIT),
+			_state.realm.diplomacy.check_visit(_state.realm, _state, nation.id, null), reasons)]
+	_panel.add_child(_buttons_row(buttons))
+	for reason in reasons:
+		_panel.add_child(_line(reason, 12, UiPalette.MUTED))
 
 
 ## Our pact and relation with `nation`, its wars and treaties, and what we can do (GDD §37).
@@ -413,6 +456,9 @@ func _fill_diplomacy(nation: Realm.Nation) -> void:
 	_panel.add_child(_buttons_row(buttons))
 	var more: Array[Button] = [_diplomacy_button("Thăm hỏi", _open_envoy.bind(nation, EnvoyDialog.Mode.VISIT),
 			dip.check_visit(realm, _state, nation.id, null), reasons)]
+	var bow: Array[Button] = [_diplomacy_button("Đòi xưng thần", _open_envoy.bind(nation, EnvoyDialog.Mode.DEMAND),
+			dip.check_demand(realm, _state, nation.id, null), reasons)]
+	_panel.add_child(_buttons_row(bow))
 	if RealmWar.live_nations(realm).size() >= 2:
 		more.append(_diplomacy_button("Ly gián", _open_discord.bind(nation), _discord_check(nation), reasons))
 	if p.pact != RealmDiplomacy.Pact.WAR:
@@ -465,13 +511,10 @@ func _open_discord(nation: Realm.Nation) -> void:
 ## and a visit to raise the loyalty.
 func _fill_submitted(nation: Realm.Nation) -> void:
 	var realm := _state.realm
-	var dip := realm.diplomacy
 	var king := nation.vassal
 	_panel.add_child(HSeparator.new())
 	_panel.add_child(_line("Chư hầu %s — vua %s %s" % [nation.name, king.name, king.star_text()], 15, UiPalette.HEADER))
-	var low := nation.loyalty <= Realm.LOYALTY_LOW
-	_panel.add_child(_line("Trung thành %d/%d%s" % [nation.loyalty, Realm.LOYALTY_MAX, " — nguy cơ ly khai!" if low else ""],
-			14, UiPalette.WARNING if low else UiPalette.GOOD))
+	_fill_service(nation)
 	var theirs := RealmDiplomacy.power(realm, _state, nation.id)
 	var ours := RealmDiplomacy.power(realm, _state, Realm.PLAYER)
 	_panel.add_child(_line("Sức họ %d · sức ta %d%s" % [theirs, ours,
@@ -479,21 +522,13 @@ func _fill_submitted(nation: Realm.Nation) -> void:
 			UiPalette.WARNING if theirs >= ours else UiPalette.TEXT))
 	_panel.add_child(_line("Ta mất trấn %d, mất kinh đô %d · ta thắng trận lớn +%d · thăm hỏi +%d · về 0 thì ly khai." % [
 			Realm.LOYALTY_TOWN_LOST, Realm.LOYALTY_CAPITAL_LOST, Realm.LOYALTY_WIN, Realm.LOYALTY_VISIT], 12, UiPalette.MUTED))
-	var view := RequirementView.new()
-	_panel.add_child(view)
-	view.amounts("Cống nạp mỗi lượt", Realm.tribute_of(king))
 	var armies := realm.armies_of(nation.id)
 	var soldiers := 0
 	for army in armies:
 		soldiers += army.soldiers
 	_panel.add_child(_line("%d trấn · %d đạo quân (%d lính) · đánh và hòa theo ta, trấn chiếm được là của họ." % [
 			realm.count_owned(nation.id), armies.size(), soldiers], 13, UiPalette.MUTED))
-	var reasons: Array[String] = []
-	var buttons: Array[Button] = [_diplomacy_button("Thăm hỏi (+%d trung thành)" % Realm.LOYALTY_VISIT,
-			_open_envoy.bind(nation, EnvoyDialog.Mode.VISIT), dip.check_visit(realm, _state, nation.id, null), reasons)]
-	_panel.add_child(_buttons_row(buttons))
-	for reason in reasons:
-		_panel.add_child(_line(reason, 12, UiPalette.MUTED))
+	_fill_visit(nation)
 
 
 func _open_envoy(nation: Realm.Nation, mode: EnvoyDialog.Mode) -> void:

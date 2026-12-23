@@ -1170,6 +1170,10 @@ func _continue_turn_start() -> void:
 	if state.realm.pending_submission != &"":
 		_show_submission()
 		return
+	state.realm.council.drop_stale(state.realm)
+	if not state.realm.council.petitions.is_empty() and not state.victory.lost:
+		_show_council()
+		return
 	if not state.clan_wars.pending_call.is_empty() and not state.victory.lost:
 		_show_call_to_arms()
 		return
@@ -1230,6 +1234,20 @@ func _show_submission() -> void:
 	var window := SubmissionWindow.new()
 	$UI.add_child(window)
 	window.open(state, _counsel(&"submission_offer", {"nation": nation.name}))
+	window.closed.connect(func() -> void:
+		_refresh_economy()
+		_refresh_notices()
+		_autosave()
+		_continue_turn_start())
+
+
+## The vassals' council (M27d, GDD §53d): their petitions, then the rest of the turn start.
+func _show_council() -> void:
+	_clear_selection()
+	Sfx.play(&"event")
+	var window := CouncilWindow.new()
+	$UI.add_child(window)
+	window.open(state)
 	window.closed.connect(func() -> void:
 		_refresh_economy()
 		_refresh_notices()

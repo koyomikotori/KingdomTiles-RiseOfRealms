@@ -90,6 +90,7 @@ const TEST_FILES := [
 	"res://tests/test_m27a_hostages.gd",
 	"res://tests/test_m27b_honors.gd",
 	"res://tests/test_m27c_weather.gd",
+	"res://tests/test_m27d_council.gd",
 ]
 
 
