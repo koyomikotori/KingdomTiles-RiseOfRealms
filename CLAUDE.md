@@ -209,4 +209,11 @@ Each milestone goes on its own branch (`mN/<topic>`); the user merges it into `m
   `RealmSeal` (`realm.events.seal`): `appear`, `sync` (after town battles), `end_turn`, `mastered_by`, `unrest`,
   `submission_bonus`. `HordeWindow` extends `RealmEventWindow` (also from the realm screen); pending kinds SEAL / SEAL_WON / HORDE /
   FREED. Tests in `tests/test_m27e_hordes.gd`.
-  Next: M27f.
+- **M27f item sets — done** (branch `m27f/item-sets`): GDD §53f. `ItemSet` (`scripts/equipment/item_set.gd`,
+  static: `GENERAL_SETS` / `ADVISOR_SETS`, `LEGENDARIES`, `TEXTS`, numbers, `count` / `has(officer, id, pieces)`, `title_of` — never
+  name a static func `set_name`: `Resource.set_name` on the GDScript shadows it). `Item.set_id` (saved "set"; older Hiếm / Sử thi
+  items get one by uid), `Item.rarity_text()`. Two pieces: `stat_bonus` / `effect_bonus` inside `Officer.item_bonus` /
+  `item_effect`; three: `ItemSet.lead` (from `Generals.lead_officer`), `skill_scale`, `cannot_die` (`death_chance` 0,
+  `Generals.kill` for event and duel deaths — use it instead of `dismiss`), `BattleSide.steady_morale` / `stratagem_retries`,
+  `Advisors.has_dragon()` (any post). UI: `OfficerWindow._add_set`, `ItemIcon.highlight`. Tests in `tests/test_m27f_sets.gd`.
+  Next: M27g.

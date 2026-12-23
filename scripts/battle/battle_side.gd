@@ -206,6 +206,10 @@ var swap_cooldown_cut := 0.0
 var swap_time := 2.0
 var fall_loss_mult := 1.0
 var flank_time_cut := 0.0
+## M27f, ItemSet: morale every unit regains each STEADY_INTERVAL (Trấn Thủ); periodic stratagems
+## that fail and may be tried once more (Quỷ Mưu).
+var steady_morale := 0.0
+var stratagem_retries := 0
 ## The military advisor behind this side, or "" (Advisors.assist): their Mưu lược and the
 ## stratagems the simulator rolls at the start of the battle.
 var advisor_name := ""

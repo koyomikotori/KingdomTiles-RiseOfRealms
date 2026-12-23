@@ -319,6 +319,7 @@ func lead_officer(side: BattleSide, general: General, defending: bool = false) -
 		side.fall_loss_mult = GeneralTree.STEADY_LOSS
 	if GeneralTree.has(general, GeneralTree.SWIFT):
 		side.flank_time_cut = GeneralTree.SWIFT_CUT
+	ItemSet.lead(side, general, defending)
 
 
 ## Bodyguard soldiers: the rank's, plus Cận vệ tinh nhuệ and Hộ chủ.
@@ -370,6 +371,9 @@ static func duel_side(general: General, side_name: String, color: Color, luck: f
 	if general.passive == GeneralPassive.DUELIST:
 		fighter.attack_mult += GeneralPassive.value(general.passive, GeneralTree.rank(general, GeneralTree.PASSIVE),
 				GeneralTree.passive_scale(general))
+	if ItemSet.has(general, ItemSet.WAR_SAINT):
+		fighter.attack_mult *= 1.0 + ItemSet.SAINT_DUEL
+		fighter.defense_mult *= 1.0 + ItemSet.SAINT_DUEL
 	fighter.attack_mult *= luck
 	fighter.charge_mult *= luck
 	return side
@@ -387,7 +391,7 @@ static func _arm_guard(side: BattleSide, general: General, ours: bool) -> Battle
 	side.general_stars = general.stars
 	side.general_weapon = general.weapon_type()
 	side.skill = GeneralSkill.of(general, ours)
-	side.skill_power = GeneralSkill.power(side.skill, GeneralTree.rank(general, GeneralTree.SKILL))
+	side.skill_power = GeneralSkill.power(side.skill, GeneralTree.rank(general, GeneralTree.SKILL)) * ItemSet.skill_scale(general)
 	side.skill_uses = GeneralTree.UNRIVALED_USES if GeneralTree.has(general, GeneralTree.UNRIVALED) else 1
 	return guard
 
@@ -399,6 +403,8 @@ static func _strengthen_guard(guard: BattleSide.Unit, general: General) -> void:
 	var command := general.total_command() * Loyalty.scale(general)
 	guard.attack_mult += might * GUARD_MIGHT_ATTACK + general.item_effect(&"guard_attack")
 	guard.charge_mult += might * GUARD_MIGHT_ATTACK + general.item_effect(&"guard_attack")
+	if ItemSet.has(general, ItemSet.IRON_RIDERS, ItemSet.SMALL):
+		guard.charge_mult += ItemSet.RIDERS_CHARGE
 	guard.defense_mult += command * GUARD_COMMAND_DEFENSE + general.item_bonus(&"guard_armor") * ARMOR_DEFENSE
 	var weapon: Item = general.items.get(&"weapon")
 	if weapon != null:
@@ -503,6 +509,8 @@ static func record_battle(general: General, record: BattleRecord, side: int) -> 
 ## (the kingdom's Y quán, KingdomState.building_effect(&"commander_survival")); Phúc tướng cuts
 ## what is left by its share (M20e).
 static func death_chance(general: General, extra: float = 0.0) -> float:
+	if ItemSet.cannot_die(general):
+		return 0.0
 	var chance := DEATH_CHANCE - general.item_bonus(&"guard_armor") * ARMOR_SURVIVAL - general.item_effect(&"survival") - extra
 	if general.passive == GeneralPassive.LUCKY:
 		chance *= 1.0 - minf(MAX_LUCK, GeneralPassive.value(general.passive,
@@ -517,6 +525,23 @@ static func wound_turns(general: General) -> int:
 	var r := clampi(GeneralTree.rank(general, GeneralTree.PASSIVE), 1, 3) - 1
 	var cut := GeneralPassive.LUCKY_WOUND_CUT[r] * roundi(GeneralTree.passive_scale(general))
 	return maxi(1, WOUND_TURNS - cut)
+
+
+## A lost duel on an expedition: true when they die (Expedition takes them off the roster later).
+func kill_in_duel(general: General) -> bool:
+	return not ItemSet.cannot_die(general) or kill(general) == &"dead"
+
+
+## A general an event or a lost duel would have killed: Võ Thánh (ItemSet) saves them, wounded.
+## Returns the fate; the dead leave the roster.
+func kill(general: General) -> StringName:
+	if not ItemSet.cannot_die(general):
+		dismiss(general)
+		return &"dead"
+	general.wounded_turns = wound_turns(general)
+	Loyalty.change(general, Loyalty.WOUNDED)
+	changed.emit()
+	return &"wounded"
 
 
 # --- Save (GDD §10.1) ---------------------------------------------------------------------

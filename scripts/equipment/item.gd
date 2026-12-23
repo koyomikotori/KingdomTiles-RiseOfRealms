@@ -44,6 +44,9 @@ const MAIN_STATS: Dictionary = {
 const MAIN_STAT_NAMES: Dictionary = {&"might": "Võ lực", &"command": "Thống suất", &"guard_armor": "Giáp cận vệ",
 		&"strategy": "Mưu lược", &"admin": "Nội chính", &"diplomacy": "Ngoại giao"}
 
+## M27f: the realm's seal (RealmSeal) took the old name.
+const RENAMED: Dictionary[String, String] = {"Ngọc tỷ truyền quốc": "Hòa thị bích"}
+
 ## Unique within a game (Equipment.next_uid).
 var uid := 0
 var display_name := ""
@@ -54,6 +57,8 @@ var rarity := Rarity.COMMON
 var effects: Array[StringName] = []
 ## The LegendaryItemData it is, or &"".
 var legendary_id: StringName = &""
+## The ItemSet it belongs to (M27f): Hiếm, Sử thi and some legendaries; &"" = none.
+var set_id: StringName = &""
 
 
 func type_key() -> StringName:
@@ -68,6 +73,11 @@ func main_stat() -> StringName:
 
 func main_bonus() -> int:
 	return RARITY_MAIN[rarity]
+
+
+## "Hiếm · Thiết Kỵ": the rarity, and the set when it has one.
+func rarity_text() -> String:
+	return RARITY_NAMES[rarity] + (" · %s" % ItemSet.title_of(set_id) if set_id != &"" else "")
 
 
 ## Legendary effects count double.
@@ -101,7 +111,8 @@ func to_save() -> Dictionary:
 	for id in effects:
 		ids.append(String(id))
 	return {"uid": uid, "name": display_name, "kind": String(kind), "slot": String(slot), "weapon": String(weapon_type),
-			"rarity": rarity, "effects": ids, "legendary": String(legendary_id)}
+			"rarity": rarity, "effects": ids, "legendary": String(legendary_id),
+			"set": String(set_id)}
 
 
 static func from_save(data: Dictionary) -> Item:
@@ -115,4 +126,12 @@ static func from_save(data: Dictionary) -> Item:
 	for id: String in data.effects:
 		item.effects.append(StringName(id))
 	item.legendary_id = StringName(data.legendary)
+	if item.legendary_id != &"":
+		item.set_id = ItemSet.LEGENDARIES.get(item.legendary_id, &"")
+		item.display_name = RENAMED.get(item.display_name, item.display_name)
+	elif data.has("set"):
+		item.set_id = StringName(data.set)
+	elif ItemSet.covers(item.rarity):  # Saves from before M27f.
+		var sets := ItemSet.ordinary(item.kind)
+		item.set_id = sets[item.uid % sets.size()]
 	return item

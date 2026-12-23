@@ -110,7 +110,7 @@ static func _building_items(state: KingdomState, report: Dictionary) -> Array[Di
 				state.research.turns_left])
 	var forge: Array[String] = []
 	for forged: Item in report.get("forged", []):
-		forge.append("Vừa rèn xong %s (%s)" % [forged.display_name, Item.RARITY_NAMES[forged.rarity]])
+		forge.append("Vừa rèn xong %s (%s)" % [forged.display_name, forged.rarity_text()])
 	for job in state.equipment.forge_jobs:
 		forge.append("Đang %s: còn %d lượt" % ["ghép đồ" if job.has("items") else "rèn", job.turns])
 	# Put out of work by a war event (M16b): turns left, and those back at work this turn.

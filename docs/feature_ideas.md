@@ -261,7 +261,7 @@ Chi tiết ở GDD §53.
 | M27c | Thời tiết đổi giữa trận + màn ăn mừng sau trận lớn | đã merge (PR #103) |
 | M27d | Hội đồng chư hầu ở Thiên hạ, có chư hầu sớm | đã merge (PR #104) |
 | M27e | Sự kiện thiên hạ lớn (GDD §53e): a thiên tai, tranh ngôi, tỉ võ; b Man tộc, ngọc tỉ | đã làm |
-| M27f | Bộ trang bị | |
+| M27f | Bộ trang bị (GDD §53f) | đã làm |
 | M27g | Ngày đêm + lễ hội | |
 
 ## Đợt 12 (23/12/2026): Công trình có đất diễn

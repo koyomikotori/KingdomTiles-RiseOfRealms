@@ -2229,7 +2229,7 @@ Mục tiêu: có chư hầu ngay từ đầu giai đoạn Thiên hạ và có l�
 | Dâng lễ vật (từ 70 trung thành) | Nhận sản vật (6 lượt cống) +2 / nhận một tướng hoặc mưu sĩ 3–4 sao +2 / trả về +8 |
 | Tố giác (chư hầu dưới 40) | Khiển trách: −6, không kéo bè được 8 lượt, người tố +6 / vỗ về: tốn tài nguyên, +14, người tố −3 / bỏ ngoài tai −5 |
 
-### 53e. Sự kiện thiên hạ (M27e) — đã làm cả hai phần, chờ chơi thử
+### 53e. Sự kiện thiên hạ (M27e) — đã merge (PR #107)
 **Người chơi chốt:** đủ bốn loại; cách nhau 8–12 lượt, lần đầu sớm nhất 6 lượt sau khi vào Thiên hạ; chọn một lần trong bảng rồi hành động trên bản đồ. Việc quốc gia đại sự nào cũng có tỉ lệ thất bại, nhưng không hiện tỉ lệ cho người chơi. Mưu sĩ giúp tăng cơ hội ở vài lựa chọn.
 
 **Thiên tai** (một vùng 5 trấn, kể cả đất ta):
@@ -2278,6 +2278,27 @@ Mục tiêu: có chư hầu ngay từ đầu giai đoạn Thiên hạ và có l�
 - Kêu gọi: quan hệ cộng nửa điểm phần trăm mỗi điểm. Đình chiến kéo dài tới khi hết Man tộc trên bản đồ. Nước nhận lời còn chặn đánh Man tộc giúp trấn ta như đồng minh.
 - Mua chuộc: 540 lương, 540 gỗ, 360 đá, 60 khoáng sản, 60 gỗ cứng, 60 ngựa. Mỗi đạo bị phá: 100 lương, 100 gỗ, 60 đá, 30 khoáng sản, 30 ngựa. Trả trấn cho chư hầu thì +15 trung thành thay cho quan hệ.
 - Ngọc tỉ là một loại sự kiện trong đồng hồ chung, không lộ ra ở kinh đô ta. Nổi loạn ±20% là nhân với khả năng sẵn có. Trấn đổi chủ thì lượt đó không tính. Phiến quân không nắm được ngọc tỉ. Quân AI thèm trấn có ngọc tỉ hơn trấn thường.
+
+### 53f. Bộ trang bị (M27f) — đã làm, đã chơi thử
+Mỗi bộ 3 món, mỗi ô một món. 2 món có hiệu ứng nhỏ, 3 món thêm hiệu ứng riêng. Đồ Hiếm và Sử thi luôn thuộc một bộ thường (ngẫu nhiên khi rơi, rèn, ghép, chợ đen; người chơi chọn không có cách săn riêng). Bộ thường của tướng chỉ có 4 để dễ gom.
+
+| Bộ | 2 món | 3 món |
+|---|---|---|
+| Thiết Kỵ (tướng) | Cận vệ xung kích +10% | Vòng sườn nhanh hơn 1,5 giây, đòn vòng sườn +25% |
+| Trấn Thủ (tướng) | Phòng thủ toàn quân +3% | Giữ thành, giữ trấn: toàn quân hồi 1 sĩ khí mỗi 5 giây, không quá mức đầu trận |
+| Hổ Uy (tướng) | Tấn công toàn quân +3% | Kỹ năng tướng mạnh hơn 30% |
+| Thần Xạ (tướng) | Sát thương bắn +3% | Cung, nỏ nạp tên nhanh hơn 15% |
+| Hiền Thần (Nội chính) | Sản lượng +3% | Xây và nâng cấp nhanh hơn 1 lượt, ít nhất 1 lượt |
+| Thuyết Khách (Ngoại giao) | Quà tặng thêm 10% quan hệ | Giá mua bán tốt hơn 5%, đi giúp sự kiện thiên hạ về sớm 1 lượt |
+| Quỷ Mưu (Quân sự) | Mưu kế dễ thành hơn 3% | Mưu kế đầu tiên thất bại trong trận được thử lại |
+| Võ Thánh: Thanh long đao, Thiết lân giáp, Hổ phù Tín Lăng | Võ lực, Thống suất +2 | Không thể tử trận, sĩ khí toàn quân +5, kỹ năng mạnh hơn 50%, đấu solo +10% công và thủ |
+| Ngọa Long: Quạt lông Ngọa Long, Bát quái đạo bào, Hòa thị bích | Cả ba chỉ số +2 | Giữ chức nào cũng được: dân tăng nhanh hơn 20%, lòng dân +5, ngoại giao +5%; mưu kế dùng 2 lần mỗi trận, trừ mưu kế mở trận |
+
+- Ý của bộ huyền thoại: người mặc gần như toàn năng, việc gì cũng làm tốt.
+- Võ Thánh cứu cả khi thua đơn đấu hay bị phục kích: chỉ bị thương. Trong tỉ thí và tỉ võ: gây thêm 10%, nhận ít hơn 10%.
+- Ngọa Long chỉ cần mưu sĩ rảnh ở triều (không bị thương, không đi vắng). Không cộng quá 2 lần với Thâm mưu.
+- Hiệu ứng quân đội tính theo tướng chỉ huy trận, không tính phó tướng (trừ phần cận vệ và không tử trận).
+- Món huyền thoại "Ngọc tỷ truyền quốc" đổi tên thành Hòa thị bích để khỏi trùng sự kiện ngọc tỉ. Save cũ: đồ Hiếm, Sử thi được gán bộ theo số thứ tự món.
 
 ## 54. Đợt 12: Công trình có đất diễn
 

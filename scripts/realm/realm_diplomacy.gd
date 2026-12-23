@@ -912,6 +912,8 @@ func demand_factors(realm: Realm, state: KingdomState, nation_id: StringName, ad
 	]
 	if realm.protection_from(state, nation, state.turn + 100000) != null:
 		result.append({"text": "Đang bị nước mạnh uy hiếp", "value": DEMAND_PRESSED})
+	if state.advisors.has_dragon():
+		result.append({"text": "Bộ Ngọa Long", "value": ItemSet.DRAGON_DIPLOMACY})
 	if in_bloc(nation_id):
 		result.append({"text": "Có khối liên minh chống lưng", "value": -DEMAND_BLOC})
 	var submitted := realm.submitted_nations().size()

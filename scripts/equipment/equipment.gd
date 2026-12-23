@@ -71,6 +71,9 @@ func create(kind: StringName, slot: StringName, rarity: int) -> Item:
 			pool.append(id)
 	for i in mini(Item.RARITY_EFFECTS[item.rarity], pool.size()):
 		item.effects.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+	if ItemSet.covers(item.rarity):
+		var sets := ItemSet.ordinary(kind)
+		item.set_id = sets[rng.randi_range(0, sets.size() - 1)]
 	return item
 
 
@@ -90,6 +93,7 @@ func create_legendary(id: StringName) -> Item:
 	item.display_name = data.display_name
 	item.effects.assign(data.effects)
 	item.legendary_id = id
+	item.set_id = ItemSet.LEGENDARIES.get(id, &"")
 	return item
 
 
