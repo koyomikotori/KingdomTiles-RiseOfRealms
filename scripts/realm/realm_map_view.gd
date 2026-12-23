@@ -118,6 +118,7 @@ var _badge_box: StyleBoxFlat
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
+	add_child(RealmEventFx.new(self))
 	add_child(RealmMapFx.new(self))
 	_season = SeasonOverlay.new()
 	add_child(_season)
@@ -469,6 +470,11 @@ func _draw() -> void:
 	# Names and numbers last, so army flags never hide a town's name.
 	for town in realm.towns:
 		_draw_town_labels(town)
+	if not is_replaying():
+		for army in realm.armies:
+			if army.town < 0 and army.has_target():
+				_badge(ThemeDB.fallback_font, Hordes.entry_point(army.target).lerp(RealmMap.position(army.target), 0.3) + Vector2(0, -14),
+						"Man tộc ⚔ %d" % army.soldiers, ENEMY_ATTACK_COLOR)
 	if is_replaying():
 		_draw_marches()
 		_draw_capture_flags()
@@ -592,19 +598,23 @@ func _draw_order(force: Realm.Force) -> void:
 	draw_arc(goal, 30.0, 0.0, TAU, 32, color, 3.0)
 
 
-## An attack an enemy army announced: a red dashed line with an arrowhead at the town.
+## An attack an enemy army announced: a red dashed line with an arrowhead at the town. The horde's
+## comes from outside the map, bigger.
 func _draw_threat(army: NationArmy) -> void:
 	if not army.has_target():
 		return
 	var color := VASSAL_ATTACK_COLOR if realm.is_ally(army) else ENEMY_ATTACK_COLOR
 	color.a = 0.6 + 0.4 * absf(sin(_time * PI / ORDER_BLINK))
-	var from := RealmMap.position(army.town)
+	var from := RealmMap.position(army.town) if army.town >= 0 else Hordes.entry_point(army.target)
 	var to := RealmMap.position(army.target)
-	_dash(from, to, color, 4.0)
+	_dash(from, to, color, 4.0 if army.town >= 0 else 7.0)
 	var direction := (to - from).normalized()
 	var tip := to - direction * 22.0
-	var side := direction.orthogonal() * 8.0
-	draw_colored_polygon(PackedVector2Array([tip, tip - direction * 14.0 + side, tip - direction * 14.0 - side]), color)
+	var big := 1.0 if army.town >= 0 else 1.7
+	var side := direction.orthogonal() * 8.0 * big
+	var back := direction * 14.0 * big
+	draw_colored_polygon(PackedVector2Array([tip, tip - back + side, tip - back - side]), color)
+
 
 
 ## A dashed line crawling from `from` to `to`, kept clear of both towns.
@@ -628,6 +638,8 @@ func _draw_reach() -> void:
 	if selected_force == null:
 		return
 	for id in RealmMap.neighbors(selected_force.town):
+		if realm.events.road_cut(selected_force.town, id):
+			continue
 		var enemy := realm.towns[id].owner != Realm.PLAYER
 		draw_circle(RealmMap.position(id), 40.0, Color(ATTACK_COLOR if enemy else MOVE_COLOR, 0.18))
 		draw_arc(RealmMap.position(id), 40.0, 0.0, TAU, 40, ATTACK_COLOR if enemy else MOVE_COLOR, 3.0)
@@ -662,11 +674,12 @@ func _draw_town_labels(town: Realm.Town) -> void:
 	if town.owner != Realm.PLAYER:
 		_badge(font, center + Vector2(0, 47), "⚔ %d" % realm.town_soldiers(town), banner)
 		# A nation's pact with us under its capital (GDD §37); plain war and the bloc (red names) say nothing.
-		if town.is_capital() and town.owner != Realm.REBELS and realm.nations[town.owner].capital() == town.id \
-				and not in_bloc:
-			var status := realm.diplomacy.status_text(town.owner)
+		if town.is_capital() and not Realm.is_outsider(town.owner) and realm.nations[town.owner].capital() == town.id \
+				and (not in_bloc or realm.events.truce_with(town.owner)):
+			var truce := realm.events.truce_with(town.owner)
+			var status := "Đình chiến" if truce else realm.diplomacy.status_text(town.owner)
 			if status != "Chiến tranh":
-				var hostile := realm.diplomacy.at_war(Realm.PLAYER, town.owner)
+				var hostile := not truce and realm.diplomacy.at_war(Realm.PLAYER, town.owner)
 				_text(font, center + Vector2(0, 66), status, SMALL_FONT_SIZE, UiPalette.WARNING if hostile else UiPalette.GOOD)
 	else:
 		var chance := realm.revolt_chance(town, turn)

@@ -13,7 +13,7 @@ signal departed(general: General)
 enum RecruitResult { OK, NO_ROOM, CANNOT_AFFORD, GONE }
 
 ## Generals the kingdom may keep: GENERALS_BASE + the castle level, at most MAX_GENERALS (7 at castle
-## level 6, M26a); Realm.MAX_GENERALS in the realm phase (set by KingdomState.sync_general_cap).
+## level 6, M26a); Realm.MAX_GENERALS in the realm phase (set by KingdomState.sync_officer_caps).
 const GENERALS_BASE := 1
 const MAX_GENERALS := 7
 var max_generals := GENERALS_BASE + 1

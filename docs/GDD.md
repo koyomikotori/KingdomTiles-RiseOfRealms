@@ -450,7 +450,7 @@ Màn hình trận hiện dòng chữ cho mỗi mưu kế thành công (ví dụ 
 - Mưu sĩ giữ chức **Nội chính / Ngoại giao**: **+10 XP mỗi lượt** (chậm).
 - Mưu sĩ giữ chức **Quân sự**: không nhận XP theo lượt; mỗi trận ra trận **+30**, **+30 nếu thắng** (sau này thêm Thảo phạt).
 
-**Chiêu hiền:** danh sách vẫn **3 ứng viên chung cho cả tướng và mưu sĩ** (mỗi ứng viên 50% là mưu sĩ), sao theo cấp thành, đổi sau mỗi 5 lượt hoặc trả 20 Lương thực. Tuyển mưu sĩ cần còn chỗ (dưới 3 mưu sĩ).
+**Chiêu hiền:** danh sách vẫn **3 ứng viên chung cho cả tướng và mưu sĩ** (mỗi ứng viên 50% là mưu sĩ), sao theo cấp thành, đổi sau mỗi 5 lượt hoặc trả 20 Lương thực. Tuyển mưu sĩ cần còn chỗ (số tối đa theo cấp thành, §46.5).
 
 **Giao diện:** bảng thành chính thêm tab **Mưu sĩ**: mỗi mưu sĩ có chức đang giữ, 3 chỉ số, cấp và kinh nghiệm, bộ mưu kế, nút giao chức (Nội chính / Ngoại giao / Quân sự; giao chức đang có người thì hai người đổi chỗ), nút cộng điểm, sa thải. Tab Chiêu hiền ghi rõ ứng viên là tướng hay mưu sĩ.
 
@@ -1305,7 +1305,7 @@ Chi tiết từng phần bàn khi bắt đầu phần đó; dưới đây là kh
 - **Nổi loạn:** trấn chiếm được hay nổi loạn cho tới khi quốc gia cũ của nó bị diệt. Dẹp loạn giống thảo phạt đạo tặc nhưng do một đạo quân (tối đa 20 đơn vị) đi; quân phản loạn mạnh hơn đạo tặc nhiều.
 - **Chư hầu:** chiếm kinh đô một nước thì nước đó bị diệt, các trấn của nó về tay ta và nó thành chư hầu: buff mạnh hơn, có quân riêng giúp ta như đồng minh, trấn của nó thôi nổi loạn.
 - **Thắng:** chiếm kinh đô của cả 5 nước; chúa công lên ngôi Hoàng đế.
-- **Đạo quân:** mỗi đạo cần đúng 1 tướng, tối đa 20 đơn vị; đơn vị không thuộc đạo nào ở lại giữ kinh đô. Sau khi thống nhất gia tộc, số tướng tối đa tăng từ 3 lên 9.
+- **Đạo quân:** mỗi đạo cần đúng 1 tướng, tối đa 20 đơn vị; đơn vị không thuộc đạo nào ở lại giữ kinh đô. Sau khi thống nhất gia tộc, số tướng tối đa tăng từ 3 lên 9 (nay 7 lên 12, §44, §52a).
 - **Di chuyển:** đạo quân đứng ở một trấn, mỗi lượt đi sang một trấn kề theo đường; tiến vào trấn địch là một trận công thành (dùng hệ thống trận đánh hiện tại). Đạo quân địch cũng di chuyển và ta nhìn thấy được.
 - **Chia phần:** M18f-a bản đồ thiên hạ, trấn, đạo quân, công thành; M18f-b các nước AI tấn công, ngoại giao giữa các nước; M18f-c chiến thắng Hoàng đế, cân bằng, hướng dẫn chơi.
 
@@ -1748,7 +1748,7 @@ Bản nháp nội tại / cây kỹ năng tướng đã gộp vào thiết kế 
 - Mỗi đạo quân ở Thiên hạ có ô **Quân sư** (`Realm.Force.advisor`, lưu theo số thứ tự mưu sĩ). Giao / đổi / gọi về chỉ khi đạo quân ở kinh đô (`check_strategist`, `set_strategist`, `recall_strategist`); giải tán đạo quân thì quân sư về.
 - **Phải rời chức:** quân sư bỏ chức ở triều (không giữ chức nào) và vắng mặt như tướng đi đánh; đã vắng thì không giao chức được tới khi về.
 - **Như chức Quân sự:** trận của đạo đó dùng mưu kế, nội tại, cây và Mưu lược (sĩ khí, tầm bắn) của quân sư (`Advisors.assist_officer`); hợp quân dùng quân sư của đạo dẫn đầu. Sau trận quân sư nhận kinh nghiệm và có thể bị thương (`Advisors.after_battle_of`); quân sư bị thương vẫn theo quân nhưng không giúp tới khi lành. Trận ở nhà vẫn dùng mưu sĩ giữ chức Quân sự.
-- Số mưu sĩ tối đa: 3, vào Thiên hạ lên 9 (`Advisors.max_advisors`, `Realm.MAX_ADVISORS`).
+- Số mưu sĩ tối đa: thành cấp 1–3 là 3, cấp 4 / 5 / 6 là 4 / 5 / 6, vào Thiên hạ lên 9 (`Advisors.cap_for`, `Advisors.max_advisors`, `Realm.MAX_ADVISORS`).
 
 ### 46.6 Bảng Phủ tướng sĩ (thay tab "Tướng sĩ" và cửa sổ từng người)
 ```
@@ -2229,6 +2229,56 @@ Mục tiêu: có chư hầu ngay từ đầu giai đoạn Thiên hạ và có l�
 | Dâng lễ vật (từ 70 trung thành) | Nhận sản vật (6 lượt cống) +2 / nhận một tướng hoặc mưu sĩ 3–4 sao +2 / trả về +8 |
 | Tố giác (chư hầu dưới 40) | Khiển trách: −6, không kéo bè được 8 lượt, người tố +6 / vỗ về: tốn tài nguyên, +14, người tố −3 / bỏ ngoài tai −5 |
 
+### 53e. Sự kiện thiên hạ (M27e) — đã làm cả hai phần, chờ chơi thử
+**Người chơi chốt:** đủ bốn loại; cách nhau 8–12 lượt, lần đầu sớm nhất 6 lượt sau khi vào Thiên hạ; chọn một lần trong bảng rồi hành động trên bản đồ. Việc quốc gia đại sự nào cũng có tỉ lệ thất bại, nhưng không hiện tỉ lệ cho người chơi. Mưu sĩ giúp tăng cơ hội ở vài lựa chọn.
+
+**Thiên tai** (một vùng 5 trấn, kể cả đất ta):
+- Đại hạn (Hạ, Thu, 4 lượt): không sản lượng, đồn trú không hồi. Lũ lớn (Xuân, Hạ, 3 lượt): đường trong vùng bị cắt, sản lượng còn nửa. Dịch bệnh (mọi mùa, 4 lượt): đồn trú và đạo quân ở đó mất 6% lính mỗi lượt.
+- Đất ta: mở kho cứu tế (tốn lương, sớm hết 2 lượt, +lòng dân) hoặc để dân tự lo (−lòng dân, dễ nổi loạn hơn).
+- Nước khác: gửi cứu trợ (quan hệ +15; 15% đoàn xe bị cướp), đón dân chạy nạn (+dân, tốn lương; 15% kèm mầm bệnh) hoặc bỏ qua. Không có lựa chọn thừa cơ đánh; muốn đánh thì tuyên chiến như thường.
+
+**Tranh ngôi** (5 lượt): vua một nước AI còn từ 3 trấn, hoặc vua một chư hầu của ta, băng hà. Nước đó ngừng xuất quân, đồn trú −25%. Ủng hộ Thái tử 60%, Hoàng thúc 40% (thắng thì trả ơn thêm vật tư), gửi vật tư +15%, hoặc đứng ngoài. Chọn đúng: quan hệ +30 và bất tương xâm 15 lượt (chư hầu: trung thành +20). Chọn sai: quan hệ −20, chư hầu thì cả trung thành −20.
+
+**Đại hội tỉ võ:** cử một tướng, 8 người đấu loại, người chơi tự đấu cả ba vòng, càng về sau càng khó. Vô địch: một món Huyền thoại, tướng +trung thành và EXP, quặng, gỗ cứng, ngựa mức vừa. Thua giữa chừng vẫn có EXP. Hai đại hội cách nhau ít nhất 25 lượt.
+
+**Ngọc tỉ truyền quốc** (một lần một ván): lộ ra ở một trấn bất kỳ trên cả bản đồ. Ai chiếm trấn thì đếm lại từ đầu, giữ 10 lượt liền thì được (người chơi tăng từ 5: sự kiện dài hơi, như giữ Kyoto trong Shogun 2); có thể vào tay Man tộc.
+- Ta được: mọi chư hầu +20 trung thành, nổi loạn −20%, khả năng chiêu hàng +10 điểm phần trăm. Trấn của chư hầu tính là của ta.
+- AI được: chư hầu ta −20 trung thành, hồi dần còn −10; nổi loạn +20% trong 10 lượt, phai dần về 0.
+- Man tộc được: các đạo man tộc mạnh thêm 10%.
+- Mất trấn giữ ngọc tỉ thì mất tác dụng, người chiếm đếm lại 10 lượt.
+
+**Giặc ngoài cõi** (đồng hồ riêng, chạy song song sự kiện khác):
+- Từ lượt 15 của Thiên hạ, cứ 8 lượt xét một lần: 25%. Lúc xét còn từ 2 đạo trên bản đồ thì +20%, cộng dồn mỗi lần; sạch man tộc thì về 25%.
+- Mỗi đợt 2–3 đạo, mỗi đạo mạnh hơn 20% đạo mạnh nhất của AI. Báo trước một lượt: mũi tên đỏ từ ngoài bản đồ vào trấn sắp bị đánh. Chiếm xong đóng lại 2 lượt rồi mới đánh trấn khác, cũng báo trước. Trên bản đồ tối đa 6 đạo.
+- Kêu gọi chung sức: từng nước tự quyết, 30% + quan hệ + Ngoại giao của mưu sĩ; nhận lời thì đình chiến với ta và đánh man tộc trước. Thất bại thì hết đợt này mới gọi lại được.
+- Mua chuộc: trả nhiều vật tư, 70% thành công, hỏng mất nửa. Thành công thì man tộc tránh đất ta 6 lượt; mọi nước khác −10 quan hệ, chư hầu −10 trung thành.
+- Phá một đạo có chiến lợi phẩm. Giải phóng trấn của nước khác: trả lại (quan hệ +25) hoặc giữ.
+
+**Mưu sĩ giúp sức:** chọn một mưu sĩ rảnh đi lo việc, vắng 2 lượt; bảng chỉ ghi chỉ số cần dùng và điểm của từng người. Mỗi điểm +2 điểm phần trăm (tối đa +30), tính cả trung thành và trang bị như các việc sứ giả khác. Không cử ai thì chỉ có tỉ lệ gốc.
+- Ngoại giao: kêu gọi chung sức, mua chuộc Man tộc.
+- Mưu lược: ủng hộ Thái tử / Hoàng thúc; ly gián Man tộc (lựa chọn thêm: gốc 25%, thành công thì các đạo đánh lẫn nhau, mỗi đạo mất 25% quân; thất bại thì chúng nhắm đất ta trước).
+- Nội chính: gửi cứu trợ, đón dân chạy nạn (mỗi điểm bớt 1 điểm phần trăm rủi ro).
+- Không dùng mưu sĩ: tỉ võ (tài của tướng và tay người chơi), ngọc tỉ (quân đội), mở kho cứu đất mình (luôn thành công).
+
+**Chia việc:** M27e-a khung sự kiện, thiên tai, tranh ngôi, tỉ võ; M27e-b Man tộc và ngọc tỉ.
+
+**Chi tiết khi làm phần a:**
+- Mỗi lần chỉ một sự kiện, không trùng loại liền nhau. Người mang tin chạy vào điện báo (hoạt cảnh), rồi mới mở bảng chọn. Vùng đang có chuyện sáng trên bản đồ Thiên hạ tới khi hết.
+- Vùng có một trấn của ta trở lên tính là đất ta. Mở kho: 100 lương mỗi trấn của ta trong vùng. Cứu trợ: 300 lương, 100 gỗ (chư hầu: trung thành +10 thay cho quan hệ). Đón dân: 200 lương, +80 dân; mầm bệnh gây dịch 2 lượt ở đất nhà.
+- Đất nhà gặp thiên tai: hạn hán mất nửa lương nông trại, lũ mất một phần tư, dịch mất thêm 3% dân mỗi lượt. Hạn hán và dịch: quân đóng trong vùng không hồi.
+- Để dân tự lo: trấn chiếm được trong vùng dễ nổi loạn gấp 1,5 lần tới khi hết thiên tai.
+- Tranh ngôi: vật tư gửi thêm là 90 lương, 90 gỗ, 60 đá; Hoàng thúc trả 120 / 120 / 80 và 40 khoáng sản. Chư hầu chỉ đổi trung thành ±20. Cơ hội cao nhất 95%.
+- Đánh nhau khi tranh ngôi: ủng hộ một bên thì ta (cả chư hầu) và nước đó đình chiến tới khi có vua mới, lệnh đánh nhau bị hủy; giúp sai người thì chiến tranh tiếp tục. Đứng ngoài thì vẫn đánh được. Nước AI khác đánh họ như thường. Nước đó mất giữa chừng: có tin báo, vật tư đã gửi coi như mất. Lúc ngôi bỏ trống, nước đó không tuyên chiến, không xin quy phục.
+- Tỉ võ: ba vòng máu đối thủ 100 / 120 / 140, sát thương ×1 / ×1,1; chung kết đối thủ đánh hai đòn, có đòn giả. Độ khó theo vòng, không theo sao của tướng. Vô địch thêm 60 khoáng sản, 60 gỗ cứng, 60 ngựa, trung thành +15.
+
+**Chi tiết khi làm phần b:**
+- Man tộc đến từ mép bản đồ, mỗi đạo nhắm một trấn gần mép, không bao giờ nhắm thẳng kinh đô ta. Muốn đánh kinh đô, chúng phải đang giữ trấn kề bên. Man tộc không hồi quân. Đạo thua trận mà còn dưới 40% quân thì rút hẳn, tính là ta phá được đạo đó.
+- Kinh đô một nước rơi vào tay Man tộc thì nước đó chưa mất, vẫn sống bằng các trấn còn lại; hết trấn mới mất nước.
+- Bảng đối phó mở khi Man tộc xuất hiện, và mở lại được bằng nút "Đối phó Man tộc" trong màn hình Thiên hạ. Mỗi cách dùng một lần mỗi đợt; đợt mới tới thì dùng lại được.
+- Kêu gọi: quan hệ cộng nửa điểm phần trăm mỗi điểm. Đình chiến kéo dài tới khi hết Man tộc trên bản đồ. Nước nhận lời còn chặn đánh Man tộc giúp trấn ta như đồng minh.
+- Mua chuộc: 540 lương, 540 gỗ, 360 đá, 60 khoáng sản, 60 gỗ cứng, 60 ngựa. Mỗi đạo bị phá: 100 lương, 100 gỗ, 60 đá, 30 khoáng sản, 30 ngựa. Trả trấn cho chư hầu thì +15 trung thành thay cho quan hệ.
+- Ngọc tỉ là một loại sự kiện trong đồng hồ chung, không lộ ra ở kinh đô ta. Nổi loạn ±20% là nhân với khả năng sẵn có. Trấn đổi chủ thì lượt đó không tính. Phiến quân không nắm được ngọc tỉ. Quân AI thèm trấn có ngọc tỉ hơn trấn thường.
+
 ## 54. Đợt 12: Công trình có đất diễn
 
 Lý do: gỗ và đá không có khoản chi đều nào. Đo trên save thật: lượt 27 dư khoảng 80 gỗ, 74 đá mỗi lượt; lượt 146 dư 337 gỗ, 374 đá mỗi lượt.
@@ -2280,7 +2330,7 @@ Từ cấp 4 thời gian chờ của Y quán, Chùa và Quan phủ bớt 1 lư�
 - Người đi học không ra trận, không giữ chức; quân của tướng đó vẫn giữ thành.
 - Save cũ: công trình đã từ cấp 3 trở lên sẽ nhấp nháy để chọn hướng.
 
-### 54e. Cutscene kiểu Kairosoft (M28c) — đã làm, đã chơi thử
+### 54e. Cutscene kiểu Kairosoft (M28c) — đã merge (PR #106)
 **Người chơi chốt:** ba cảnh (khánh thành kỳ quan, hội đồng chư hầu, thành chính lên cấp); kiểu sân khấu nhân vật nhỏ; 5–8 giây; lần nào cũng chạy đủ; có nút tắt trong Cài đặt.
 
 **Khung chung:** dải ngang giữa màn hình, bản đồ tối lại phía sau. Nhân vật pixel sẵn có đi ra, cúi chào, nhảy mừng, nói trong bong bóng thoại. Bấm (hoặc Enter, Esc) giữa chừng thì tới ngay hình cuối, bấm nữa thì đóng; hình cuối luôn chờ bấm.

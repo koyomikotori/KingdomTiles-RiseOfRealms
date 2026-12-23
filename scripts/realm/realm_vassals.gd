@@ -40,7 +40,7 @@ static func raise_army(realm: Realm, state: KingdomState, nation: Realm.Nation) 
 static func income(realm: Realm, nation: Realm.Nation) -> float:
 	var total := 0.0
 	for town in realm.land_of(nation):
-		total += RealmWar.CAPITAL_INCOME if town.is_capital() else RealmWar.TOWN_INCOME
+		total += (RealmWar.CAPITAL_INCOME if town.is_capital() else RealmWar.TOWN_INCOME) * realm.events.yield_share(town.id)
 	return total * INCOME_FACTOR
 
 
@@ -54,13 +54,17 @@ static func run_turn(realm: Realm, state: KingdomState) -> Array[String]:
 		if land.is_empty():
 			continue
 		var treasury: float = realm.treasury.get(nation.id, 0.0) + income(realm, nation)
-		if treasury >= RealmWar.ARMY_COST and realm.armies_of(nation.id).size() < RealmWar.max_armies(land.size()):
+		if treasury >= RealmWar.ARMY_COST and not realm.events.in_crisis(nation.id) and realm.armies_of(nation.id).size() < RealmWar.max_armies(land.size()):
 			treasury -= RealmWar.ARMY_COST
 			raise_army(realm, state, nation)
 		realm.treasury[nation.id] = minf(treasury, RealmWar.MAX_TREASURY)
 		for army in realm.armies_of(nation.id):
-			if _friendly(realm, realm.towns[army.town].owner) and army.soldiers < army.max_soldiers:
+			if _friendly(realm, realm.towns[army.town].owner) and army.soldiers < army.max_soldiers \
+					and realm.events.recovers(army.town):
 				army.soldiers = mini(army.max_soldiers, army.soldiers + ceili(army.max_soldiers * RealmWar.ARMY_REGEN))
+		# With the throne contested nobody marches (M27e).
+		if realm.events.in_crisis(nation.id):
+			continue
 		news.append_array(_intercept(realm, state, nation))
 		news.append_array(_attack(realm, state, nation))
 		_new_orders(realm, nation, state.turn)
@@ -81,7 +85,8 @@ static func _intercept(realm: Realm, state: KingdomState, nation: Realm.Nation) 
 		var group: Array = []
 		var power := 0
 		for army in realm.armies_of(nation.id):
-			if not army.has_target() and RealmMap.are_neighbors(army.town, enemy.town):
+			if not army.has_target() and RealmMap.are_neighbors(army.town, enemy.town) \
+					and not realm.events.road_cut(army.town, enemy.town):
 				group.append(army)
 				power += army.soldiers
 		if group.is_empty() or power < enemy.soldiers * INTERCEPT_RATIO:
@@ -110,7 +115,7 @@ static func _attack(realm: Realm, state: KingdomState, nation: Realm.Nation) -> 
 		if not army.has_target() or army.order_turn >= state.turn:
 			continue
 		var target := realm.towns[army.target]
-		if not RealmMap.are_neighbors(army.town, target.id) or not realm.diplomacy.at_war(nation.id, target.owner):
+		if not RealmMap.are_neighbors(army.town, target.id) or realm.events.road_cut(army.town, target.id) or not realm.events.may_attack(realm, nation.id, target.owner):
 			army.target = -1
 			continue
 		if not groups.has(target.id):
@@ -152,7 +157,7 @@ static func _attack(realm: Realm, state: KingdomState, nation: Realm.Nation) -> 
 			for army: NationArmy in group:
 				if realm.armies.has(army):
 					army.town = town_id
-			if town.is_capital() and old_owner != Realm.REBELS and realm.nations[old_owner].capital() == town_id:
+			if town.is_capital() and not Realm.is_outsider(old_owner) and realm.nations[old_owner].capital() == town_id:
 				RealmWar.fall(realm, owner, nation.id)
 				news.append("Chư hầu %s chiếm kinh đô %s: %s bị diệt!" % [nation.name, town.name, owner.name])
 			else:
@@ -166,7 +171,7 @@ static func _attack(realm: Realm, state: KingdomState, nation: Realm.Nation) -> 
 		for army: NationArmy in group:
 			if realm.armies.has(army):
 				army.town = town_id
-		if town.is_capital() and old_owner != Realm.REBELS and realm.nations[old_owner].capital() == town_id:
+		if town.is_capital() and not Realm.is_outsider(old_owner) and realm.nations[old_owner].capital() == town_id:
 			var holdouts: Array[int] = []
 			realm.destroy_nation(state, old_owner, holdouts)
 			news.append("Chư hầu %s chiếm kinh đô %s: %s bị diệt, các trấn của họ về tay ta%s!" % [nation.name,
@@ -184,9 +189,9 @@ static func _new_orders(realm: Realm, nation: Realm.Nation, turn: int) -> void:
 			continue
 		var best := -1
 		var best_ratio := 0.0
-		for id in RealmMap.neighbors(army.town):
+		for id in realm.events.open_neighbors(army.town):
 			var town := realm.towns[id]
-			if id == Realm.HOME_CAPITAL or not realm.diplomacy.at_war(nation.id, town.owner):
+			if id == Realm.HOME_CAPITAL or not realm.events.may_attack(realm, nation.id, town.owner):
 				continue
 			var power := 0.0
 			for mate in realm.armies_at(army.town):
@@ -238,7 +243,7 @@ static func step_to_border(realm: Realm, nation: Realm.Nation, from: int) -> int
 			while came_from[step] != from:
 				step = came_from[step]
 			return step
-		for next in RealmMap.neighbors(town):
+		for next in realm.events.open_neighbors(town):
 			var candidate := realm.towns[next]
 			if not came_from.has(next) and _in_land(nation, candidate):
 				came_from[next] = town

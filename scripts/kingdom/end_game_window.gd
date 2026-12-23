@@ -111,7 +111,7 @@ func _realm_statistics() -> String:
 	var realm := _state.realm
 	var destroyed := 0
 	for nation: Realm.Nation in realm.nations.values():
-		destroyed += 1 if nation.destroyed and nation.id != Realm.REBELS else 0
+		destroyed += 1 if nation.destroyed and not Realm.is_outsider(nation.id) else 0
 	return "
 ".join([
 		"Trấn đang giữ: %d" % realm.count_owned(Realm.PLAYER),

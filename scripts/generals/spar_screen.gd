@@ -90,17 +90,21 @@ var _bonus := 1.0
 var _forfeit_button: Button
 var _swipe_from := NO_SWIPE
 var _swiped := false
+## The match belongs to a tournament of the realm (M27e): it is settled there.
+var _tournament: Tournament
 
 
 func start(state: KingdomState, general: General, seed_value: int = 0, bonus: float = 1.0,
-		kind: StringName = &"") -> void:
+		kind: StringName = &"", tournament: Tournament = null) -> void:
 	_state = state
 	_bonus = bonus
-	_spar = Spar.new(general, seed_value, kind)
+	_tournament = tournament
+	_spar = Spar.new(general, seed_value, kind) if tournament == null else tournament.match_spar()
 	_general_sprite = GameArt.foot_sprite(general.look, general.weapon_type(), general.stars)
 	_rival_sprite = _spar.rival.sprite
 	_general_tints = GameArt.unit_tints(state.player_color, general.look)
 	_rival_tints = GameArt.unit_tints(RIVAL_COLOR, OfficerLook.from_seed(_spar.rival.title))
+	var match_name := "Tỉ thí võ công" if tournament == null else "Đại hội tỉ võ, %s" % Tournament.ROUND_NAMES[tournament.round_index()].to_lower()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var top := VBoxContainer.new()
@@ -112,7 +116,7 @@ func start(state: KingdomState, general: General, seed_value: int = 0, bonus: fl
 	top.add_theme_constant_override("separation", 2)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(top)
-	var title := _label("Tỉ thí võ công: %s — %s %s" % [_spar.rival_label(), general.name, general.star_text()], 24)
+	var title := _label("%s: %s — %s %s" % [match_name, _spar.rival_label(), general.name, general.star_text()], 24)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	top.add_child(title)
 	_round_label = _label("", 18)
@@ -306,7 +310,7 @@ func _forfeit() -> void:
 
 func _finish(won: bool, forfeited: bool = false) -> void:
 	_forfeit_button.visible = false
-	var reward := _state.finish_spar(_spar.general, won, _bonus)
+	var reward := _state.finish_spar(_spar.general, won, _bonus) if _tournament == null else _tournament.finish_match(_state, won)
 	_result = {"won": won, "xp": reward.get("xp", 0), "levels": reward.get("levels", 0), "forfeited": forfeited}
 	_hint.text = ""
 	Sfx.play(&"level_up" if won else &"horn")
@@ -341,7 +345,8 @@ func _show_result() -> void:
 	lines.append("%s nhận %d kinh nghiệm%s." % [_spar.general.name, _result.xp, _bonus_text()])
 	if _result.levels > 0:
 		lines.append("Lên %d cấp! (cấp %d)" % [_result.levels, _spar.general.level])
-	lines.append("Lần tỉ thí sau: %d lượt nữa." % Spar.COOLDOWN_TURNS)
+	if _tournament == null:
+		lines.append("Lần tỉ thí sau: %d lượt nữa." % Spar.COOLDOWN_TURNS)
 	var text := Label.new()
 	text.text = "\n".join(lines)
 	text.add_theme_font_size_override("font_size", 16)
@@ -426,8 +431,8 @@ func _draw() -> void:
 	GameArt.draw_unit(self, _general_sprite, general_foot, 0.0, Vector2(-ART_SCALE, ART_SCALE), general_state,
 			GameArt.anim_frame(_general_sprite, beat), _general_tints, 0.5 if _flash > 0.0 else 0.0)
 	GameArt.draw_aura_sparks(self, _general_sprite, general_foot, ART_SCALE, _spar.general.stars, _time)
-	_draw_hp(Vector2(size.x * 0.25 - HP_BAR_SIZE.x * 0.5, 96), _spar.rival_label(), _spar.rival_hp)
-	_draw_hp(Vector2(size.x * 0.75 - HP_BAR_SIZE.x * 0.5, 96), _spar.general.name, _spar.hp)
+	_draw_hp(Vector2(size.x * 0.25 - HP_BAR_SIZE.x * 0.5, 96), _spar.rival_label(), _spar.rival_hp, _spar.rival_max_hp)
+	_draw_hp(Vector2(size.x * 0.75 - HP_BAR_SIZE.x * 0.5, 96), _spar.general.name, _spar.hp, Spar.MAX_HP)
 	if _result.is_empty() and not _spar.is_over():
 		if _spar.phase == Spar.Phase.ATTACK:
 			_draw_bar()
@@ -463,15 +468,15 @@ func _draw_courtyard() -> void:
 		draw_line(Vector2(0, y), Vector2(size.x, y), GROUND_LINE, 2.0)
 
 
-func _draw_hp(at: Vector2, name: String, value: int) -> void:
+func _draw_hp(at: Vector2, name: String, value: int, most: int) -> void:
 	var font := get_theme_default_font()
 	draw_string_outline(font, at + Vector2(0, -6), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0, 0, 0, 0.7))
 	draw_string(font, at + Vector2(0, -6), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, UiPalette.ON_WOOD)
 	draw_rect(Rect2(at - Vector2(3, 3), HP_BAR_SIZE + Vector2(6, 6)), Color(0.15, 0.1, 0.07))
 	draw_rect(Rect2(at, HP_BAR_SIZE), Color(0.3, 0.25, 0.2))
-	var share := float(value) / Spar.MAX_HP
+	var share := float(value) / most
 	draw_rect(Rect2(at, Vector2(HP_BAR_SIZE.x * share, HP_BAR_SIZE.y)), HP_COLOR if share > 0.35 else HP_LOW_COLOR)
-	var text := "%d/%d" % [value, Spar.MAX_HP]
+	var text := "%d/%d" % [value, most]
 	draw_string(font, at + Vector2(HP_BAR_SIZE.x - 64, HP_BAR_SIZE.y - 4), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
 
 

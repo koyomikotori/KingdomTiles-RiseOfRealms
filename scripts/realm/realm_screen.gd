@@ -185,6 +185,8 @@ func _fill_roster() -> void:
 	if not threatened.is_empty():
 		_panel.add_child(_line("⚠ Địch chuẩn bị đánh: %s" % ", ".join(threatened.keys().map(func(id: int) -> String:
 				return realm.towns[id].name)), 14, UiPalette.WARNING))
+	if Hordes.here(realm):
+		_panel.add_child(_button("Đối phó Man tộc", _open_horde))
 	for force in realm.forces:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
@@ -223,6 +225,13 @@ func _fill_roster() -> void:
 	_fill_nations()
 
 
+func _open_horde() -> void:
+	var window := HordeWindow.new()
+	add_child(window)
+	window.open(_state)
+	window.closed.connect(_refresh)
+
+
 ## Every nation standing: its pact with us and our relation; a click shows its capital.
 func _fill_nations() -> void:
 	var realm := _state.realm
@@ -239,7 +248,7 @@ func _fill_nations() -> void:
 						realm.council.campaign_turns] if realm.council.campaign_turns > 0 else ""], 13, UiPalette.MUTED))
 	for nation in nations:
 		# The bloc against us shows as a red name, not as a status (M19b).
-		var status := "Chiến tranh" if dip.in_bloc(nation.id) else dip.status_text(nation.id)
+		var status := "Đình chiến" if realm.events.truce_with(nation.id) else "Chiến tranh" if dip.in_bloc(nation.id) else dip.status_text(nation.id)
 		var text := "%s · %s · %+d" % [nation.name, status, dip.relation(Realm.PLAYER, nation.id)]
 		if nation.vassal != null:
 			text = "%s · %s · trung thành %d" % [nation.name, Realm.RANK_NAMES[nation.rank()], nation.loyalty]
@@ -303,19 +312,28 @@ func _fill_town(town: Realm.Town) -> void:
 	_panel.add_child(_line(("♛ " if town.is_capital() else "") + town.name, 20, UiPalette.ink(owner_color)))
 	_panel.add_child(_line("%s của %s" % ["Kinh đô" if town.is_capital() else "Trấn",
 			realm.owner_name(town, _state.kingdom_name)], 15))
+	var disaster := realm.events.disaster_at(town.id)
+	if disaster != null:
+		_panel.add_child(_line("%s, còn %d lượt" % [RealmEvents.DISASTER_NAMES[disaster.kind], disaster.turns_left], 14, UiPalette.WARNING))
+	var seal := realm.events.seal
+	if seal.town == town.id:
+		_panel.add_child(_line("Nơi giữ ngọc tỉ" if seal.won else "Ngọc tỉ ở đây: giữ được %d/%d lượt" % [seal.held, RealmSeal.HOLD], 14, UiPalette.HEADER))
+	var crisis := realm.events.crisis
+	if crisis != null and (town.owner == crisis.nation or (realm.vassal_of(town) != null and realm.vassal_of(town).id == crisis.nation)):
+		_panel.add_child(_line("%s đang tranh ngôi, còn %d lượt" % [realm.nations[crisis.nation].name, crisis.turns_left], 14, UiPalette.WARNING))
 	if town.owner != Realm.PLAYER:
 		_panel.add_child(_line("Quân thủ %d/%d lính · tường thành +%d%% phòng thủ" % [town.garrison, town.max_garrison,
 				roundi((Realm.CAPITAL_WALL_DEFENSE if town.is_capital() else Realm.WALL_DEFENSE) * 100)], 14))
 		_fill_armies(town, null)
-		if town.owner != Realm.REBELS:
+		if not Realm.is_outsider(town.owner):
 			_panel.add_child(_line("Ngân khố %s: %d/%d (lập đạo quân mới tốn %d)" % [realm.nations[town.owner].name,
 					floori(realm.treasury.get(town.owner, 0.0)), roundi(RealmWar.MAX_TREASURY), roundi(RealmWar.ARMY_COST)],
 					13, UiPalette.MUTED))
-		if town.owner != Realm.REBELS and realm.nations[town.owner].submitted:
+		if not Realm.is_outsider(town.owner) and realm.nations[town.owner].submitted:
 			_fill_submitted(realm.nations[town.owner])
-		elif town.owner != Realm.REBELS:
+		elif not Realm.is_outsider(town.owner):
 			_fill_diplomacy(realm.nations[town.owner])
-		if town.is_capital() and town.owner != Realm.REBELS and not realm.nations[town.owner].submitted:
+		if town.is_capital() and not Realm.is_outsider(town.owner) and not realm.nations[town.owner].submitted:
 			_panel.add_child(_line("Chiếm kinh đô thì %s bị diệt, các trấn còn lại về tay ta (trấn có đạo quân của họ thành tàn quân nổi loạn)." % realm.nations[town.owner].name,
 					13, UiPalette.MUTED))
 	elif town.is_captured():
@@ -338,7 +356,8 @@ func _fill_town(town: Realm.Town) -> void:
 	if town.owner == Realm.PLAYER:
 		for army in realm.armies_targeting(town.id):
 			_panel.add_child(_line("⚠ Đạo quân %s (%s, %d lính) ở %s chuẩn bị đánh trấn này." % [army.general.name,
-					realm.nations[army.nation].name, army.soldiers, realm.towns[army.town].name], 14, UiPalette.WARNING))
+					realm.nations[army.nation].name, army.soldiers,
+					realm.towns[army.town].name if army.town >= 0 else "ngoài biên ải"], 14, UiPalette.WARNING))
 	var share := realm.replenish_share(town.id, _state.replenish_fraction())
 	if share > 0.0:
 		_panel.add_child(_line("Đạo quân ở đây hồi %d%% quân số mỗi đơn vị mỗi lượt." % roundi(share * 100.0), 13,
@@ -417,7 +436,11 @@ func _fill_diplomacy(nation: Realm.Nation) -> void:
 		status += " (%d lượt)" % (_state.turn - p.war_since)
 	elif p.pact != RealmDiplomacy.Pact.NEUTRAL:
 		status += ", còn %d lượt" % p.turns
-	_panel.add_child(_line(status, 14, UiPalette.WARNING if p.pact == RealmDiplomacy.Pact.WAR else UiPalette.GOOD))
+	if realm.events.truce_with(nation.id):
+		status = "Đình chiến, còn %d lượt" % realm.events.crisis.turns_left if realm.events.in_crisis(nation.id) \
+				else "Đình chiến, cùng chống Man tộc"
+	_panel.add_child(_line(status, 14, UiPalette.WARNING if p.pact == RealmDiplomacy.Pact.WAR
+			and not realm.events.truce_with(nation.id) else UiPalette.GOOD))
 	if dip.in_bloc(nation.id):
 		_panel.add_child(_line("Khối liên minh chống ta: %s" % ", ".join(dip.bloc.map(func(id: StringName) -> String:
 				return RealmDiplomacy.name_of(realm, id))), 13, UiPalette.WARNING))
@@ -462,7 +485,9 @@ func _fill_diplomacy(nation: Realm.Nation) -> void:
 	if RealmWar.live_nations(realm).size() >= 2:
 		more.append(_diplomacy_button("Ly gián", _open_discord.bind(nation), _discord_check(nation), reasons))
 	if p.pact != RealmDiplomacy.Pact.WAR:
-		more.append(_button("Tuyên chiến", _ask_declare.bind(nation)))
+		var declare := _button("Tuyên chiến", _ask_declare.bind(nation))
+		declare.disabled = realm.events.truce_with(nation.id)
+		more.append(declare)
 	if dip.allied(Realm.PLAYER, nation.id):
 		more.append(_button("Hủy liên minh", func() -> void:
 			ConfirmWindow.ask(self, "Hủy liên minh", "Hủy liên minh với %s?" % nation.name,

@@ -377,6 +377,8 @@ func _fill_castle_gains(view: RequirementView, next: CastleLevelData) -> void:
 	view.gain("Tuyển tướng và mưu sĩ tới %d sao" % next.level)
 	if not _state.realm.active and Generals.cap_for(next.level) > Generals.cap_for(next.level - 1):
 		view.gain("Nuôi tối đa %d tướng" % Generals.cap_for(next.level))
+	if not _state.realm.active and Advisors.cap_for(next.level) > Advisors.cap_for(next.level - 1):
+		view.gain("Nuôi tối đa %d mưu sĩ" % Advisors.cap_for(next.level))
 	# M20a: the land tab's next-turn pieces and hold slot.
 	var preview := KingdomState.PREVIEW_CASTLE_LEVELS.find(next.level)
 	if preview >= 0:

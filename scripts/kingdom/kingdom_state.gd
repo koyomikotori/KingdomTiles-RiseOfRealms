@@ -126,7 +126,7 @@ var castle_level := 1:
 	set(value):
 		castle_level = value
 		sync_hand_unlocks()
-		sync_general_cap()
+		sync_officer_caps()
 ## Turns left on the castle's upgrade to castle_level + 1 (GDD §8, M12d); 0 = none.
 var castle_turns := 0
 ## Tests and previews: building and upgrading finish at once instead of taking turns.
@@ -201,6 +201,8 @@ func _init(p_board: BoardData, p_hand: PieceHand, p_terrains: Dictionary[StringN
 	prison.rng.seed = seed_value + 16
 	clan_leaders.rng.seed = seed_value + 17
 	hostages.rng.seed = seed_value + 18
+	realm.events.rng.seed = seed_value + 19
+	realm.events.hordes.rng.seed = seed_value + 20
 	diplomacy.hostage_peace = func(clan_id: StringName) -> bool: return hostages.keeps_peace(self, clan_id)
 	policies.changed.connect(_apply_origin)
 	research.changed.connect(_apply_origin)
@@ -329,11 +331,14 @@ const PREVIEW_CASTLE_LEVELS: Array[int] = [2, 3, 4]
 const HOLD_CASTLE_LEVEL := 4
 
 
-## The generals' cap: 1 + the castle level (≤ 7), Realm.MAX_GENERALS in the realm phase (M26a).
-func sync_general_cap() -> void:
-	if generals == null:
-		return
-	generals.max_generals = Realm.MAX_GENERALS if realm != null and realm.active else Generals.cap_for(castle_level)
+## How many generals and advisors may serve: by the castle level (Generals.cap_for, M26a;
+## Advisors.cap_for), Realm.MAX_GENERALS / MAX_ADVISORS in the realm phase.
+func sync_officer_caps() -> void:
+	var in_realm := realm != null and realm.active
+	if generals != null:
+		generals.max_generals = Realm.MAX_GENERALS if in_realm else Generals.cap_for(castle_level)
+	if advisors != null:
+		advisors.max_advisors = Realm.MAX_ADVISORS if in_realm else Advisors.cap_for(castle_level)
 
 
 func sync_hand_unlocks() -> void:
@@ -609,8 +614,7 @@ func load_save(data: Dictionary) -> void:
 		for force in realm.forces:
 			for squad in force.squads:
 				squad.general = force.general
-	sync_general_cap()
-	advisors.max_advisors = Realm.MAX_ADVISORS if realm.active else Advisors.MAX_ADVISORS
+	sync_officer_caps()
 	renown.load_save(data.get("renown", {}), self)
 	edicts.load_save(data.get("edicts", {}))
 	policies.load_save(data.get("policies", {}))
@@ -1187,6 +1191,15 @@ func worn_loss() -> Dictionary[StringName, int]:
 	return lost
 
 
+## The food a disaster over our home land takes (M27e).
+func disaster_loss() -> Dictionary[StringName, int]:
+	var share := realm.events.home_food_loss()
+	if share <= 0.0 or not buildings_supplied:
+		return {}
+	var food: Dictionary[StringName, int] = {&"food": Economy.buildings_yield(board, buildings).get(&"food", 0)}
+	return Policies.share_of(food, share)
+
+
 ## The Chùa's morale (GDD §22, M16f) for the kingdom's own units of a battle side (lent units and
 ## officers' bodyguards have no squad and get none).
 func bless_army(side: BattleSide) -> void:
@@ -1275,6 +1288,7 @@ func get_turn_yield() -> Dictionary[StringName, int]:
 	if buildings_supplied:
 		Economy.add_into(total, Economy.buildings_yield(board, buildings))
 	Economy.add_into(total, worn_loss(), -1)
+	Economy.add_into(total, disaster_loss(), -1)
 	Economy.add_into(total, advisor_yield_bonus())
 	Economy.add_into(total, magistrate_bonus())
 	Economy.add_into(total, origin_yield_bonus())
@@ -1757,6 +1771,9 @@ func get_income_breakdown() -> Dictionary[StringName, Array]:
 			for resource_id in produced[building_id]:
 				add.call(resource_id, {"source": &"production", "id": building_id,
 						"amount": produced[building_id][resource_id], "count": board.count_buildings(building_id)})
+	var washed := disaster_loss()
+	for resource_id in washed:
+		add.call(resource_id, {"source": &"disaster", "id": &"", "amount": -washed[resource_id], "count": 1})
 	var lost := worn_loss()
 	for resource_id in lost:
 		add.call(resource_id, {"source": &"worn", "id": &"", "amount": -lost[resource_id], "count": 1})

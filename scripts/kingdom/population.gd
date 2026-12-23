@@ -62,13 +62,16 @@ const TRIBUTE_PAID: StringName = &"tribute_paid"
 const HOSTAGE_SENT: StringName = &"hostage_sent"
 ## M28b: the Quan phủ judged the people's cases.
 const TRIAL: StringName = &"trial"
+## M27e: the stores opened in a disaster, or the people left to it.
+const RELIEF: StringName = &"relief"
+const ABANDONED: StringName = &"abandoned"
 const MEMORY: Dictionary[StringName, int] = {HOME_WIN: 5, EDICT: 5, LAND_LOST: -10, CONSCRIPTION: -1,
-		TRIBUTE_PAID: -5, HOSTAGE_SENT: -12, TRIAL: 10}
+		TRIBUTE_PAID: -5, HOSTAGE_SENT: -12, TRIAL: 10, RELIEF: 8, ABANDONED: -10}
 const MEMORY_MOST: Dictionary[StringName, int] = {HOME_WIN: 10, EDICT: 10, LAND_LOST: -20, CONSCRIPTION: -20,
-		TRIBUTE_PAID: -15, HOSTAGE_SENT: -24, TRIAL: 10}
+		TRIBUTE_PAID: -15, HOSTAGE_SENT: -24, TRIAL: 10, RELIEF: 16, ABANDONED: -20}
 const MEMORY_NAMES: Dictionary[StringName, String] = {HOME_WIN: "Thắng trận giữ nhà", EDICT: "Hoàn thành chiếu chỉ",
 		LAND_LOST: "Mất đất", CONSCRIPTION: "Bắt lính", TRIBUTE_PAID: "Nộp cống", HOSTAGE_SENT: "Gửi con tin",
-		TRIAL: "Xử án"}
+		TRIAL: "Xử án", RELIEF: "Mở kho cứu tế", ABANDONED: "Bỏ mặc dân gặp nạn"}
 
 var people := CASTLE_PEOPLE
 var order := BASE_ORDER

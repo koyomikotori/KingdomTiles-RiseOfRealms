@@ -73,6 +73,10 @@ var general: General
 var rival: Dictionary
 var hp := MAX_HP
 var rival_hp := MAX_HP
+var rival_max_hp := MAX_HP
+## The difficulty tier (index into the tables by stars); -1 = by the general's stars. A tournament
+## (M27e) sets it by round.
+var tier := -1
 ## 1 .. ROUNDS.
 var round_number := 1
 var phase := Phase.ATTACK
@@ -160,6 +164,8 @@ static func describe(result: Result, general: General = null, turn: int = 0) -> 
 
 
 func _tier() -> int:
+	if tier >= 0:
+		return mini(tier, SWEEP_TIME.size() - 1)
 	return clampi(general.stars - MIN_STARS, 0, SWEEP_TIME.size() - 1)
 
 
@@ -325,7 +331,7 @@ func won() -> bool:
 		return true
 	if hp <= 0:
 		return false
-	return hp > rival_hp
+	return hp * rival_max_hp > rival_hp * MAX_HP
 
 
 static func xp_reward(general: General, won_match: bool, bonus: float = 1.0) -> int:

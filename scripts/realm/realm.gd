@@ -27,7 +27,7 @@ extends RefCounted
 
 enum Result { OK, NOT_ACTIVE, NO_GENERAL, GENERAL_BUSY, NO_SQUADS, TOO_MANY_SQUADS, SQUAD_BUSY, NOT_AT_CAPITAL,
 		ALREADY_MOVED, NOT_NEIGHBOR, ENEMY_TOWN, OWN_TOWN, GENERAL_WOUNDED, ALREADY_HOME, NO_ROUTE, NO_ORDER, NO_ENEMY_ARMY, NOT_MARCHING,
-		NOT_CONQUERED, ALREADY_VASSAL, IS_COMMANDER, NOT_AT_WAR, ADVISOR_BUSY, NO_ADVISOR }
+		NOT_CONQUERED, ALREADY_VASSAL, IS_COMMANDER, NOT_AT_WAR, ADVISOR_BUSY, NO_ADVISOR, ROAD_FLOODED, TRUCE }
 
 ## Army orders (GDD §34, M18g): given during the turn, carried out when it ends (a march, a step of
 ## the way home) or at the start of the next one (a siege, after the turn's raid or expedition).
@@ -44,8 +44,12 @@ const SAVE_VERSION := 3
 const PLAYER: StringName = &"player"
 ## The owner of a town that rose against us after its nation was destroyed.
 const REBELS: StringName = &"rebels"
+## The horde from beyond the border (Hordes, M27e).
+const HORDE: StringName = &"horde"
 const REBEL_NAME := "Quân nổi loạn"
 const REBEL_COLOR := Color(0.42, 0.36, 0.3)
+const OUTSIDER_NAMES: Dictionary[StringName, String] = {REBELS: REBEL_NAME, HORDE: "Man tộc"}
+const OUTSIDER_COLORS: Dictionary[StringName, Color] = {REBELS: REBEL_COLOR, HORDE: Color(0.42, 0.24, 0.1)}
 const HOME_CAPITAL := RealmMap.HOME_REGION * RealmMap.TOWNS_PER_REGION + RealmMap.CAPITAL
 ## Generals the kingdom may keep in the realm phase (GDD §33: 3 → 9; 12 from M19b).
 const MAX_GENERALS := 12
@@ -304,6 +308,8 @@ var pending_submission: StringName = &""
 var pending_protection: StringName = &""
 ## The vassals' council (M27d, GDD §53d).
 var council := VassalCouncil.new()
+## Disasters, contested thrones and the tournament (M27e, GDD §53e).
+var events := RealmEvents.new()
 
 
 ## Starts the phase: the nations take shuffled regions, every town gets its name and garrison.
@@ -351,6 +357,7 @@ func start(state: KingdomState) -> void:
 	for nation in RealmWar.live_nations(self):
 		RealmWar.raise_army(self, state, nation)
 	diplomacy.start(self, state)
+	events.start(state.turn)
 
 
 ## The four non-capital slots in order (N, W, E, S) → 0..3.
@@ -397,16 +404,25 @@ func owner_name(town: Town, kingdom_name: String) -> String:
 	return kingdom_name if town.owner == PLAYER else nations[town.owner].name
 
 
-## The rebels as a nation (made the first time a town falls to them).
-func _rebels() -> Nation:
-	if not nations.has(REBELS):
+## The rebels and the horde: no nation of the map, at war with everyone, no throne, no treaties.
+static func is_outsider(id: StringName) -> bool:
+	return id == REBELS or id == HORDE
+
+
+## The rebels or the horde as a nation (made the first time one is needed).
+func outsider(id: StringName) -> Nation:
+	if not nations.has(id):
 		var nation := Nation.new()
-		nation.id = REBELS
-		nation.name = REBEL_NAME
+		nation.id = id
+		nation.name = OUTSIDER_NAMES[id]
 		nation.region = -1
-		nation.color = REBEL_COLOR
-		nations[REBELS] = nation
-	return nations[REBELS]
+		nation.color = OUTSIDER_COLORS[id]
+		nations[id] = nation
+	return nations[id]
+
+
+func _rebels() -> Nation:
+	return outsider(REBELS)
 
 
 func captured_towns() -> Array[Town]:
@@ -657,6 +673,8 @@ func _check_step(force: Force, town: int) -> Result:
 		return Result.NOT_ACTIVE
 	if not RealmMap.are_neighbors(force.town, town):
 		return Result.NOT_NEIGHBOR
+	if events.road_cut(force.town, town):
+		return Result.ROAD_FLOODED
 	return Result.OK
 
 
@@ -717,7 +735,7 @@ func route(from: int, to: int) -> Array[int]:
 				path.push_front(town)
 				town = came_from[town]
 			return path
-		for next in RealmMap.neighbors(town):
+		for next in events.open_neighbors(town):
 			if not came_from.has(next) and towns[next].owner == PLAYER:
 				came_from[next] = town
 				queue.append(next)
@@ -780,6 +798,8 @@ func check_siege(force: Force, town: int) -> Result:
 		return Result.OWN_TOWN
 	if not diplomacy.at_war(PLAYER, towns[town].owner):
 		return Result.NOT_AT_WAR
+	if events.truce_with(towns[town].owner):
+		return Result.TRUCE
 	if force.general == null or force.general.wounded_turns > 0:
 		return Result.GENERAL_WOUNDED
 	return Result.OK
@@ -835,6 +855,15 @@ func group_side(state: KingdomState, group: Array) -> BattleSide:
 func add_nation_units(side: BattleSide, nation: Nation, soldiers: int, state: KingdomState) -> void:
 	if nation.id == REBELS:
 		_add_rebels(side, soldiers, state)
+		return
+	if nation.id == HORDE:
+		var total := 0.0
+		for unit_id in Hordes.UNITS:
+			total += Hordes.UNITS[unit_id]
+		var shares := {}
+		for unit_id in Hordes.UNITS:
+			shares[unit_id] = Hordes.UNITS[unit_id] / total
+		_add_weighted(side, shares, soldiers, state)
 		return
 	var tier := clampi(nation.distance(), 1, ClanLayout.ARMY_TIERS.size() - 1)
 	var data := RealmMap.nation_data(nation.id)
@@ -923,22 +952,27 @@ func finish_siege(state: KingdomState, group: Array, town_id: int, record: Battl
 	var destroyed: StringName = &""
 	var gained: Array[int] = []
 	var holdouts: Array[int] = []
+	var spoils: Dictionary[StringName, int] = {}
 	diplomacy.note_player_attack(self, town.owner)
 	if not won:
 		spread_town_losses(town, enemy_lost)
 	else:
+		var old_owner := town.owner
+		if old_owner == HORDE:
+			spoils = Hordes.spoils(state, armies_at(town_id).size())
 		for army in armies_at(town_id):
 			remove_army(army)
-		var old_owner := town.owner
 		diplomacy.note_capture(PLAYER, old_owner, state.turn)
 		loot = capture(state, town)
 		state.game_stats.add("towns_taken")
 		state.note_deed(&"town_taken")
 		change_loyalty(LOYALTY_WIN)
-		if town.is_capital() and old_owner != PLAYER and old_owner != REBELS \
+		if town.is_capital() and old_owner != PLAYER and not is_outsider(old_owner) \
 				and nations[old_owner].capital() == town_id:
 			destroyed = old_owner
 			gained = destroy_nation(state, old_owner, holdouts)
+		if old_owner == HORDE:
+			events.hordes.note_freed(self, town_id)
 	var disbanded := 0
 	for force: Force in group:
 		_drop_lost_squads(state, force)
@@ -949,7 +983,7 @@ func finish_siege(state: KingdomState, group: Array, town_id: int, record: Battl
 			disband(state, force, true)
 			disbanded += 1
 	result.merge({"record": record, "won": won, "town": town_id, "enemy_lost": enemy_lost, "general": general, "advisor": advisor,
-			"enemy_general": enemy_general,
+			"enemy_general": enemy_general, "spoils": spoils, "seal_news": events.seal.sync(self),
 			"loot": loot, "destroyed": destroyed, "gained": gained, "holdouts": holdouts, "disbanded": disbanded, "armies": group.size(),
 			"item": state.equipment.roll_loot(true, state.stockpile) if won else {}})
 	return result
@@ -1026,6 +1060,7 @@ func town_yield(town: Town) -> Dictionary[StringName, int]:
 	var factor := float(CAPITAL_YIELD if town.is_capital() else 1)
 	if vassal_of(town) == null:
 		factor *= 1.0 - minf(DIRECT_YIELD_MOST, DIRECT_YIELD * over_reach())
+	factor *= events.yield_share(town.id)
 	for resource_id in TOWN_YIELD:
 		var amount := roundi(TOWN_YIELD[resource_id] * factor)
 		if amount > 0:
@@ -1065,7 +1100,7 @@ func militia_soldiers(town: Town) -> int:
 ## kingdom's own share `home_share` (0 on an enemy town).
 func replenish_share(town_id: int, home_share: float) -> float:
 	var town := towns[town_id]
-	if town.owner != PLAYER or home_share <= 0.0:
+	if town.owner != PLAYER or home_share <= 0.0 or not events.recovers(town_id):
 		return 0.0
 	if town.is_capital():
 		return minf(home_share, CAPITAL_REPLENISH_CAP)
@@ -1083,9 +1118,10 @@ func revolt_chance(town: Town, turn: int) -> float:
 		return 0.0
 	if nations[town.nation].destroyed:
 		var stretched := DIRECT_REVOLT * over_reach() if vassal_of(town) == null else 0.0
-		return (pacified_chance(nations[town.nation], turn) + stretched) * (1.0 + unrest)
+		return (pacified_chance(nations[town.nation], turn) + stretched) * (1.0 + unrest) * events.unrest_at(town.id) \
+				* events.seal.unrest()
 	return ((REVOLT_GUARDED if not forces_at(town.id).is_empty() else REVOLT_CHANCE) + DIRECT_REVOLT * over_reach()) \
-			* (1.0 + unrest)
+			* (1.0 + unrest) * events.unrest_at(town.id) * events.seal.unrest()
 
 
 func rebels_for(town: Town, scale: float) -> int:
@@ -1122,7 +1158,9 @@ func vassals() -> Array[Nation]:
 ## The vassal's soldiers guarding `town` (0 outside a vassal's land).
 func vassal_guard(town: Town) -> int:
 	var vassal := vassal_of(town)
-	return 0 if vassal == null else guard_for(vassal.vassal)
+	if vassal == null:
+		return 0
+	return roundi(guard_for(vassal.vassal) * (RealmEvents.CRISIS_GARRISON if events.in_crisis(vassal.id) else 1.0))
 
 
 static func guard_for(king: General) -> int:
@@ -1198,7 +1236,7 @@ static func perk_text(nation_id: StringName, rank: int) -> String:
 func check_crown(state: KingdomState, nation_id: StringName, general: General) -> Result:
 	if not active:
 		return Result.NOT_ACTIVE
-	if not nations.has(nation_id) or nation_id == REBELS:
+	if not nations.has(nation_id) or is_outsider(nation_id):
 		return Result.NOT_CONQUERED
 	var nation := nations[nation_id]
 	if nation.vassal != null:
@@ -1284,7 +1322,7 @@ func submitted_nations() -> Array[Nation]:
 ## Whether `nation` is weak enough and close enough to ask to submit this turn (the roll aside).
 ## The strong neighbor `nation` would ask our protection from this turn, or null (M27d).
 func protection_from(state: KingdomState, nation: Nation, turn: int) -> Nation:
-	if nation.destroyed or nation.submitted or nation.id == REBELS or turn < nation.submit_after \
+	if nation.destroyed or nation.submitted or is_outsider(nation.id) or turn < nation.submit_after \
 			or diplomacy.in_bloc(nation.id) or not borders_us(nation.id):
 		return null
 	var theirs := RealmDiplomacy.power(self, state, nation.id)
@@ -1294,7 +1332,7 @@ func protection_from(state: KingdomState, nation: Nation, turn: int) -> Nation:
 	var most := theirs * PROTECT_RATIO
 	for other in RealmWar.live_nations(self):
 		# Never against someone we have a treaty with: taking them in means war.
-		if other == nation or not diplomacy.at_war(nation.id, other.id) \
+		if other == nation or events.in_crisis(other.id) or not diplomacy.at_war(nation.id, other.id) \
 				or diplomacy.pact(PLAYER, other.id) not in [RealmDiplomacy.Pact.WAR, RealmDiplomacy.Pact.NEUTRAL] \
 				or not RealmDiplomacy.borders(self, nation.id, other.id):
 			continue
@@ -1313,7 +1351,7 @@ func borders_us(nation_id: StringName) -> bool:
 
 
 func can_submit(state: KingdomState, nation: Nation, turn: int) -> bool:
-	if nation.destroyed or nation.submitted or nation.id == REBELS or turn < nation.submit_after:
+	if nation.destroyed or nation.submitted or is_outsider(nation.id) or turn < nation.submit_after or events.in_crisis(nation.id):
 		return false
 	if count_owned(nation.id) > SUBMIT_MAX_TOWNS or not RealmDiplomacy.borders(self, nation.id, PLAYER):
 		return false
@@ -1321,7 +1359,7 @@ func can_submit(state: KingdomState, nation: Nation, turn: int) -> bool:
 
 
 static func submission_chance(state: KingdomState) -> float:
-	return SUBMIT_CHANCE + SUBMIT_PER_DIPLOMACY * state.advisors.post_stat(&"diplomacy")
+	return SUBMIT_CHANCE + SUBMIT_PER_DIPLOMACY * state.advisors.post_stat(&"diplomacy") + state.realm.events.seal.submission_bonus()
 
 
 ## The stars of the king a submitting nation would have.
@@ -1519,8 +1557,10 @@ func end_turn(state: KingdomState) -> Dictionary:
 		_drop_lost_squads(state, force)
 		if force.squads.is_empty() or force.general == null or not state.generals.generals.has(force.general):
 			disband(state, force, true)
+	events.strike(self, state)
 	for town in towns:
-		if town.owner != PLAYER and town.garrison < town.max_garrison:
+		if town.owner != PLAYER and town.garrison < town.max_garrison and events.recovers(town.id) \
+				and not events.in_crisis(town.owner):
 			town.garrison = mini(town.max_garrison, town.garrison + ceili(town.max_garrison * GARRISON_REGEN * (1.0 + enemy_regen)))
 	var regained := 0
 	var home_share := state.replenish_fraction()
@@ -1558,6 +1598,9 @@ func end_turn(state: KingdomState) -> Dictionary:
 	if ai_enabled:
 		war = RealmWar.run_turn(self, state)
 	news.append_array(war.news)
+	var raid := events.hordes.run_turn(self, state)
+	news.append_array(raid.news)
+	war.threats.append_array(raid.threats)
 	var attacked := {}
 	for entry in pending_attacks:
 		attacked[entry.town] = true
@@ -1586,6 +1629,7 @@ func end_turn(state: KingdomState) -> Dictionary:
 		news.append("Chư hầu %s sụp đổ: vùng đất đã mất hết." % name)
 	var submission := _submission_turn(state)
 	news.append_array(submission.news)
+	news.append_array(events.end_turn(self, state))
 	return {"replenished": regained, "marched": marched, "news": news, "threats": war.threats,
 			"attacks": pending_attacks.duplicate(true), "revolted": revolted, "revolt": pending_revolt,
 			"broke_away": submission.broke_away, "submission": pending_submission}
@@ -1649,6 +1693,11 @@ func finish_enemy_attack(state: KingdomState, record: BattleRecord) -> Dictionar
 		for army in group:
 			if armies.has(army):
 				army.town = town.id
+	if nation == HORDE:
+		# This turn has begun already, so it counts as one of their turns of rest.
+		events.hordes.after_attack(self, group, town, PLAYER, state.turn + Hordes.REST - 1)
+		result["spoils"] = Hordes.spoils(state, group.filter(func(army: NationArmy) -> bool: return not armies.has(army)).size())
+	result["seal_news"] = events.seal.sync(self)
 	result["nation"] = nation
 	return result
 
@@ -1659,6 +1708,8 @@ func check_intercept(force: Force, army: NationArmy) -> Result:
 		return Result.NO_ENEMY_ARMY
 	if army == null or not armies.has(army) or not diplomacy.at_war(PLAYER, army.nation):
 		return Result.NO_ENEMY_ARMY
+	if events.truce_with(army.nation):
+		return Result.TRUCE
 	var basic := _check_step(force, army.town)
 	if basic != Result.OK:
 		return basic
@@ -1728,6 +1779,8 @@ func finish_intercept(state: KingdomState, group: Array, army_id: int, record: B
 			state.note_deed(&"intercept_won")
 		else:
 			RealmWar.spread_losses(self, [army], enemy_lost)
+	if won and nation == HORDE:
+		result["spoils"] = Hordes.spoils(state, 1)
 	var disbanded := 0
 	for force: Force in group:
 		_drop_lost_squads(state, force)
@@ -1753,7 +1806,8 @@ func _enemy_general_after(state: KingdomState, army: NationArmy, record: BattleR
 		return result
 	result.name = army.general.name
 	var fate := state.prison.roll_fate()
-	if fate == &"captured" and state.prison.capture(army.general, Prison.NATION, army.nation, state.turn):
+	if fate == &"captured" and state.prison.capture(army.general,
+			Prison.REBELS if is_outsider(army.nation) else Prison.NATION, army.nation, state.turn):
 		result.fate = &"captured"
 	elif fate == &"dead":
 		result.fate = &"dead"
@@ -1877,6 +1931,17 @@ func _lose_town(state: KingdomState, town: Town, holders: int, revolt: bool, to:
 	return retreated_to
 
 
+## Gives `town` of ours to `nation_id` with `share` of its usual garrison; our armies there fall back.
+func hand_over(state: KingdomState, town: Town, nation_id: StringName, share: float) -> void:
+	town.owner = nation_id
+	town.max_garrison = garrison_for(town.id, state.wars.enemy_scale)
+	town.garrison = roundi(town.max_garrison * share)
+	var retreated_to := _fallback(town.id)
+	for force in forces_at(town.id):
+		force.town = retreated_to
+		_set_order(force, &"", -1, 0)
+
+
 ## A kingdom town next to `town_id`, else the capital.
 func _fallback(town_id: int) -> int:
 	for id in RealmMap.neighbors(town_id):
@@ -1929,6 +1994,10 @@ static func describe(result: Result) -> String:
 			return "Không phong vương Tổng tướng được: đổi Tổng tướng trước."
 		Result.NOT_AT_WAR:
 			return "Không chiến tranh với nước này (đang có hòa ước / hiệp ước)."
+		Result.TRUCE:
+			return "Đang đình chiến tới khi nước này có vua mới."
+		Result.ROAD_FLOODED:
+			return "Lũ cắt đường, chưa đi được."
 	return ""
 
 
@@ -1976,7 +2045,7 @@ func to_save(state: KingdomState) -> Dictionary:
 			"revolt": pending_revolt, "armies": armies.map(func(army: NationArmy) -> Dictionary: return army.to_save()),
 			"treasury": treasury_saves, "next_army": next_army_id, "attacks": pending_attacks,
 			"diplomacy": diplomacy.to_save(state), "submission": String(pending_submission),
-			"protection": String(pending_protection), "council": council.to_save()}
+			"protection": String(pending_protection), "council": council.to_save(), "events": events.to_save(state)}
 
 
 static func _officer_from(state: KingdomState, ref: Dictionary) -> Officer:
@@ -2000,6 +2069,7 @@ func load_save(data: Dictionary, state: KingdomState) -> void:
 	pending_submission = &""
 	pending_protection = &""
 	council.load_save(data.get("council", {}))
+	events.clear()
 	diplomacy.followers.clear()
 	next_army_id = 1
 	if not active:
@@ -2013,7 +2083,7 @@ func load_save(data: Dictionary, state: KingdomState) -> void:
 		var entry: Dictionary = data.nations[nation_id]
 		var nation := Nation.new()
 		nation.id = StringName(nation_id)
-		nation.name = RealmMap.nation_data(nation.id).get("name", REBEL_NAME)
+		nation.name = OUTSIDER_NAMES[nation.id] if is_outsider(nation.id) else RealmMap.nation_data(nation.id).name
 		nation.region = int(entry.region)
 		nation.destroyed = bool(entry.destroyed)
 		var vassal_data: Dictionary = entry.get("vassal", {})
@@ -2030,7 +2100,7 @@ func load_save(data: Dictionary, state: KingdomState) -> void:
 		nation.watched = int(entry.get("watched", 0))
 		nation.demand_after = int(entry.get("demand_after", 0))
 		nation.submit_after = int(entry.get("submit_after", 0))
-		nation.color = REBEL_COLOR if nation.id == REBELS else RealmMap.nation_color(nation.id, state.player_color)
+		nation.color = OUTSIDER_COLORS[nation.id] if is_outsider(nation.id) else RealmMap.nation_color(nation.id, state.player_color)
 		nations[nation.id] = nation
 	for i in data.towns.size():
 		var entry: Dictionary = data.towns[i]
@@ -2098,3 +2168,4 @@ func load_save(data: Dictionary, state: KingdomState) -> void:
 	else:
 		diplomacy.start(self, state)
 	sync_followers()
+	events.load_save(data.get("events", {}), self, state)
