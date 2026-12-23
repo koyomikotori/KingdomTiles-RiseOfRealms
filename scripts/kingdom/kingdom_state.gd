@@ -371,7 +371,8 @@ func place_battle(simulator: BattleSimulator, terrain: int = -1) -> BattleSimula
 		return simulator
 	if terrain < 0:
 		terrain = BattleField.roll_terrain(field_rng)
-	return simulator.set_field(terrain, BattleField.roll_weather(season(), field_rng))
+	var weather := BattleField.roll_weather(season(), field_rng)
+	return simulator.set_field(terrain, weather).set_weather_change(BattleField.plan_change(season(), weather, field_rng))
 
 
 ## The side fighting the kingdom: the one facing our squads; without any (militia, duels) we defend.

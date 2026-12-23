@@ -2151,7 +2151,7 @@ Gia tộc mạnh đòi ta cống nạp (sự kiện `tribute_demand`), họ ch�
 - Ta tuyên chiến với gia tộc đang giữ con tin: con tin bị giết (báo trong tin quan trọng).
 - Gia tộc đó bị thôn tính (bởi ta hay gia tộc khác): con tin về nhà ngay nếu còn chỗ, không thì được thả tự do, đón về miễn phí ở tab Ngục.
 
-### 53b. Chiến công của bộ và đặc tính lão luyện (M27b) — đã làm, chờ chơi thử
+### 53b. Chiến công của bộ và đặc tính lão luyện (M27b) — đã merge (PR #102)
 
 **Danh hiệu (đi theo tướng):**
 
@@ -2179,3 +2179,15 @@ Gia tộc mạnh đòi ta cống nạp (sự kiện `tribute_demand`), họ ch�
 | Kỵ cung | Du kích: bắn +3 / bắn thêm 1 loạt trước khi xông vào / xung kích không bị chặn | Xạ kỵ: nạp nhanh 15% / bắn +3 / chỉ bắn, không xông vào |
 | Võ tăng | Kim cương: thủ +3 / thủ +3 / không vỡ trận 15 giây đầu | La hán: công +3 / công +3 / mỗi đơn vị địch vỡ +10 nhuệ khí |
 
+
+### 53c. Thời tiết đổi giữa trận và khải hoàn (M27c) — đã làm, chờ chơi thử
+
+**Thời tiết đổi giữa trận**
+- 35% số trận có thời tiết đổi, tối đa một lần, vào giây 20–45, sang một thời tiết khác có trong mùa. Không báo trước; trận kết thúc sớm hơn thì thôi.
+- Hiệu lực đổi ngay: bắn, xung kích, hỏa công, hồi nhuệ khí theo thời tiết mới (§47b). Sương mù tan sau 20 giây kể từ lúc kéo tới.
+- Hình: bầu trời, mặt đất và hạt mưa / tuyết chuyển dần trong 3 giây; một dòng báo trên chiến trường, biểu tượng ở góc trên đổi theo.
+- Áp dụng cho mọi trận của vương quốc và Thiên hạ, trừ các chặng viễn chinh (thời tiết cố định cả chặng).
+
+**Khải hoàn** (chỉ là màn diễn, không thưởng, không lựa chọn)
+- Khi: tự tay thôn tính một gia tộc; hạ kinh đô diệt một nước; thắng khi địch đông từ 1,5 lần quân ta và có ít nhất 100 lính.
+- Đoàn quân vừa thắng (tướng, mưu sĩ, tối đa 4 đơn vị) diễu hành dưới pháo hoa khoảng 5 giây, bấm để bỏ qua, rồi tới báo cáo trận.

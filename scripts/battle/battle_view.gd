@@ -78,6 +78,8 @@ const GROUND_COLOR := Color(0.47, 0.76, 0.35)
 ## M21b terrain and weather (BattleField). Grey skies for rain, fog and snow; snow lies on the field.
 const GREY_SKY := Color(0.62, 0.66, 0.7)
 const GREY_SKY_SHARE := 0.6
+## The weathers under a grey sky.
+const GREY_WEATHERS: Array[int] = [BattleField.Weather.RAIN, BattleField.Weather.FOG, BattleField.Weather.SNOW]
 const SNOW_GROUND := Color(0.95, 0.97, 1.0, 0.68)
 ## Forest: a line of trees along the horizon (TREE_STEP apart) and a few at the bottom edge.
 const TREE_STEP := 54.0
@@ -874,7 +876,9 @@ func _draw_backdrop() -> void:
 	var bands := 6
 	var weather := _simulator.record.weather if _simulator != null else BattleField.Weather.SUNNY
 	var terrain := _simulator.record.terrain if _simulator != null else BattleField.Terrain.PLAIN
-	var grey := GREY_SKY_SHARE if weather in [BattleField.Weather.RAIN, BattleField.Weather.FOG, BattleField.Weather.SNOW] else 0.0
+	var before := _simulator.record.weather_before if _simulator != null else weather
+	var turned := _weather_turned()
+	var grey := GREY_SKY_SHARE * lerpf(float(before in GREY_WEATHERS), float(weather in GREY_WEATHERS), turned)
 	for i in bands:
 		var color := SKY_TOP_COLOR.lerp(SKY_HORIZON_COLOR, float(i) / (bands - 1)).lerp(GREY_SKY, grey)
 		draw_rect(Rect2(0, horizon * i / bands, size.x, horizon / bands + 1), color)
@@ -900,8 +904,9 @@ func _draw_backdrop() -> void:
 		draw_rect(Rect2(0, horizon, size.x, size.y - horizon), GROUND_COLOR)
 	if terrain == BattleField.Terrain.HILL:
 		_draw_slope(horizon)
-	if weather == BattleField.Weather.SNOW:
-		draw_rect(Rect2(0, horizon, size.x, size.y - horizon), SNOW_GROUND)
+	var snow := lerpf(float(before == BattleField.Weather.SNOW), float(weather == BattleField.Weather.SNOW), turned)
+	if snow > 0.0:
+		draw_rect(Rect2(0, horizon, size.x, size.y - horizon), Color(SNOW_GROUND, SNOW_GROUND.a * snow))
 	if terrain == BattleField.Terrain.FOREST:
 		_draw_tree_line(horizon)
 	var defending := _left_side == BattleRecord.DEFENDER
@@ -1001,8 +1006,19 @@ func _draw_front_trees() -> void:
 ## Rain, snow, wind streaks and fog over everything, moving with battle time.
 func _draw_weather() -> void:
 	var away := 1.0 if _defender_screen_side() == 0 else -1.0
-	WeatherDraw.draw(self, Rect2(Vector2.ZERO, size), _simulator.record.weather, _clock, _simulator.time,
-			_ground_top(), away)
+	var record := _simulator.record
+	var area := Rect2(Vector2.ZERO, size)
+	var turned := _weather_turned()
+	if turned < 1.0:
+		WeatherDraw.draw(self, area, record.weather_before, _clock, _simulator.time, _ground_top(), away, 1.0 - turned)
+	WeatherDraw.draw(self, area, record.weather, _clock, _simulator.time - record.weather_since, _ground_top(), away, turned)
+
+
+## How far the sky has gone from the weather before to the one now (M27c): 1 once it is there.
+func _weather_turned() -> float:
+	if _simulator == null or _simulator.record.weather == _simulator.record.weather_before:
+		return 1.0
+	return clampf((_simulator.time - _simulator.record.weather_since) / BattleField.CHANGE_FADE, 0.0, 1.0)
 
 
 func _draw_scaled(texture: Texture2D, at: Vector2, scale: float, tint: Color = Color.WHITE) -> void:

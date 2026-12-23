@@ -19,12 +19,15 @@ const FOG_HAZE := 0.08
 const FOG_STRIPS := 40
 
 
-## Draws `weather` (BattleField.Weather) over `area` of `canvas`. `battle_time` lifts the fog;
-## `ground_top` is where the fog starts; `away` (±1) is the way the wind blows.
+## Draws `weather` (BattleField.Weather) over `area` of `canvas`. `battle_time` (since this weather
+## came) lifts the fog; `ground_top` is where the fog starts; `away` (±1) is the way the wind blows.
+## `strength` (0–1) thins it while the weather turns (M27c).
 static func draw(canvas: CanvasItem, area: Rect2, weather: int, clock: float, battle_time: float, ground_top: float,
-		away: float) -> void:
+		away: float, strength: float = 1.0) -> void:
+	if strength <= 0.0:
+		return
 	var size := area.size
-	var count_scale := size.x * size.y / 600000.0
+	var count_scale := size.x * size.y / 600000.0 * strength
 	canvas.draw_set_transform(area.position, 0.0, Vector2.ONE)
 	match weather:
 		BattleField.Weather.RAIN:
@@ -45,7 +48,7 @@ static func draw(canvas: CanvasItem, area: Rect2, weather: int, clock: float, ba
 					canvas.draw_line(at, at - Vector2(40.0 * away, 0), Color(1, 1, 1, 0.45), 2.0)
 		BattleField.Weather.FOG:
 			var left := BattleField.FOG_TIME - battle_time
-			var alpha := FOG_HAZE + (FOG_ALPHA - FOG_HAZE) * clampf(left / FOG_LIFT, 0.0, 1.0)
+			var alpha := (FOG_HAZE + (FOG_ALPHA - FOG_HAZE) * clampf(left / FOG_LIFT, 0.0, 1.0)) * strength
 			# Thin strips whose thickness waves slowly: a soft gradient (whole pixels, no overlaps).
 			var top := floorf(ground_top - 60.0)
 			var height := (size.y - top) / FOG_STRIPS
