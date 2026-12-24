@@ -262,7 +262,7 @@ Chi tiết ở GDD §53.
 | M27d | Hội đồng chư hầu ở Thiên hạ, có chư hầu sớm | đã merge (PR #104) |
 | M27e | Sự kiện thiên hạ lớn (GDD §53e): a thiên tai, tranh ngôi, tỉ võ; b Man tộc, ngọc tỉ | đã làm |
 | M27f | Bộ trang bị (GDD §53f) | đã làm |
-| M27g | Ngày đêm (GDD §53g) + lễ hội | ngày đêm đã làm, chờ chơi thử; lễ hội chưa bàn xong |
+| M27g | Ngày đêm (GDD §53g) + lễ hội | ngày đêm đã merge; lễ hội (GDD §53h) đã làm, chờ chơi thử |
 
 ## Đợt 12 (23/12/2026): Công trình có đất diễn
 

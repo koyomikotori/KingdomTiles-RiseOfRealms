@@ -188,7 +188,54 @@ def mood(name: str) -> Canvas:
     return c
 
 
+FESTIVAL_ROWS = {
+    # A round red silk lantern, a star lantern, and pots of peach and apricot blossom (M27g, GDD 53h).
+    "lantern": ["   y   ", "  yyy  ", " rRRRr ", "rRRoRRr", "rRooRRr", "rRRoRRr", " rRRRr ", "  yyy  ", "   y   ", "   y   "],
+    "star_lantern": ["    k    ", "    y    ", "   yRy   ", "yyyRoRyyy", " yRoooRy ", "  yRoRy  ", " yRyyyRy ", " yy   yy "],
+    "lantern_small": [" y ", "rRr", "RoR", "rRr", " y "],
+    "star_small": ["  y  ", "yyRyy", " yoy ", " y y "],
+    "peach_pot": ["  p  P   ", " pPp p P ", "  Pb pPp ", " p bpb P ", "  pPbb p ", "   pb P  ", "    b    ", "  ccccc  ", "  cCCCc  ", "   ccc   "],
+    "apricot_pot": ["  a  A   ", " aAa a A ", "  Ab aAa ", " a bab A ", "  aAbb a ", "   ab A  ", "    b    ", "  ccccc  ", "  cCCCc  ", "   ccc   "],
+}
+FESTIVAL_COLORS = {"y": "f2c14e", "r": "a51f1c", "R": "d8332a", "o": "ffb03a", "k": "3a2416", "p": "f58fb0", "P": "ffc4d6",
+                   "a": "f2b01e", "A": "ffe066", "b": "5a3a22", "c": "2f5f8f", "C": "6fa3cf"}
+
+
+def festival(name: str) -> Canvas:
+    rows = FESTIVAL_ROWS[name]
+    c = Canvas(max(len(row) for row in rows) + 2, len(rows) + 2)
+    for y, row in enumerate(rows):
+        for x, key in enumerate(row):
+            if key != " ":
+                c.px(x + 1, y + 1, hex_color(FESTIVAL_COLORS[key]))
+    c.outline()
+    return c
+
+
+def child(frame: int) -> Canvas:
+    """A child with a star lantern on a stick (Trung Thu): legs apart on frame 1."""
+    c = Canvas(13, 9)
+    c.hline(2, 4, 1, HAIR)
+    c.rect(2, 2, 3, 2, SKIN)
+    c.px(4, 2, HAIR)
+    c.rect(2, 4, 3, 2, hex_color("c9434a"))
+    for x in ((2, 4) if frame == 1 else (3, 3)):
+        c.vline(x, 6, 7, P["wood_deep"])
+    c.px(5, 4, SKIN)
+    c.px(6, 3, P["wood_dark"])
+    c.px(7, 2, P["wood_dark"])
+    for y, row in enumerate(["  y  ", "yyoyy", " yoy ", " y y "]):
+        for x, key in enumerate(row):
+            if key != " ":
+                c.px(8 + x, 2 + y, hex_color("ffd84a" if key == "y" else "e8432e"))
+    c.outline()
+    return c
+
+
 def draw_all() -> None:
+    for name in FESTIVAL_ROWS:
+        festival(name).save(f"map/{name}.png")
+    strip([child(f) for f in range(2)]).save("map/child.png")
     for name in MOOD_ROWS:
         mood(name).save(f"map/{name}.png")
     for name, (cloth, dark) in VILLAGER_CLOTHES.items():

@@ -1,5 +1,5 @@
 class_name Tournament
-extends RefCounted
+extends SparMatch
 ## The tournament of the realm (M27e, GDD §53e): eight fighters, three knockout rounds. The player
 ## fights every match of the general they send by hand (SparScreen with `match_spar`); the others are
 ## decided by strength and luck. Each round the rival is harder: better timing is needed, they bear
@@ -77,6 +77,10 @@ func enter(state: KingdomState, candidate: General) -> bool:
 func rival_index() -> int:
 	var left: Array = rounds.back()
 	return left[left.find(OURS) ^ 1]
+
+
+func match_title() -> String:
+	return "Đại hội tỉ võ, %s" % ROUND_NAMES[round_index()].to_lower()
 
 
 ## This round's match.

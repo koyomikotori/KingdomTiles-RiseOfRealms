@@ -105,6 +105,7 @@ var _map_fx: MapFxView
 var _season_overlay: SeasonOverlay
 ## M27g: the light of the day over the map, and the night between two turns while it plays.
 var _day: DayOverlay
+var _festival_view: FestivalView
 var _night: NightScene
 ## M22d: the map's sounds, and the big moments (a 5–6★ officer, a new rank).
 var _ambience: MapAmbience
@@ -260,13 +261,18 @@ func _ready() -> void:
 		_achievement_toast.show_note(&"scroll", "Nghiên cứu xong", Research.LIST[id].name, Research.LIST[id].text))
 	state.wish_fulfilled.connect(func(officer: Officer) -> void:
 		_achievement_toast.show_note(&"renown", "Toại nguyện", officer.name, "Trung thành luôn 100"))
+	_festival_view = FestivalView.new()
+	board_view.add_child(_festival_view)
 	_map_life = MapLifeView.new()
 	board_view.add_child(_map_life)
 	_map_life.setup(state)
 	# Everyone goes home at night.
 	_day.darkened.connect(func(amount: float) -> void: _map_life.modulate.a = 1.0 - amount)
 	_day.to_screen = board_view.get_global_transform_with_canvas
-	var light_lamps := func() -> void: _day.lamps = DayCycle.board_lamps(state.board)
+	var light_lamps := func() -> void:
+		_day.lamps = DayCycle.board_lamps(state.board)
+		_festival_view.set_board(state.board)
+		_festival_view.festival = Festivals.on(state.turn)
 	state.board.cell_changed.connect(func(_coord: Vector2i) -> void: light_lamps.call_deferred())
 	state.board.resized.connect(func(_shift: Vector2i) -> void: light_lamps.call())
 	state.turn_started.connect(func(_turn: int) -> void: light_lamps.call())
@@ -522,7 +528,7 @@ func _place_selected_piece(coord: Vector2i) -> void:
 			else "Đã đặt mảnh đất, nhận %s." % UiFormat.amounts(reward.amounts, _resource_types, true)
 	_tutorial_event(&"piece_placed")
 	_on_cell_hovered(coord)
-	_show_uncovered(state.finds.uncover(landing))
+	_show_uncovered(state.finds.uncover(landing, state.castle_level))
 
 
 ## With the mouse the confirmation window asks first (GDD §34); on touch the Xây bar already did.
@@ -721,7 +727,7 @@ func _end_turn_now() -> void:
 	_night.start(_day, _map_area(), func() -> Dictionary:
 		begin.append(_advance_turn())
 		_fit_night.call_deferred()
-		return _night_news())
+		return _night_news(), Festivals.on(state.turn))
 
 
 ## The new turn's news can open the notice column: the night's title moves over.
@@ -1348,6 +1354,9 @@ func _continue_turn_start() -> void:
 			report_window.open(news, _news_counsel(news))
 			report_window.closed.connect(_continue_turn_start)
 			return
+	if state.festivals.pending != &"" and not state.victory.lost:
+		_show_festival()
+		return
 	state.events.drop_stale(state)
 	if state.events.current_event() == null:
 		if state.black_market.open and not state.victory.lost:
@@ -1377,6 +1386,29 @@ func _continue_turn_start() -> void:
 			return
 		_autosave()
 		_continue_turn_start())
+
+
+## Tết or Trung Thu (GDD §53h): how to hold it, the bout when that is picked, then the rest of the turn start.
+func _show_festival() -> void:
+	_clear_selection()
+	Sfx.play(&"firework")
+	var window := FestivalWindow.new()
+	$UI.add_child(window)
+	window.open(state)
+	window.closed.connect(func() -> void:
+		if window.bout != null and not window.bout.over:
+			_play_spar(window.bout.general, 1.0, window.bout, _show_bout_result.bind(window.bout))
+		elif window.bout != null:
+			_show_bout_result(window.bout)
+		else:
+			_after_realm_event())
+
+
+func _show_bout_result(bout: FestivalBout) -> void:
+	var window := FestivalWindow.new()
+	$UI.add_child(window)
+	window.open_result(bout)
+	window.closed.connect(_after_realm_event)
 
 
 ## A weak neighbor asking to submit (GDD §38): accept or refuse, then the rest of the turn start.
@@ -1981,8 +2013,8 @@ func _open_spar(general: General, bonus: float = 1.0, after: Callable = Callable
 		_open_officer(general))
 
 
-## A spar or a match of `tournament`, with the battle music, then `after`.
-func _play_spar(general: General, bonus: float, tournament: Tournament, after: Callable) -> void:
+## A spar or a match of `tournament` (or the festival's bout), with the battle music, then `after`.
+func _play_spar(general: General, bonus: float, tournament: SparMatch, after: Callable) -> void:
 	ScreenFade.cut()
 	var screen := SparScreen.new()
 	$UI.add_child(screen)

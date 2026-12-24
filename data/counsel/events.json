@@ -179,16 +179,6 @@
 			["neutral", "Chúa công, có một cánh rừng gỗ tốt. Gỗ chắc chắn có, gỗ cứng thì phải xem vận."]
 		]
 	},
-	"harvest_festival": {
-		"linh_nhi": [
-			["happy", "Chúa công ơi, dân chúng muốn mở lễ hội mừng mùa màng! Có múa lân, có đèn lồng... mình mở hội đi mà!"],
-			["happy", "Mùa màng xong rồi, dân xin mở hội đó Chúa công! Tiểu nữ cũng muốn đi chơi hội lắm ạ!"]
-		],
-		"tu_uyen": [
-			["neutral", "Dân chúng xin mở lễ hội mừng mùa. Tốn lương, nhưng lòng dân vui thì việc gì cũng dễ hơn."],
-			["neutral", "Chúa công, dân muốn mở hội mùa. Thuộc hạ đã tính chi phí, quyết định là của Chúa công."]
-		]
-	},
 	"healer": {
 		"linh_nhi": [
 			["happy", "Chúa công, có một thầy thuốc giang hồ ghé qua, nhận chữa cho thương binh nhà mình đó ạ! May quá đi!"],

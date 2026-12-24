@@ -15,6 +15,8 @@ const SHRINE := &"shrine"
 
 ## One hidden find for this many wild cells.
 const CELLS_PER_FIND := 16
+## No dungeons before this castle level: a young kingdom has enough to fight.
+const DUNGEON_CASTLE := 2
 const HIDDEN_WEIGHTS: Dictionary[StringName, float] = {TREASURE: 45, VILLAGE: 22, SHRINE: 18, DUNGEON: 15}
 const MARK_WEIGHTS: Dictionary[StringName, float] = {EVENT: 45, TREASURE: 30, DUNGEON: 25}
 const FIRST_TURN := 4
@@ -67,14 +69,17 @@ func scatter(board: BoardData, area: Rect2i = Rect2i()) -> void:
 		hidden[coord] = _pick(HIDDEN_WEIGHTS)
 
 
-## Land just claimed at `coords`: what lay there becomes a mark. Returns the new marks.
-func uncover(coords: Array[Vector2i]) -> Array[Mark]:
+## Land just claimed at `coords`: what lay there becomes a mark (a dungeon a treasure instead before
+## DUNGEON_CASTLE). Returns the new marks.
+func uncover(coords: Array[Vector2i], castle_level: int = DUNGEON_CASTLE) -> Array[Mark]:
 	var found: Array[Mark] = []
 	for coord in coords:
 		if not hidden.has(coord):
 			continue
 		var kind := hidden[coord]
 		hidden.erase(coord)
+		if kind == DUNGEON and castle_level < DUNGEON_CASTLE:
+			kind = TREASURE
 		match kind:
 			VILLAGE:
 				found.append(_add(coord, EVENT, VILLAGE_EVENT))
@@ -97,11 +102,14 @@ func remove(mark: Mark) -> void:
 
 
 ## The end of a turn (`turn` = the one that begins). Returns the dungeons whose bandits come out.
-func end_turn(board: BoardData, turn: int) -> Array[Vector2i]:
+func end_turn(board: BoardData, turn: int, castle_level: int = DUNGEON_CASTLE) -> Array[Vector2i]:
 	var poured: Array[Vector2i] = []
 	for mark in marks.duplicate():
 		var cell := board.get_cell(mark.coord)
 		if cell == null or not cell.owned or cell.occupied:
+			marks.erase(mark)
+			continue
+		if mark.kind == DUNGEON and castle_level < DUNGEON_CASTLE:  # older saves
 			marks.erase(mark)
 			continue
 		mark.turns_left -= 1
@@ -111,12 +119,12 @@ func end_turn(board: BoardData, turn: int) -> Array[Vector2i]:
 				poured.append(mark.coord)
 	if turn >= next_turn:
 		next_turn = turn + rng.randi_range(SPAWN_EVERY.x, SPAWN_EVERY.y)
-		_spawn(board)
+		_spawn(board, castle_level)
 	return poured
 
 
 ## A new mark on free land of ours; at most one dungeon at a time.
-func _spawn(board: BoardData) -> Mark:
+func _spawn(board: BoardData, castle_level: int = DUNGEON_CASTLE) -> Mark:
 	var free: Array[Vector2i] = []
 	for cell in board.get_all_cells():
 		if cell.owned and not cell.has_building() and not cell.occupied and not BoardData.is_fixed(cell) \
@@ -125,7 +133,8 @@ func _spawn(board: BoardData) -> Mark:
 	if free.is_empty():
 		return null
 	var kind := _pick(MARK_WEIGHTS)
-	if kind == DUNGEON and marks.any(func(mark: Mark) -> bool: return mark.kind == DUNGEON):
+	if kind == DUNGEON and (castle_level < DUNGEON_CASTLE
+			or marks.any(func(mark: Mark) -> bool: return mark.kind == DUNGEON)):
 		kind = EVENT
 	var event_id: StringName = &""
 	if kind == EVENT:

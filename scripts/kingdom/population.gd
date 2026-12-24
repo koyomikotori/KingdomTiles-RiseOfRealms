@@ -70,13 +70,17 @@ const TRIAL: StringName = &"trial"
 ## M27e: the stores opened in a disaster, or the people left to it.
 const RELIEF: StringName = &"relief"
 const ABANDONED: StringName = &"abandoned"
+## M27g: a feast given at Tết, or a festival left to the people.
+const FEAST: StringName = &"feast"
+const FESTIVAL: StringName = &"festival"
 const MEMORY: Dictionary[StringName, int] = {HOME_WIN: 5, EDICT: 5, LAND_LOST: -10, CONSCRIPTION: -1,
-		TRIBUTE_PAID: -5, HOSTAGE_SENT: -12, TRIAL: 10, RELIEF: 8, ABANDONED: -10}
+		TRIBUTE_PAID: -5, HOSTAGE_SENT: -12, TRIAL: 10, RELIEF: 8, ABANDONED: -10, FEAST: 8, FESTIVAL: 2}
 const MEMORY_MOST: Dictionary[StringName, int] = {HOME_WIN: 10, EDICT: 10, LAND_LOST: -20, CONSCRIPTION: -20,
-		TRIBUTE_PAID: -15, HOSTAGE_SENT: -24, TRIAL: 10, RELIEF: 16, ABANDONED: -20}
+		TRIBUTE_PAID: -15, HOSTAGE_SENT: -24, TRIAL: 10, RELIEF: 16, ABANDONED: -20, FEAST: 8, FESTIVAL: 2}
 const MEMORY_NAMES: Dictionary[StringName, String] = {HOME_WIN: "Thắng trận giữ nhà", EDICT: "Hoàn thành chiếu chỉ",
 		LAND_LOST: "Mất đất", CONSCRIPTION: "Bắt lính", TRIBUTE_PAID: "Nộp cống", HOSTAGE_SENT: "Gửi con tin",
-		TRIAL: "Xử án", RELIEF: "Mở kho cứu tế", ABANDONED: "Bỏ mặc dân gặp nạn"}
+		TRIAL: "Xử án", RELIEF: "Mở kho cứu tế", ABANDONED: "Bỏ mặc dân gặp nạn",
+		FEAST: "Khao dân ngày Tết", FESTIVAL: "Dân vui hội"}
 
 var people := CASTLE_PEOPLE
 var order := BASE_ORDER
@@ -203,6 +207,7 @@ func growth(state: KingdomState) -> int:
 		gain *= ROOMY_GROWTH
 	if tier() == TIER_NAMES.size() - 1:
 		gain *= 1.0 + HAPPY_GROWTH
+	gain *= 1.0 + state.festivals.growth_bonus(state.turn)
 	gain *= 1.0 + state.building_effect(&"growth") + (ItemSet.DRAGON_GROWTH if state.advisors.has_dragon() else 0.0)
 	return mini(free, roundi(gain))
 

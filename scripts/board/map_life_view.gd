@@ -26,6 +26,7 @@ var life := MapLife.new(7)
 var _state: KingdomState
 var _dirty := true
 var _mood := 2
+var _festival: StringName = &""
 
 
 func setup(state: KingdomState) -> void:
@@ -43,6 +44,8 @@ func _process(delta: float) -> void:
 		life.sync(_state.board, _state.army.count_squads())
 	_mood = _state.population.tier() if KingdomState.population_on else 2
 	life.protesting = _mood == 0
+	_festival = Festivals.on(_state.turn)
+	life.celebrating = _festival != &""
 	life.update(delta)
 	queue_redraw()
 
@@ -62,10 +65,13 @@ func _draw() -> void:
 				var top := _sprite(&"villager_a" if walker.variant == 0 else &"villager_b", feet, frame, walker.facing)
 				if walker.carry != &"":
 					_sprite(StringName("carry_" + String(walker.carry)), top + Vector2(0, 3), 0, 1.0, false)
+				if _festival == Festivals.MOON and walker.variant == 1:
+					_sprite(&"child", feet + Vector2(-15.0 * walker.facing, 2), frame, walker.facing)
 				var since := fmod(walker.age, MOOD_EVERY)
-				if MOODS[_mood] != &"" and (since < MOOD_TIME or _mood == 0):
+				var feels := &"mood_happy" if _festival != &"" and _mood > 0 else MOODS[_mood]
+				if feels != &"" and (since < MOOD_TIME or _mood == 0):
 					var bob := absf(sin(walker.age * 5.0)) * 2.0
-					_sprite(MOODS[_mood], top + Vector2(0, -8.0 - bob), 0, 1.0, false)
+					_sprite(feels, top + Vector2(0, -8.0 - bob), 0, 1.0, false)
 			MapLife.Kind.SOLDIER:
 				var back := Vector2(-walker.facing, 0) * PATROL_SPACING
 				if walker.is_moving() and not walker.path.is_empty():

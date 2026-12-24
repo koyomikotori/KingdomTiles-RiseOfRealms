@@ -788,7 +788,7 @@ Thống kê trận thắng/thua và trạng thái thắng/thua được lưu cù
   - **Hôn ước liên minh** (M16i, chỉ đồng minh, từ lượt 6): gửi sính lễ 15 khoáng sản + 15 gỗ cứng + 30 lương → quan hệ +20; từ chối khéo → −8.
   - **Thương đoàn {gia tộc}** (M16i, từ lượt 5): miễn thuế → quan hệ +10; thu thuế → lương, gỗ, đá mỗi thứ 5 / 10 / 15 (40 / 40 / 20%), quan hệ −5; tịch thu → lương và gỗ 15 / 25 / 35, đá 10 / 15 / 20, khoáng sản, gỗ cứng và ngựa 8 / 12 / 18 (mỗi thứ 40 / 40 / 20%), quan hệ với gia tộc đó −20 và mọi gia tộc −5.
 - Quân sự: người tình nguyện đầu quân, lính đòi tăng lương, dịch bệnh trong doanh trại, bọn cướp bị bắt xin tha (chỉ khi lượt trước vừa đánh thắng cướp).
-- Việc trong vương quốc: lễ hội mùa, nông dân xin khai hoang, thầy thuốc ghé qua.
+- Việc trong vương quốc: nông dân xin khai hoang, thầy thuốc ghé qua.
   - **Dân xin giảm sưu thuế** (M16i, từ lượt 10, ≥2 đơn vị): đồng ý → trả 20 lương, 10 gỗ, 10 đá, 5 khoáng sản, 5 gỗ cứng (không đủ thì không bấm được), thêm 1 mảnh đất vào tay; từ chối → mất 1–2 đơn vị lính ngẫu nhiên đang ở nhà, và 50% dân nổi loạn chiếm đất ngay cuối lượt (vùng đạo tặc như M14i, không cần chờ và không đổi bộ đếm xuất hiện; đã có vùng nổi loạn thì thôi).
 
 **Để sau (cần tướng, quân sư):** chiêu mộ tướng / quân sư của gia tộc vừa bị đánh bại; nhặt được trang bị tốt (chỉ tướng và quân sư dùng được).
@@ -1987,6 +1987,7 @@ Hiệu ứng, hoạt ảnh, âm thanh và tỉ thí mới. Không đổi luật 
 - Đo bằng máy (4 ván × 12 lượt): đặt đại được khoảng 1–3,5 mỗi lượt, chọn chỗ có thưởng cao nhất được khoảng 1–5 mỗi lượt. Máy không nhìn xa nên không lần nào lấp đủ vùng.
 
 ### 49c. Chuyện trên bản đồ (M23c) — đã duyệt
+- **Hầm ngục chỉ có từ thành cấp 2** (24/12/2026): trước đó dấu mới không ra hầm ngục, hầm ngục giấu dưới đất hoang thành kho báu, hầm ngục có sẵn trong save cũ biến mất mà không tràn cướp.
 
 - **Đất hoang có điểm khám phá, ẩn hoàn toàn** (1 điểm mỗi 16 ô hoang; phần đất thêm khi thôn tính cũng có): kho báu 45%, làng nhỏ 22%, miếu cổ 18%, hầm ngục 15%. Đặt đất trúng thì lộ ra: kho báu nhận ngay, làng và miếu mở sự kiện, hầm ngục nằm lại trên bản đồ.
 - **Trên đất của ta** từ lượt 4, cứ 3–5 lượt hiện một dấu: dấu chấm than 45% (5 sự kiện nhỏ), rương báu 30%, hầm ngục 25% (dấu tự hiện không quá một hầm một lúc). Bấm vào để mở. Dấu chấm than và rương tự mất sau 4 lượt; 3 lượt cuối có số đếm. Mỗi loại dấu có tiếng báo riêng khi xuất hiện, kèm vòng sáng lan ra từ dấu; đầu mỗi lượt sau, dấu nào chưa xử lý thì báo lại một lần.
@@ -2311,7 +2312,7 @@ Mỗi bộ 3 món, mỗi ô một món. 2 món có hiệu ứng nhỏ, 3 món th
 - Hiệu ứng quân đội tính theo tướng chỉ huy trận, không tính phó tướng (trừ phần cận vệ và không tử trận).
 - Món huyền thoại "Ngọc tỷ truyền quốc" đổi tên thành Hòa thị bích để khỏi trùng sự kiện ngọc tỉ. Save cũ: đồ Hiếm, Sử thi được gán bộ theo số thứ tự món.
 
-### 53g. Ngày đêm (M27g, phần 1) — đã làm, chờ chơi thử
+### 53g. Ngày đêm (M27g, phần 1) — đã merge (PR #109)
 Một lượt là một ngày: làm việc ban ngày, bấm Kết thúc lượt thì đêm xuống, sáng ra là lượt mới. Chỉ để đẹp, không ảnh hưởng luật chơi.
 
 - **Trong lượt**, trời đổi theo số mảnh đất còn trên tay: đủ 3 mảnh là sáng sớm, còn 2 là trưa, còn 1 là chiều, hết mảnh là hoàng hôn và nhà lên đèn. Không chạy theo đồng hồ để người chơi không bị giục. Công trình đang xây hoặc ngừng hoạt động không lên đèn.
@@ -2322,7 +2323,22 @@ Một lượt là một ngày: làm việc ban ngày, bấm Kết thúc lượt 
 - Chỉ có ở bản đồ vương quốc; bản đồ thiên hạ giữ màu bình thường.
 - Cài đặt có ô "Ngày đêm" để tắt hẳn.
 
-Phần 2 (lễ hội theo mùa) chưa bàn xong.
+### 53h. Lễ hội (M27g, phần 2) — đã làm, chờ chơi thử
+Mỗi năm (12 lượt) hai hội: **Tết Nguyên Đán** ở lượt đầu mùa xuân, từ năm thứ hai (lượt 13, 25, ...); **Trung Thu** ở lượt giữa mùa thu (lượt 8, 20, ...). Có chiến tranh vẫn mở hội. Sự kiện ngẫu nhiên "Lễ hội mùa" đã bỏ.
+
+Đầu lượt chọn một trong ba, giá nhân theo cấp thành; hoặc "Để dân tự vui": miễn phí, +2 lòng dân.
+
+| Hội | Lựa chọn | Giá × cấp thành | Tác dụng |
+|---|---|---|---|
+| Tết | Khao dân | 25 lương thực | +8 lòng dân, mỗi lượt phai 1 |
+| | Khao quân | 20 lương thực, 10 gỗ | Quân ta +3 nhuệ khí trong 3 lượt |
+| | Lì xì tướng sĩ | 20 lương thực, 20 gỗ | Mọi tướng và mưu sĩ +4 trung thành |
+| Trung Thu | Rước đèn | 20 lương thực, 15 gỗ | Dân tăng gấp đôi trong 3 lượt |
+| | Hội võ | 15 gỗ, 15 đá | Cử một tướng rảnh lên võ đài, thắng nhận một món Hiếm (thành từ cấp 5: Sử thi) |
+| | Mời sứ giả | 25 lương thực, 10 gỗ | Quan hệ +4 với gia tộc giáp ranh (Thiên hạ: các nước) không đang đánh nhau với ta |
+
+- **Hội võ:** tự tay đánh bằng màn tỉ thí, hoặc để tướng tự đấu, dễ thua hơn: 20% + 2% mỗi điểm Võ lực, tối đa 55% (không hiện cho người chơi). Thắng thua đều có kinh nghiệm như tỉ thí, không tính thời gian nghỉ tỉ thí, tướng hết việc trong lượt đó.
+- **Hình ảnh:** ngày hội, thành và nhà treo đèn lồng, dân tụ trước thành; Tết có chậu đào, chậu mai; Trung Thu có đèn ông sao và trẻ con cầm đèn. Đêm hội dài thêm 2,4 giây: Tết bắn pháo hoa (không trăng), Trung Thu trăng tròn và đèn trời. Bấm để bỏ qua; tắt "Ngày đêm" thì không có đêm hội.
 
 ## 54. Đợt 12: Công trình có đất diễn
 
