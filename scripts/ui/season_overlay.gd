@@ -64,8 +64,9 @@ func _ready() -> void:
 	_banner.add_child(_banner_label)
 
 
-## Shows `new_season` (Seasons.Season); `animate` plays the change (not when a game is loaded).
-func show_season(new_season: int, animate: bool) -> void:
+## Shows `new_season` (Seasons.Season); `animate` plays the change (not when a game is loaded), with
+## the season's name unless the night already told it (`banner`, NightScene).
+func show_season(new_season: int, animate: bool, banner: bool = true) -> void:
 	if new_season == season:
 		return
 	season = new_season
@@ -75,6 +76,7 @@ func show_season(new_season: int, animate: bool) -> void:
 	if animate:
 		_flash = 1.0
 		_burst_left = BURST_TIME
+	if animate and banner:
 		_banner_icon.texture = GameArt.icon(ICONS[season])
 		_banner_label.text = "Mùa " + Seasons.NAMES[season]
 		_banner_label.add_theme_color_override("font_color", (BITS[season][0] as Color).lightened(0.3))

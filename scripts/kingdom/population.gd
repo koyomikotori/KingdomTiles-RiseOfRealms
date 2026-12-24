@@ -10,8 +10,13 @@ signal changed
 ## Room for people: the castle's level 1 and each level above.
 const CASTLE_PEOPLE := 100
 const CASTLE_PEOPLE_PER_LEVEL := 60
-const GROWTH := 5.0
-const GROWTH_SHARE := 0.03
+## People a turn brings: GROWTH and a share of the people, larger once houses are merged (the biggest
+## finished kind on the board, Housing.biggest); ROOMY_GROWTH times as many while the homes are less
+## than ROOMY_SHARE full.
+const GROWTH := 10.0
+const GROWTH_SHARE: Dictionary[StringName, float] = {Housing.HOUSE: 0.04, Housing.BLOCK: 0.06, Housing.QUARTER: 0.08}
+const ROOMY_SHARE := 0.5
+const ROOMY_GROWTH := 1.5
 ## Over the room, this share of the extra people leaves each turn.
 const LEAVE_SHARE := 0.1
 ## Production +1% per PEOPLE_PER_PERCENT people, at most MAX_PEOPLE_SHARE.
@@ -193,7 +198,9 @@ func growth(state: KingdomState) -> int:
 		return -ceili(-free * LEAVE_SHARE)
 	if tier() == 0:
 		return -ceili(people * ANGRY_LEAVE)
-	var gain := (GROWTH + people * GROWTH_SHARE) * (1.0 + TAX_GROWTH[tax])
+	var gain := (GROWTH + people * GROWTH_SHARE[Housing.biggest(state.board)]) * (1.0 + TAX_GROWTH[tax])
+	if people < room(state) * ROOMY_SHARE:
+		gain *= ROOMY_GROWTH
 	if tier() == TIER_NAMES.size() - 1:
 		gain *= 1.0 + HAPPY_GROWTH
 	gain *= 1.0 + state.building_effect(&"growth") + (ItemSet.DRAGON_GROWTH if state.advisors.has_dragon() else 0.0)

@@ -119,12 +119,15 @@ func test_growth() -> void:
 	var state := _state()
 	var population := state.population
 	population.people = 50
-	check_eq(population.growth(state), 7, "5 + 3%")
+	check_eq(population.growth(state), 12, "10 + 4%")
+	population.people = 40
+	check_eq(population.growth(state), 17, "Homes less than half full: half as many again")
+	population.people = 50
 	population.set_tax(Population.Tax.VERY_HIGH)
-	check_eq(population.growth(state), 3, "Very heavy tax halves it")
+	check_eq(population.growth(state), 6, "Very heavy tax halves it")
 	population.set_tax(Population.Tax.NORMAL)
 	population.order = 80
-	check_eq(population.growth(state), 10, "An cư: half as many again")
+	check_eq(population.growth(state), 18, "An cư: half as many again")
 	population.people = 97
 	check_eq(population.growth(state), 3, "Never past the room")
 	population.people = 150

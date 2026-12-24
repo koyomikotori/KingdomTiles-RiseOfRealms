@@ -6,13 +6,15 @@ extends Control
 ## M20c (GDD §45c): the battle opens paused on a FormationPanel (when the player has two units or
 ## more to arrange); during it the player swaps rows (Q: Tiền ↔ Trung, W: Trung ↔ Hậu) and sends
 ## the cavalry round the enemy (E). Skipping hands the player's side to the AI.
-## M25c (GDD §51c): in big battles the battle stops on a situation and a DecisionPanel offers two
-## answers (keys 1 / 2); skipping or the setting lets the machine answer.
+## M25c (GDD §51c): in big battles a situation slows the battle down and a DecisionPanel offers two
+## answers (keys 1 / 2); letting its time run out, skipping or the setting lets the machine answer.
 
 signal finished(record: BattleRecord)
 
 ## Real seconds the result banner stays before `finished` is emitted.
-const RESULT_DELAY := 2.0
+const RESULT_DELAY := 2.4
+## Real seconds the scroll about an order of ours stays open.
+const DECREE_TIME := 1.2
 ## The music turns urgent once a side has less than this share of its soldiers still fighting (M22c).
 const TENSE_SHARE := 0.4
 ## Terrain / weather icons in the top bar (M21b).
@@ -22,7 +24,6 @@ const FIELD_GAP := 24
 const STRATAGEM_MESSAGE_TIME := 4.0
 const STRATAGEM_COLOR := Color(1.0, 0.85, 0.35)
 const BACKGROUND_COLOR := UiPalette.BACKDROP
-const WIN_COLOR := Color(0.55, 0.95, 0.55)
 const LOSS_COLOR := Color(1.0, 0.5, 0.45)
 
 var _playback: BattlePlayback
@@ -30,6 +31,7 @@ var _playback: BattlePlayback
 var _player_side := BattleRecord.DEFENDER
 var _view: BattleView
 var _cut_in: SkillCutIn
+var _stratagem_cut_in: StratagemCutIn
 var _tense := false
 var _info_panels: Array[BattleInfoPanel] = []
 var _time_label: Label
@@ -39,7 +41,8 @@ var _pause_button: Button
 var _speed_buttons: Array[Button] = []
 var _skip_button: Button
 var _retreat_button: Button
-var _result_label: Label
+var _decree: DecreeScroll
+var _title := ""
 var _result_timer := -1.0
 ## Stratagems used at the start of the battle (GDD §8, M11f), shown over the battlefield.
 var _stratagem_label: Label
@@ -57,9 +60,7 @@ const SWAP_ROWS: Array = [[UnitData.Row.FRONT, UnitData.Row.MIDDLE], [UnitData.R
 const SWAP_TEXTS: Array[String] = ["Tiền ↔ Trung (Q)", "Trung ↔ Hậu (W)"]
 const SWAP_KEYS: Array[Key] = [KEY_Q, KEY_W]
 ## The decision on screen (M25c), null when none.
-var _decision: PanelContainer
-const DECISION_WIDTH := 620
-const DECISION_COLOR := Color(1.0, 0.84, 0.35)
+var _decision: DecisionPanel
 
 
 ## `player_side` is the BattleRecord side the player commands; it is drawn on the left.
@@ -82,6 +83,7 @@ func start(simulator: BattleSimulator, player_side: int, title: String, decision
 	layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layout.add_theme_constant_override("separation", 0)
 	add_child(layout)
+	_title = title
 	layout.add_child(_build_top_bar(title, simulator.record))
 	layout.add_child(_build_middle(simulator))
 	layout.add_child(_build_controls())
@@ -132,7 +134,7 @@ func _process(delta: float) -> void:
 	var events: Array[Dictionary] = []
 	if not held:
 		events = _playback.advance(delta)
-	var battle_delta := 0.0 if _playback.paused or held else delta * _playback.speed
+	var battle_delta := 0.0 if _playback.paused or held else delta * _playback.pace()
 	_view.update_view(battle_delta, events)
 	_view.position = _view.shake_offset(delta)
 	if not _tense and not _playback.is_finished() and is_tense(_playback.simulator.record):
@@ -142,7 +144,9 @@ func _process(delta: float) -> void:
 	_show_stratagems(events, battle_delta)
 	_show_decision_lines(events)
 	_show_weather(events)
-	if _decision == null and _playback.simulator.pending_decision != &"":
+	if is_instance_valid(_decision):
+		_decision.advance(delta, _playback.paused or held)
+	elif _playback.simulator.pending_decision != &"" and not _playback.is_finished():
 		_show_decision(_playback.simulator.pending_decision)
 	_refresh_orders()
 	for panel in _info_panels:
@@ -151,6 +155,7 @@ func _process(delta: float) -> void:
 	_time_label.text = "%d:%02d" % [seconds / 60, seconds % 60]
 	if _playback.is_finished():
 		if _result_timer < 0.0:
+			_close_decision()
 			_show_result()
 		_result_timer -= delta
 		if _result_timer <= 0.0:
@@ -202,11 +207,9 @@ func _play_sounds(events: Array[Dictionary], delta: float) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if _decision != null:
-		if event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2, KEY_KP_1, KEY_KP_2]:
-			_answer(0 if event.keycode in [KEY_1, KEY_KP_1] else 1)
-		return
-	if event.pressed and not event.echo and event.keycode == KEY_SPACE:
+	if is_instance_valid(_decision) and event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2, KEY_KP_1, KEY_KP_2]:
+		_decision.answer(0 if event.keycode in [KEY_1, KEY_KP_1] else 1)
+	elif event.pressed and not event.echo and event.keycode == KEY_SPACE:
 		if _formation != null:
 			_end_formation()
 		else:
@@ -298,16 +301,10 @@ func _build_middle(simulator: BattleSimulator) -> Control:
 	_cut_in = SkillCutIn.new()
 	_cut_in.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_view.add_child(_cut_in)
+	_stratagem_cut_in = StratagemCutIn.new()
+	_stratagem_cut_in.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_view.add_child(_stratagem_cut_in)
 	row.add_child(_info_column(_info_panels[1]))
-	_result_label = Label.new()
-	_result_label.add_theme_font_size_override("font_size", 48)
-	_result_label.add_theme_constant_override("outline_size", 12)
-	_result_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	_result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_result_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_result_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_result_label.visible = false
-	_view.add_child(_result_label)
 	_stratagem_label = Label.new()
 	_stratagem_label.add_theme_font_size_override("font_size", 24)
 	_stratagem_label.add_theme_constant_override("outline_size", 8)
@@ -320,7 +317,7 @@ func _build_middle(simulator: BattleSimulator) -> Control:
 	return row
 
 
-## Adds a line for each stratagem that worked; the lines fade after STRATAGEM_MESSAGE_TIME.
+## The cut-ins of skills and stratagems; the lines of text on the field fade after STRATAGEM_MESSAGE_TIME.
 func _show_stratagems(events: Array[Dictionary], battle_delta: float) -> void:
 	for event in events:
 		if event.type == &"skill":
@@ -333,10 +330,7 @@ func _show_stratagems(events: Array[Dictionary], battle_delta: float) -> void:
 		for stratagem in side.stratagems:
 			if stratagem.stratagem_id == event.stratagem:
 				stratagem_name = stratagem.display_name
-		if event.get("chained", false):
-			_add_battle_line("Liên hoàn kế: tiếp ngay %s!" % stratagem_name)
-		else:
-			_add_battle_line("Mưu sĩ %s dùng %s!" % [side.advisor_name, stratagem_name])
+		_stratagem_cut_in.show_stratagem(side, event.side == _player_side, stratagem_name, event.get("chained", false))
 	if _stratagem_timer > 0.0:
 		_stratagem_timer -= battle_delta
 		_stratagem_label.modulate.a = clampf(_stratagem_timer, 0.0, 1.0)
@@ -344,67 +338,50 @@ func _show_stratagems(events: Array[Dictionary], battle_delta: float) -> void:
 			_stratagem_label.text = ""
 
 
-## The situation and its two answers over the battlefield (M25c); the battle waits.
+## The situation and its two answers over the battlefield (M25c); the battle slows down.
 func _show_decision(situation: StringName) -> void:
-	_decision = PanelContainer.new()
-	_decision.theme_type_variation = &"WoodPanel"
-	_decision.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_decision.custom_minimum_size = Vector2(DECISION_WIDTH, 0)
-	_decision.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_decision.grow_vertical = Control.GROW_DIRECTION_BOTH
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	_decision.add_child(box)
-	var title := Label.new()
-	title.text = BattleDecision.TITLES[situation]
-	title.add_theme_font_size_override("font_size", 24)
-	title.add_theme_color_override("font_color", DECISION_COLOR)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	box.add_child(row)
-	for choice in 2:
-		var option := VBoxContainer.new()
-		option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(option)
-		var button := _button(Touch.keys("%s (%d)" % [BattleDecision.choice_name(situation, choice), choice + 1]),
-				_answer.bind(choice))
-		button.custom_minimum_size = Vector2(0, 48)
-		option.add_child(button)
-		var text := Label.new()
-		text.text = BattleDecision.describe(situation, choice)
-		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		text.custom_minimum_size = Vector2(DECISION_WIDTH / 2 - 30, 0)
-		text.add_theme_font_size_override("font_size", 15)
-		option.add_child(text)
+	var record := _playback.simulator.record
+	_decision = DecisionPanel.new()
+	_decision.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_view.add_child(_decision)
-	_pause_button.disabled = true
+	_decision.setup(situation, record.sides[_player_side], record.sides[1 - _player_side])
+	_decision.answered.connect(func(choice: int) -> void:
+		if choice >= 0:
+			_playback.simulator.decide(choice)
+		else:
+			_playback.simulator.decide_by_machine())
 	Sfx.play(&"horn", -4.0)
 
 
-func _answer(choice: int) -> void:
-	if _decision == null:
-		return
-	_decision.queue_free()
-	_decision = null
-	_pause_button.disabled = false
-	_playback.simulator.decide(choice)
-
-
 func _close_decision() -> void:
-	if _decision != null:
+	if is_instance_valid(_decision):
 		_decision.queue_free()
-		_decision = null
-		_pause_button.disabled = false
+	_decision = null
 
 
-## Every answer of ours (the machine's too) and whether it worked.
+## Every answer of ours and whether it worked: a decree on the field for the player's own, a line of
+## text for the machine's.
 func _show_decision_lines(events: Array[Dictionary]) -> void:
 	for event in events:
 		if event.type == &"decision" and event.side == _player_side:
 			var name := BattleDecision.choice_name(event.situation, event.choice)
+			if not event.auto:
+				_add_decree(name, "THÀNH CÔNG" if event.success else "THẤT BẠI", &"success" if event.success else &"failure",
+						DECREE_TIME)
+				Sfx.play(&"complete" if event.success else &"error", -2.0)
+				continue
 			_add_battle_line("%s thành công!" % name if event.get("success", true) else "%s thất bại, quân ta lúng túng!" % name)
+
+
+## Only one scroll is open at a time; `hold` 0 = until the screen closes.
+func _add_decree(title: String, word: String, seal: StringName, hold: float) -> void:
+	if is_instance_valid(_decree):
+		_decree.queue_free()
+	_stratagem_cut_in.clear()
+	_decree = DecreeScroll.new()
+	_decree.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_view.add_child(_decree)
+	_decree.setup(title, word, seal, hold)
 
 
 ## The weather turned (M27c): a line over the field and the new icon in the top bar.
@@ -556,6 +533,7 @@ func _on_skip() -> void:
 	_playback.simulator.player_side = BattleRecord.NO_SIDE
 	_playback.skip()
 	_cut_in.clear()
+	_stratagem_cut_in.clear()
 	_view.snap_to_end()
 
 
@@ -580,10 +558,10 @@ func _show_result() -> void:
 		button.disabled = true
 	var record := _playback.simulator.record
 	var won := record.winner == _player_side
+	var word := "CHIẾN THẮNG" if won else "THẤT BẠI"
 	if record.retreated_side == _player_side:
-		_result_label.text = "RÚT LUI"
-	else:
-		_result_label.text = "CHIẾN THẮNG" if won else "THẤT BẠI"
+		word = "RÚT LUI"
+	elif ExpeditionView.is_duel(record):
+		word = ExpeditionView.duel_word(record)
 	Sfx.sting(&"victory" if won and record.retreated_side != _player_side else &"defeat")
-	_result_label.add_theme_color_override("font_color", WIN_COLOR if won else LOSS_COLOR)
-	_result_label.visible = true
+	_add_decree(_title, word, &"success" if won else &"failure", 0.0)

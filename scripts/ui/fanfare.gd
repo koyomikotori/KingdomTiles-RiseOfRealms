@@ -3,12 +3,13 @@ extends Control
 ## The big moments of the kingdom (M22d, GDD §48d), over everything for a few seconds: an officer of
 ## MIN_STARS or more joining (light rays, the portrait, the stars one by one), the ruler's new
 ## rank (a silk banner) and a great victory (M27c, Triumph: the army that won marches home under
-## fireworks). Several wait their turn; any key or click skips the one on screen.
+## fireworks), and the ruler's decrees of war, peace and vassal kings (a sealed scroll). Several wait their turn; any key or click skips the one on screen.
 
 const MIN_STARS := 5
 const OFFICER_TIME := 3.4
 const RANK_TIME := 2.8
 const TRIUMPH_TIME := 5.5
+const DECREE_TIME := 2.4
 const FADE_TIME := 0.25
 ## A click this soon was meant for what was there before.
 const SKIP_AFTER := 0.25
@@ -39,12 +40,19 @@ const ROCKET_COLORS: Array[Color] = [Color(1.0, 0.85, 0.35), Color(1.0, 0.45, 0.
 		Color(0.65, 1.0, 0.55)]
 
 ## Waiting and current: {"officer": Officer}, {"rank": String, "line": String} or
-## {"triumph": String, "line": String, "side": BattleSide}.
+## {"triumph": String, "line": String, "side": BattleSide} or {"decree": String, "line": String}.
 var _queue: Array[Dictionary] = []
+## While true (the night between two turns, M27g) new ones wait.
+var waiting := false:
+	set(value):
+		waiting = value
+		if not waiting and is_playing():
+			_begin()
 var _age := 0.0
 var _stars_heard := 0
 var _rockets_heard := 0
 var _portrait: PortraitView
+var _scroll: DecreeScroll
 
 
 func _init() -> void:
@@ -72,6 +80,11 @@ func triumph(title: String, line: String, side: BattleSide) -> void:
 	_add({"triumph": title, "line": line, "side": side})
 
 
+## A decree of the ruler (GDD §51c): `word` in capitals under `line`, with the ruler's seal.
+func decree(line: String, word: String) -> void:
+	_add({"decree": word, "line": line})
+
+
 func is_playing() -> bool:
 	return not _queue.is_empty()
 
@@ -84,7 +97,7 @@ func skip() -> void:
 
 func _add(entry: Dictionary) -> void:
 	_queue.append(entry)
-	if _queue.size() == 1:
+	if _queue.size() == 1 and not waiting:
 		_begin()
 
 
@@ -95,21 +108,36 @@ func _begin() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var entry := _queue[0]
 	_portrait.visible = entry.has("officer")
+	_drop_scroll()
 	if entry.has("officer"):
 		_portrait.setup(entry.officer, PORTRAIT_SCALE)
 		_portrait.scale = Vector2.ZERO
-	Sfx.play(&"reveal" if entry.has("officer") else &"rank_up", 0.0, 0.0)
+	if entry.has("decree"):
+		_scroll = DecreeScroll.new()
+		_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_scroll.height_share = 0.42
+		add_child(_scroll)
+		_scroll.setup(entry.line, entry.decree, &"royal", DECREE_TIME)
+	Sfx.play(&"reveal" if entry.has("officer") else &"horn" if entry.has("decree") else &"rank_up", 0.0, 0.0)
 	queue_redraw()
 
 
+func _drop_scroll() -> void:
+	if is_instance_valid(_scroll):
+		_scroll.queue_free()
+	_scroll = null
+
+
 func _length() -> float:
+	if _queue[0].has("decree"):
+		return DECREE_TIME
 	if _queue[0].has("triumph"):
 		return TRIUMPH_TIME
 	return OFFICER_TIME if _queue[0].has("officer") else RANK_TIME
 
 
 func _process(delta: float) -> void:
-	if not is_playing():
+	if not is_playing() or waiting:
 		return
 	_age += minf(delta, 1.0 / 20.0)
 	if _age >= _length():
@@ -118,6 +146,7 @@ func _process(delta: float) -> void:
 			_begin()
 		else:
 			_portrait.hide()
+			_drop_scroll()
 			mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if is_playing() and _queue[0].has("officer"):
 		var stars: int = _queue[0].officer.stars
@@ -134,7 +163,7 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not is_playing():
+	if not is_playing() or waiting:
 		return
 	if event is InputEventMouseButton or event is InputEventKey or event is InputEventScreenTouch:
 		if event.is_pressed() and not event.is_echo() and _age >= SKIP_AFTER:
@@ -154,17 +183,17 @@ func _pop(start: float, time: float) -> float:
 
 
 func _draw() -> void:
-	if not is_playing():
+	if not is_playing() or waiting:
 		return
 	modulate.a = _fade()
 	var factor := minf(1.0, size.y / DESIGN_HEIGHT)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.03, 0.03, 0.45 if _queue[0].has("rank") else 0.82))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.03, 0.03, 0.45 if _queue[0].has("rank") or _queue[0].has("decree") else 0.82))
 	draw_set_transform(size * 0.5, 0.0, Vector2.ONE * factor)
 	if _queue[0].has("officer"):
 		_draw_officer(_queue[0].officer, factor)
 	elif _queue[0].has("triumph"):
 		_draw_triumph(_queue[0], factor)
-	else:
+	elif _queue[0].has("rank"):
 		_draw_rank(_queue[0])
 	draw_set_transform(Vector2.ZERO)
 

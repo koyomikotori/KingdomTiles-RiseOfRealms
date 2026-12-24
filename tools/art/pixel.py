@@ -106,6 +106,31 @@ class Canvas:
         image.save(path)
 
 
+class RoomyCanvas(Canvas):
+    """A sprite frame with empty room around the drawing (GDD §13): drawn in `width`×`height`
+    coordinates, but with `side` more columns on both sides and `head` more rows above, so raised or
+    swung weapons, feathers and their outlines are never cut off by the frame's edge. The feet stay at
+    the bottom middle, so a wider frame does not move the figure in the game."""
+
+    def __init__(self, width: int, height: int, side: int, head: int):
+        super().__init__(width + 2 * side, height + head)
+        self.dx, self.dy = side, head
+
+    def px(self, x: int, y: int, color) -> None:
+        super().px(x + self.dx, y + self.dy, color)
+
+    def get(self, x: int, y: int):
+        return super().get(x + self.dx, y + self.dy)
+
+    def paste(self, other: Canvas, x: int, y: int) -> None:
+        super().paste(other, x + self.dx, y + self.dy)
+
+    def framed(self) -> "RoomyCanvas":
+        """Drawing is done: from now on coordinates count from the frame's corner."""
+        self.dx = self.dy = 0
+        return self
+
+
 def speckle(canvas: Canvas, rng: random.Random, colors: list, count: int) -> None:
     for _ in range(count):
         canvas.px(rng.randrange(canvas.width), rng.randrange(canvas.height), rng.choice(colors))

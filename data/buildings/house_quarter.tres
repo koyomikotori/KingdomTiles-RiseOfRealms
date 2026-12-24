@@ -6,7 +6,7 @@
 script = ExtResource("1_building")
 building_id = &"house_quarter"
 display_name = "Phường"
-description = "Chín nhà dân gộp lại, chứa gấp đôi số dân."
+description = "Chín nhà dân gộp lại, chứa gấp đôi số dân. Dân số tăng nhanh hơn: 8% mỗi lượt thay vì 4%."
 size = Vector2i(3, 3)
 cost = Dictionary[StringName, int]({&"wood": 90, &"stone": 36})
 allowed_terrains = Array[StringName]([&"grass"])

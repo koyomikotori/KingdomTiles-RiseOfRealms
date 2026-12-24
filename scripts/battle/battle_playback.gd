@@ -4,6 +4,8 @@ extends RefCounted
 ## Pure logic (no nodes), so it can be tested headless.
 
 const SPEEDS: Array[float] = [1.0, 2.0, 4.0]
+## The battle slows to this share of its speed while a decision waits for the player (M25c).
+const DECISION_PACE := 0.25
 
 var simulator: BattleSimulator
 var speed := 1.0
@@ -26,15 +28,16 @@ func is_finished() -> bool:
 ## events that happened, so the screen can play their effects. Returns nothing while paused.
 func advance(real_delta: float) -> Array[Dictionary]:
 	if not paused and not simulator.finished:
-		_pending += real_delta * speed
+		_pending += real_delta * pace()
 		while _pending >= BattleSimulator.TICK - 0.000001 and not simulator.finished:
-			if simulator.pending_decision != &"":
-				# The battle waits for the player's answer (M25c).
-				_pending = 0.0
-				break
 			simulator.step()
 			_pending -= BattleSimulator.TICK
 	return _take_new_events()
+
+
+## Battle seconds per real second now.
+func pace() -> float:
+	return speed * (DECISION_PACE if simulator.pending_decision != &"" else 1.0)
 
 
 ## Simulates the rest of the battle at once; the machine answers every decision (M25c). Events

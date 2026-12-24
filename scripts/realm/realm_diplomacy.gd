@@ -735,6 +735,7 @@ func ask_peace(realm: Realm, state: KingdomState, nation_id: StringName, advisor
 	for member in members:
 		set_pact(realm, state, Realm.PLAYER, member, Pact.PEACE, PEACE_TURNS)
 	state.note_deed(&"realm_treaty")
+	state.decreed.emit("Chiếu chỉ: %s" % name_of(realm, nation_id), "NGHỊ HÒA")
 	return {"result": result, "accepted": true, "chance": chance, "nations": members, "returned": returned}
 
 
@@ -866,7 +867,9 @@ func check_declare(realm: Realm, nation_id: StringName) -> Result:
 func player_declares(realm: Realm, state: KingdomState, nation_id: StringName) -> Array[StringName]:
 	if check_declare(realm, nation_id) != Result.OK:
 		return []
-	return declare_war(realm, state, Realm.PLAYER, nation_id)
+	var joined := declare_war(realm, state, Realm.PLAYER, nation_id)
+	state.decreed.emit("Chiếu chỉ: %s" % name_of(realm, nation_id), "TUYÊN CHIẾN")
+	return joined
 
 
 ## Leaving an alliance is breaking a treaty; the nation becomes neutral.

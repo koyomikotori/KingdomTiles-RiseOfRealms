@@ -7,6 +7,9 @@ extends RefCounted
 ## by joining an ally's clan war (M19b, GDD §43). Pure logic, owned by KingdomState.
 
 signal changed
+## The player's own war and the peace the player asked for (the decree on screen).
+signal war_declared(clan_id: StringName)
+signal peace_made(clan_id: StringName)
 
 enum DeclareResult { OK, ANNEXED, NOT_NEIGHBOR, ALREADY_AT_WAR, TRUCE, NEEDS_PASSAGE }
 enum AttackResult { OK, ANNEXED, NOT_AT_WAR, ALREADY_ATTACKED, NO_ARMY, NO_PATH }
@@ -239,6 +242,7 @@ func _declare(clan_id: StringName, joined: StringName, passage: StringName) -> v
 	fronts[clan_id].joined_ally = joined
 	fronts[clan_id].passage_ally = passage
 	changed.emit()
+	war_declared.emit(clan_id)
 
 
 # --- Through an ally (M19b, GDD §43) --------------------------------------------------------
@@ -657,6 +661,7 @@ func propose_peace(rng: RandomNumberGenerator, stockpile: Stockpile, clan_id: St
 	if relation < PEACE_MIN_RELATION:
 		_diplomacy.change_relation(clan_id, PEACE_MIN_RELATION - relation, Diplomacy.MEMORY_WAR)
 	changed.emit()
+	peace_made.emit(clan_id)
 	return PeaceResult.OK
 
 

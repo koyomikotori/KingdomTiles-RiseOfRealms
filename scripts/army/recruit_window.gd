@@ -51,13 +51,7 @@ func _entries(index: int) -> Array[StringName]:
 
 
 func _entry_icon(id: StringName) -> Texture2D:
-	var sheet := GameArt.unit_sheet(_state.units[id].get_sprite_id())
-	if sheet == null:
-		return null
-	var atlas := AtlasTexture.new()
-	atlas.atlas = sheet
-	atlas.region = GameArt.unit_frame(sheet, &"stand", 0)
-	return atlas
+	return GameArt.unit_icon(_state.units[id].get_sprite_id())
 
 
 func _entry_color(id: StringName) -> Color:

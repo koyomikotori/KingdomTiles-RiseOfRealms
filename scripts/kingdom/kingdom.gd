@@ -103,6 +103,9 @@ var _map_fx: MapFxView
 @onready var resource_bar: Container = %ResourceBar
 @onready var turn_label: Label = %TurnLabel
 var _season_overlay: SeasonOverlay
+## M27g: the light of the day over the map, and the night between two turns while it plays.
+var _day: DayOverlay
+var _night: NightScene
 ## M22d: the map's sounds, and the big moments (a 5–6★ officer, a new rank).
 var _ambience: MapAmbience
 var _fanfare: Fanfare
@@ -141,6 +144,10 @@ var _intro_pending := false
 ## (M14i): each stage plays by itself at the start of the next turn, before its battle, and
 ## the expedition window can replay any of them while the expedition is out.
 var _expedition_stages: Array[Dictionary] = []
+## The marks on the map (MapFindsView) and the last turn their cues sounded (_ring_marks).
+var _finds_view: MapFindsView
+var _marks_rung_turn := 0
+const MARK_CUE_GAP := 0.6
 var _stage_replay_pending := false
 var _economy_refresh_queued := false
 ## The side panel's four tab buttons (_build_tab_buttons), for the tutorial's pointer.
@@ -180,6 +187,9 @@ func _ready() -> void:
 	_season_overlay = SeasonOverlay.new()
 	$UI.add_child(_season_overlay)
 	$UI.move_child(_season_overlay, 0)
+	_day = DayOverlay.new()
+	$UI.add_child(_day)
+	$UI.move_child(_day, 0)
 	_season_icon = TextureRect.new()
 	_season_icon.custom_minimum_size = Vector2(24, 24)
 	_season_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -221,6 +231,7 @@ func _ready() -> void:
 	KingdomState.shown_color = state.player_color
 	board_view.team_color = state.player_color
 	state.hand.changed.connect(_rebuild_piece_cards)
+	state.hand.changed.connect(_update_daylight)
 	state.stockpile.changed.connect(_queue_economy_refresh)
 	state.jobs.changed.connect(_queue_economy_refresh)
 	state.army.changed.connect(_queue_economy_refresh)
@@ -237,6 +248,11 @@ func _ready() -> void:
 				"Danh vọng +%d" % int(edict.renown)))
 	state.renown.promoted.connect(func(rank: int) -> void:
 		_fanfare.rank_reached(Renown.RANK_NAMES[rank], "Ô Quốc sách: %d" % Policies.SLOTS[rank]))
+	state.wars.war_declared.connect(func(clan_id: StringName) -> void:
+		_fanfare.decree("Chiếu chỉ: %s" % state.diplomacy.clans[clan_id].data.display_name, "TUYÊN CHIẾN"))
+	state.wars.peace_made.connect(func(clan_id: StringName) -> void:
+		_fanfare.decree("Chiếu chỉ: %s" % state.diplomacy.clans[clan_id].data.display_name, "NGHỊ HÒA"))
+	state.decreed.connect(_fanfare.decree)
 	state.generals.joined.connect(_fanfare.officer_joined)
 	state.advisors.joined.connect(_fanfare.officer_joined)
 	state.population.changed.connect(_queue_economy_refresh)
@@ -247,15 +263,23 @@ func _ready() -> void:
 	_map_life = MapLifeView.new()
 	board_view.add_child(_map_life)
 	_map_life.setup(state)
+	# Everyone goes home at night.
+	_day.darkened.connect(func(amount: float) -> void: _map_life.modulate.a = 1.0 - amount)
+	_day.to_screen = board_view.get_global_transform_with_canvas
+	var light_lamps := func() -> void: _day.lamps = DayCycle.board_lamps(state.board)
+	state.board.cell_changed.connect(func(_coord: Vector2i) -> void: light_lamps.call_deferred())
+	state.board.resized.connect(func(_shift: Vector2i) -> void: light_lamps.call())
+	state.turn_started.connect(func(_turn: int) -> void: light_lamps.call())
+	light_lamps.call()
 	_ambience = MapAmbience.new()
 	add_child(_ambience)
 	_ambience.setup(state, board_view)
 	_map_fx = MapFxView.new()
 	board_view.add_child(_map_fx)
 	_map_fx.setup(state, board_view)
-	var finds_view := MapFindsView.new()
-	board_view.add_child(finds_view)
-	finds_view.setup(state)
+	_finds_view = MapFindsView.new()
+	board_view.add_child(_finds_view)
+	_finds_view.setup(state)
 	var uprising_view := UprisingView.new()
 	board_view.add_child(uprising_view)
 	uprising_view.setup(state)
@@ -580,7 +604,7 @@ func _on_disband_requested(squad: Army.Squad) -> void:
 ## "Kết thúc lượt": first the reminder of unfinished business (M18g) unless it is off, the tutorial
 ## runs or there is nothing to say; then the turn ends.
 func _on_end_turn_pressed() -> void:
-	if _reminder != null:
+	if _reminder != null or _night != null:
 		return
 	if GameSettings.end_turn_reminder() and not state.tutorial.is_active() and not state.victory.is_over():
 		var items := EndTurnReminder.items(state)
@@ -674,8 +698,65 @@ func _jump_to_reminder(item: Dictionary) -> void:
 			_open_traits(item.squad)
 
 
+## The turn ends: at midnight of a short night (NightScene, M27g), or at once when that is off.
 func _end_turn_now() -> void:
+	if _night != null:
+		return
 	_clear_selection()
+	Sfx.play(&"end_turn")
+	if not NightScene.wanted():
+		_advance_turn().call()
+		return
+	var begin: Array[Callable] = []
+	_fanfare.waiting = true
+	_night = NightScene.new()
+	$UI.add_child(_night)
+	_night.dawned.connect(func() -> void:
+		_season_overlay.show_season(Seasons.of(state.turn), true, false))
+	_night.finished.connect(func() -> void:
+		_night = null
+		_day.set_phase(DayCycle.phase_of(state.hand.pieces.size(), state.hand.hand_size), false)
+		_fanfare.waiting = false
+		begin[0].call())
+	_night.start(_day, _map_area(), func() -> Dictionary:
+		begin.append(_advance_turn())
+		_fit_night.call_deferred()
+		return _night_news())
+
+
+## The new turn's news can open the notice column: the night's title moves over.
+func _fit_night() -> void:
+	if _night != null:
+		_night.area = _map_area()
+
+
+## The part of the screen where the map shows: between the notices and the side panel.
+func _map_area() -> Rect2:
+	var left := _notices.get_global_rect().end.x
+	var top := top_bar.size.y
+	return Rect2(left, top, side_panel.global_position.x - left, get_viewport_rect().size.y - top)
+
+
+## What the night tells at midnight (NightScene): the new turn, and where an enemy comes from.
+func _night_news() -> Dictionary:
+	var season := Seasons.of(state.turn)
+	var news := {"title": "Lượt %d" % state.turn, "line": "Mùa " + Seasons.NAMES[season],
+			"icon": GameArt.icon(SeasonOverlay.ICONS[season])}
+	if _last_report.has("pending_invasion"):
+		news["alarm"] = state.diplomacy.direction_to(_last_report.pending_invasion.clan_id)
+	elif _last_report.has("pending_raid"):
+		news["alarm"] = ClanData.Direction.NORTH + state.turn % 4
+	return news
+
+
+## The time of day follows the pieces in hand; the night has its own light.
+func _update_daylight() -> void:
+	if _night == null:
+		_day.set_phase(DayCycle.phase_of(state.hand.pieces.size(), state.hand.hand_size))
+
+
+## Ends the turn; returns what starts the new one (its battles, scenes and reports).
+func _advance_turn() -> Callable:
 	# What the buildings made is counted before the turn changes them (levels, season).
 	var gains := MapFx.building_gains(state)
 	if state.realm.active and _realm_seen == null:
@@ -689,7 +770,6 @@ func _end_turn_now() -> void:
 		quiet = report.completed.filter(func(entry: Dictionary) -> bool:
 			return not WorksScene.is_castle(entry) and not WorksScene.is_wonder(state.board, entry))
 	_map_fx.prepare(quiet, gains)
-	Sfx.play(&"end_turn")
 	if not quiet.is_empty():
 		Sfx.play(&"complete")
 	_last_report = report
@@ -697,16 +777,16 @@ func _end_turn_now() -> void:
 	_news_pending = true
 	_stage_replay_pending = not report.expedition.is_empty()
 	if _stage_replay_pending:
-		if report.expedition.stage == 0:
-			_expedition_stages.clear()
-		_expedition_stages.append(report.expedition)
+		_keep_stage(report.expedition)
 	_refresh_notices()
 	_pending_victory = report.victory
 	# The turn's news lives in the notice column (Notices: "Thiên hạ" for the realm); the line under
 	# the pieces stays for placing land, so it never pushes the pieces out of sight.
 	placement_status.text = ""
 	# With a battle at the start of the turn, the autosave, the events and the end screen wait until it is over.
-	if not report.has("pending_invasion") and not report.has("pending_raid"):
+	# So it does for a challenge on the expedition's way, until it is answered.
+	var calm: bool = not report.has("pending_invasion") and not report.has("pending_raid")
+	if calm and not report.challenge:
 		_autosave()
 	# The expedition stage was fought during the night (its squads are already home): its replay
 	# plays first, then the battle that came at dawn, then the rest of the turn's start.
@@ -717,11 +797,37 @@ func _end_turn_now() -> void:
 			_play_raid(report.pending_raid)
 		else:
 			_continue_turn_start()
+	if report.challenge:
+		return _play_works.bind(scenes, _ask_challenge.bind(state.expedition, func(accept: bool) -> void:
+			var stage := state.answer_challenge(accept)
+			report["expedition"] = stage
+			_keep_stage(stage)
+			_refresh_notices()
+			if calm:
+				_autosave()
+			_play_expedition(_expedition_stages.size() - 1, begin)))
 	if _stage_replay_pending:
 		_stage_replay_pending = false
-		_play_works(scenes, _play_expedition.bind(_expedition_stages.size() - 1, begin))
-	else:
-		_play_works(scenes, begin)
+		return _play_works.bind(scenes, _play_expedition.bind(_expedition_stages.size() - 1, begin))
+	return _play_works.bind(scenes, begin)
+
+
+func _keep_stage(stage: Dictionary) -> void:
+	if stage.stage == 0:
+		_expedition_stages.clear()
+	_expedition_stages.append(stage)
+
+
+## A general bars the way of `trip` (an expedition or a dungeon trip): the march, the DuelWindow,
+## then `answered` with the player's answer (GDD §21).
+func _ask_challenge(trip: Expedition, answered: Callable) -> void:
+	_clear_selection()
+	ScreenFade.cut()
+	var screen := ExpeditionScreen.new()
+	$UI.add_child(screen)
+	screen.open_challenge(state, trip)
+	_ambience.active = false
+	screen.challenge_answered.connect(answered)
 
 
 ## The castle's and the wonders' scenes one after the other (M28c, GDD §54e), then `after`.
@@ -1033,9 +1139,26 @@ func _show_uncovered(found: Array[MapFinds.Mark]) -> void:
 			placement_status.text = "Phát hiện một hầm ngục!"
 		elif event == null:
 			event = mark
+	_ring_marks(found.filter(func(mark: MapFinds.Mark) -> bool: return mark != event and state.finds.marks.has(mark)))
 	if event != null:
 		_open_find(event)
 	_refresh_notices()
+
+
+## The cue of each kind among `marks`, one after the other, and rings around the marks (GDD §49c).
+func _ring_marks(marks: Array[MapFinds.Mark]) -> void:
+	var cues: Array[StringName] = []
+	for mark in marks:
+		var cue := StringName("find_%s" % mark.kind)
+		if not cues.has(cue):
+			cues.append(cue)
+	if cues.is_empty():
+		return
+	var tween := create_tween()
+	for cue in cues:
+		tween.tween_interval(MARK_CUE_GAP)
+		tween.tween_callback(Sfx.play.bind(cue))
+	_finds_view.ring()
 
 
 ## A mark on the map was tapped (GDD §49c): the treasure, the event or the dungeon behind it.
@@ -1073,7 +1196,14 @@ func _open_find(mark: MapFinds.Mark) -> void:
 
 ## One floor of the trip under way, replayed; then deeper or home.
 func _play_dungeon_floor() -> void:
-	var report := state.run_dungeon_floor()
+	if state.dungeon.roll_challenge(state, state.rng):
+		_ask_challenge(state.dungeon, _fight_dungeon_floor)
+	else:
+		_fight_dungeon_floor(false)
+
+
+func _fight_dungeon_floor(accept: bool) -> void:
+	var report := state.run_dungeon_floor(accept)
 	ScreenFade.cut()
 	var screen := ExpeditionScreen.new()
 	screen.counselor = state.counselor
@@ -1394,6 +1524,10 @@ func _show_end_game_if_any() -> void:
 	if not state.victory.lost and path == Victory.NO_PATH:
 		# Every battle, report and event of the turn start is done: the map is in sight again.
 		_map_fx.play()
+		# Whatever still waits on the map calls out once a turn.
+		if _marks_rung_turn != state.turn:
+			_marks_rung_turn = state.turn
+			_ring_marks(state.finds.marks)
 		return
 	_clear_selection()
 	var window := EndGameWindow.new()
@@ -1447,6 +1581,9 @@ func _apply_settings() -> void:
 	board_view.animate = GameSettings.map_effects()
 	_map_life.visible = GameSettings.map_effects()
 	_map_fx.visible = GameSettings.map_effects()
+	_day.visible = GameSettings.day_night()
+	if not _day.visible:
+		_map_life.modulate.a = 1.0
 
 
 func _show_battle_report(raid: Dictionary, extra_lines: Array[String] = []) -> void:
@@ -1468,7 +1605,7 @@ func _on_turn_started(turn: int) -> void:
 	if _season_icon != null:
 		_season_icon.texture = GameArt.icon(SeasonOverlay.ICONS[season])
 		_season_icon.tooltip_text = turn_label.tooltip_text
-	if _season_overlay != null:
+	if _season_overlay != null and _night == null:
 		# The change plays when a turn ends into a new season, not when a game opens.
 		_season_overlay.show_season(season, _season_overlay.season >= 0)
 	if _realm_button != null:

@@ -12,30 +12,16 @@ without the full helmet: a fringe and a long ponytail under a headband (1–2★
 from battle_art import (ACCENT, ACCENT_DARK, C, GENERAL_WEAPONS, HAIR, HAIR_DARK, OFFICER_FRAMES, OFFICER_TIERS,
                         TEAM, TEAM_DARK, TEAM_LIGHT, general_weapon, guandao_turned, save_sheet, sheet,
                         split_layers)
-from pixel import Canvas, hex_color
+from foot_art import foot_canvas, lie_down
+from pixel import Canvas, RoomyCanvas, hex_color
 
 MOUNTED = 40
-# Extra rows above the 40×40 drawing, so feathers and raised weapons are not cut off by the
-# frame's top.
-HEADROOM = 11
-FOOT_W, FOOT_H = 32, 36
+# Room around the 40×40 and 32×36 drawings for feathers and swung weapons (RoomyCanvas);
+# GameArt.MOUNTED_ROOM / FOOT_ROOM.
+MOUNTED_ROOM = (10, 13)
 LIPS = hex_color("c8503c")
 # The column of each weapon's shaft (general_weapon), where the hand closes.
 SHAFT = {"": 2, "dao": 1, "thuong": 2, "kiem": 2, "kich": 2, "chuy": 3}
-
-
-class RiderCanvas(Canvas):
-    """The mounted frame: drawn in 40×40 coordinates, `shift` rows lower on a taller canvas."""
-
-    def __init__(self):
-        super().__init__(MOUNTED, MOUNTED + HEADROOM)
-        self.shift = HEADROOM
-
-    def px(self, x: int, y: int, color) -> None:
-        super().px(x, y + self.shift, color)
-
-    def paste(self, other: Canvas, x: int, y: int) -> None:
-        super().paste(other, x, y + self.shift)
 
 
 def line(c: Canvas, x0: int, y0: int, x1: int, y1: int, color, width: int = 1) -> None:
@@ -361,7 +347,7 @@ def barding(c: Canvas, bob: int, tier: int) -> None:
 
 def general_frame(state: str, frame: int, female: bool = False, weapon_type: str = "", tier: int = 3) -> tuple:
     """The mounted commander (40×51), frame 0..OFFICER_FRAMES-1."""
-    c = RiderCanvas()
+    c = RoomyCanvas(MOUNTED, MOUNTED, *MOUNTED_ROOM)
     galloping = state == "walk"
     if galloping:
         legs, bob = GALLOP[frame], (0, 1, 0, -1)[frame]
@@ -400,8 +386,7 @@ def general_frame(state: str, frame: int, female: bool = False, weapon_type: str
     line(c, x0 + 6, top + 5, 31, 14 + bob + nod, C["belt"])
     if not behind:
         arm_and_weapon(c, shoulder, hand, weapon_type, frame, turned, sleeve)
-    c.shift = 0
-    return split_layers(c)
+    return split_layers(c.framed())
 
 
 # --- On foot ------------------------------------------------------------------------------
@@ -412,8 +397,7 @@ STRIDE = ((0, 0), (-2, 2), (0, 0), (2, -2))
 def general_foot_frame(state: str, frame: int, female: bool = False, weapon_type: str = "", tier: int = 3) -> tuple:
     """A general on foot (32×36) for the spar mini game: the mounted commander's armor, head and
     weapon, with a skirt of armor plates and boots."""
-    from foot_art import _fall  # the shared tip-over for the fall state
-    c = Canvas(FOOT_W, FOOT_H)
+    c = foot_canvas()
     lift = (0, 1, 1, 0)[frame] if state in ("walk", "cheer") else 0
     top = 15 - lift
     x0 = 12 if not female else 13
@@ -448,9 +432,7 @@ def general_foot_frame(state: str, frame: int, female: bool = False, weapon_type
     c.rect(x0 + 1, top - 1, 3, 1, C["skin_dark"])
     if not behind:
         arm_and_weapon(c, shoulder, hand, weapon_type, frame, turned, sleeve)
-    if state == "fall":
-        return split_layers(_fall(c))
-    return split_layers(c)
+    return split_layers(lie_down(c) if state == "fall" else c.framed())
 
 
 def draw_all() -> None:
@@ -461,8 +443,8 @@ def draw_all() -> None:
             for weapon_type in GENERAL_WEAPONS:
                 suffix = f"{gender}" + (f"_{weapon_type}" if weapon_type else "") + f"_t{tier}"
                 save_sheet(f"general_{suffix}", sheet(lambda s, f, fe=female, w=weapon_type, ti=tier:
-                                                      general_frame(s, f, fe, w, ti), MOUNTED, MOUNTED + HEADROOM,
+                                                      general_frame(s, f, fe, w, ti),
                                                       OFFICER_FRAMES))
                 save_sheet(f"general_foot_{suffix}", sheet(lambda s, f, fe=female, w=weapon_type, ti=tier:
-                                                           general_foot_frame(s, f, fe, w, ti), FOOT_W, FOOT_H,
+                                                           general_foot_frame(s, f, fe, w, ti),
                                                            OFFICER_FRAMES))

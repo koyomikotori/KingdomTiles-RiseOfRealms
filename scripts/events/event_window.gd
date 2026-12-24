@@ -16,6 +16,8 @@ var _resource_types: Array[ResourceTypeData] = ResourceTypeData.load_all()
 var _body: VBoxContainer
 ## The counselor's telling, picked once so going back from the general picker keeps it.
 var _narration: Array[Dictionary] = []
+## The general about to be sent to a duel (_show_general_picker).
+var _champion: General
 
 
 func open(state: KingdomState, rng: RandomNumberGenerator) -> void:
@@ -40,6 +42,13 @@ func open_body() -> void:
 		_body.add_child(_label(state.events.fill(state, event.text, clan_id), 16))
 	else:
 		_body.add_child(_counsel_box(_narration))
+	# A duel before the gate: who would meet whom.
+	if _is_duel(event):
+		_state.clan_officers.ensure(clan_id, _state.wars, _state.difficulty)
+		var rival := _state.clan_officers.fielded_general(clan_id, _state.wars, _state.difficulty)
+		var commander := _state.generals.active_commander()
+		if rival != null and commander != null:
+			_body.add_child(_compare(commander, rival, _state.diplomacy.clans[clan_id].data.color))
 	var stock := _label("Kho hiện có: " + _stock_text(), 13)
 	stock.add_theme_color_override("font_color", MUTED_COLOR)
 	_body.add_child(stock)
@@ -81,29 +90,45 @@ func _on_choice_pressed(index: int) -> void:
 ## A pick_general choice (M16e): one row per general ready to fight, then "Quay lại".
 func _show_general_picker(index: int) -> void:
 	_clear_body()
+	var ready_generals := EventSystem.ready_generals(_state)
+	if not ready_generals.has(_champion):
+		_champion = ready_generals[0]
 	_body.add_child(_label("Cử tướng nào ra đấu? Người thua sẽ tử trận.", 16))
 	var rival := _state.clan_officers.staff(ClanOfficers.BANDITS).general
 	if _state.events.current_event().needs_bandit_leader and rival != null:
-		var against := _label("Đối thủ: thủ lĩnh %s %s · Võ lực %d · Thống suất %d" % [rival.name, rival.star_text(),
-				rival.total_might(), rival.total_command()], 14)
-		against.add_theme_color_override("font_color", WARNING_COLOR)
-		_body.add_child(against)
-	for general in EventSystem.ready_generals(_state):
+		_body.add_child(_compare(_champion, rival, RaidSystem.BANDIT_COLOR))
+	for general in ready_generals:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		var portrait := PortraitView.new()
 		portrait.setup(general, 0.5)
 		row.add_child(portrait)
 		var button := _button("%s %s · Võ lực %d · Thống suất %d" % [general.name, general.star_text(),
-				general.total_might(), general.total_command()], _answer.bind(index, general))
+				general.total_might(), general.total_command()], func() -> void:
+			_champion = general
+			_show_general_picker(index))
+		button.toggle_mode = true
+		button.button_pressed = general == _champion
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(button)
 		_body.add_child(row)
+	_body.add_child(_button("Cử %s ra đấu" % _champion.name, _answer.bind(index, _champion)))
 	_body.add_child(_button("Quay lại", func() -> void:
 		_clear_body()
 		open_body()))
+
+
+static func _is_duel(event: EventData) -> bool:
+	return event.choices.any(func(choice: EventChoiceData) -> bool:
+		return choice.outcomes.any(func(outcome: EventOutcomeData) -> bool: return outcome.battle == EventBattles.DUEL))
+
+
+func _compare(ours: General, foe: General, color: Color) -> DuelCompare:
+	var compare := DuelCompare.new()
+	compare.setup(ours, foe, color)
+	return compare
 
 
 func _answer(index: int, general: General) -> void:

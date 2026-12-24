@@ -114,6 +114,25 @@ func test_commander_and_strategist_have_their_own_sprites() -> void:
 			> GameArt.unit_frame(soldier, &"stand", 0).size.y, "The commander is bigger than a soldier")
 
 
+## Every drawing keeps clear of its frame's sides and top: weapons, plumes and their outlines are whole.
+## The outline (drawn last) may touch the edge, colours may not.
+func test_no_sprite_is_cut_off_by_its_frame() -> void:
+	var outline := Color("2b1d14")
+	for file in DirAccess.get_files_at(GameArt.UNIT_DIR):
+		if not file.ends_with(".png") or file.begins_with("ruler_"):
+			continue
+		var id := StringName(file.get_basename().trim_suffix("_team").trim_suffix("_hair").trim_suffix("_accent"))
+		var image := GameArt._load(GameArt.UNIT_DIR + file).get_image()
+		var frame := Vector2i(image.get_width() / GameArt.frames_of(id), image.get_height() / GameArt.rows_of(id))
+		var cut := false
+		for y in image.get_height():
+			for x in image.get_width():
+				if x % frame.x == 0 or x % frame.x == frame.x - 1 or y % frame.y == 0:
+					var pixel := image.get_pixel(x, y)
+					cut = cut or (pixel.a > 0.0 and not pixel.is_equal_approx(outline))
+		check(not cut, "%s is whole" % file)
+
+
 func test_mounted_generals_are_not_cut_at_the_top() -> void:
 	for gender: String in OfficerLook.GENDERS:
 		for tier in [1, 2, 3]:
@@ -147,9 +166,10 @@ func test_officer_tiers_and_frames() -> void:
 	check_eq([0.0, 0.5, 1.0, 1.5].map(func(beat: float) -> int: return GameArt.anim_frame(&"swordsman", beat)),
 			[0, 1, 2, 3], "Soldier sheets have 4 frames (M21a) over the same loop time")
 	var sheet := GameArt.unit_sheet(&"swordsman")
-	check_eq(sheet.get_size(), Vector2(16 * GameArt.UNIT_FRAMES, 16 * GameArt.UNIT_STATES.size()),
+	var framed := Vector2(16, 16) + GameArt.SOLDIER_ROOM * Vector2(2, 1)
+	check_eq(sheet.get_size(), framed * Vector2(GameArt.UNIT_FRAMES, GameArt.UNIT_STATES.size()),
 			"4 frames × 6 states (charge row)")
-	check_eq(GameArt.unit_frame(sheet, &"charge", 0).position.y, 16.0 * 5, "The charge is the last row")
+	check_eq(GameArt.unit_frame(sheet, &"charge", 0).position.y, framed.y * 5, "The charge is the last row")
 	var officer_sheet := GameArt.unit_sheet(officer)
 	check_eq(GameArt.unit_frame(officer_sheet, &"charge", 0, 4, GameArt.rows_of(officer)).position.y,
 			GameArt.unit_frame(officer_sheet, &"walk", 0, 4, GameArt.rows_of(officer)).position.y,

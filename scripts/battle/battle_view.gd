@@ -38,6 +38,17 @@ const HOME_GAP := 80.0
 ## How far each further rank stands behind the one in front.
 const RANK_GAP := 110.0
 const GRAVITY := 900.0
+## A soldier knocked off the field leaves a puff of dust every so many pixels.
+const TRAIL_STEP := 34.0
+## Arrows left standing in the ground (GDD §51d).
+const STUCK_TIME := 4.0
+const MAX_STUCK := 60
+## The winning line pushes the other back this far at most; the seconds that count as momentum.
+const MAX_PUSH := 120.0
+const MOMENTUM_TIME := 4.0
+const PUSH_DUST_EVERY := 9.0
+const TRAIL_COLOR := Color(1.0, 0.98, 0.9)
+const GUN_SMOKE := Color(0.86, 0.86, 0.83)
 ## Charges (M21a, GDD §47a): dust kicked up while running in (DUST_EVERY battle-seconds per unit,
 ## cavalry also leave wind streaks), a shock ring and a burst of dust where the charge lands, a
 ## floating "Xung kích! −N" (or "Bị chặn!" against charge-resistant units), and the figures that
@@ -151,6 +162,8 @@ class Figure:
 	var rotation := 0.0
 	var spin := 0.0
 	var phase: float
+	## Pixels flown since the last puff of the trail.
+	var trail := 0.0
 
 
 class UnitView:
@@ -191,6 +204,7 @@ class Dust:
 	var radius := 4.0
 	var age := 0.0
 	var streak := false
+	var color := DUST_COLOR
 
 
 ## A charge's shock ring, or a floating text over the field (M21a).
@@ -212,6 +226,8 @@ class Projectile:
 	var delay := 0.0
 	var duration := 0.3
 	var age := 0.0
+	## Stays in the ground where it comes down.
+	var sticks := false
 
 
 var _simulator: BattleSimulator
@@ -224,6 +240,14 @@ var _rings: Array[Burst] = []
 var _texts: Array[Burst] = []
 ## Flags lying on the field: {"pos", "color", "facing", "age"} (M22c).
 var _fallen_flags: Array[Dictionary] = []
+## {"pos", "angle", "age"}
+var _stuck: Array[Dictionary] = []
+## How far the line has been pushed from the middle of the field (pixels, > 0 to the right).
+var line_shift := 0.0
+## Ground gained since the last puff of dust.
+var _pushed := 0.0
+## Per screen side: (battle time, soldiers left) over the last MOMENTUM_TIME seconds.
+var _recent: Array[Array] = [[], []]
 var _shake := 0.0
 var _shake_left := 0.0
 ## The battle is over and the losers have been sent running.
@@ -266,6 +290,7 @@ func update_view(battle_delta: float, new_events: Array[Dictionary]) -> void:
 	if not _laid_out:
 		_layout()
 	_clock += battle_delta
+	_update_line(battle_delta)
 	for event in new_events:
 		_spawn_effects(event)
 		_shake_for(event)
@@ -285,6 +310,11 @@ func update_view(battle_delta: float, new_events: Array[Dictionary]) -> void:
 			_update_figures(view, battle_delta)
 	for projectile in _projectiles:
 		projectile.age += battle_delta
+		if projectile.sticks and projectile.age >= projectile.delay + projectile.duration and _stuck.size() < MAX_STUCK:
+			_stuck.append({"pos": projectile.to, "angle": (projectile.to - projectile.from).angle(), "age": 0.0})
+	for arrow in _stuck:
+		arrow.age += battle_delta
+	_stuck = _stuck.filter(func(a: Dictionary) -> bool: return a.age < STUCK_TIME)
 	_projectiles = _projectiles.filter(func(p: Projectile) -> bool: return p.age < p.delay + p.duration)
 	for effect in _effects:
 		effect.age += battle_delta
@@ -296,6 +326,7 @@ func update_view(battle_delta: float, new_events: Array[Dictionary]) -> void:
 ## After a skip: jump every unit to its final place and drop pending effects.
 func snap_to_end() -> void:
 	_projectiles.clear()
+	_stuck.clear()
 	_dust.clear()
 	_rings.clear()
 	_texts.clear()
@@ -503,7 +534,7 @@ func _target_x(view: UnitView) -> float:
 		return center - _facing(view.screen_side) * (_duel_gap() if _duelling() else CLASH_GAP)
 	if view.unit.is_general_guard and view.guard_target != null:
 		if view.guard_target.guard_target == view:
-			return size.x * 0.5 - _facing(view.screen_side) * GUARD_DUEL_GAP * 0.5
+			return _middle() - _facing(view.screen_side) * GUARD_DUEL_GAP * 0.5
 		var at := view.guard_target.pos.x - _facing(view.screen_side) * CLASH_GAP * 2.0
 		# Still running in: wait for the enemy at the middle instead of riding into their army.
 		if _simulator.time < BattleSimulator.CONTACT_TIME:
@@ -520,7 +551,53 @@ func _target_x(view: UnitView) -> float:
 	var offset := CLASH_GAP + rank * RANK_GAP
 	if view.unit.is_general_guard:
 		offset = maxf(0.0, offset - GENERAL_LEAD * 0.5)
-	return size.x * 0.5 - offset if view.screen_side == 0 else size.x * 0.5 + offset
+	return _middle() - offset * _facing(view.screen_side)
+
+
+## Where the two lines meet: the middle of the field, moved toward whoever is losing.
+func _middle() -> float:
+	return size.x * 0.5 + line_shift
+
+
+## The melee pushes the weaker line back (GDD §51d, looks only): who has more fight left in the front row
+## and who has lost fewer soldiers in the last MOMENTUM_TIME seconds, from -1 (the right side) to 1.
+func advantage() -> float:
+	var strength: Array[float] = [0.0, 0.0]
+	var lost: Array[float] = [0.0, 0.0]
+	for s in 2:
+		var side := _simulator.record.sides[s]
+		var front := side.front_row()
+		var screen_side := 0 if s == _left_side else 1
+		var alive := 0
+		for unit in side.units:
+			alive += unit.alive() if unit.is_active() else 0
+			if unit.is_active() and not unit.is_flanking() and unit.row == front:
+				strength[screen_side] += unit.alive() * clampf(unit.morale / maxf(1.0, unit.start_morale), 0.25, 1.25)
+		_recent[screen_side].append(Vector2(_simulator.time, alive))
+		while _recent[screen_side].size() > 1 and _simulator.time - _recent[screen_side][0].x > MOMENTUM_TIME:
+			_recent[screen_side].pop_front()
+		lost[screen_side] = maxf(0.0, _recent[screen_side][0].y - alive)
+	var standing := (strength[0] - strength[1]) / maxf(1.0, strength[0] + strength[1])
+	var momentum := (lost[1] - lost[0]) / maxf(6.0, lost[0] + lost[1])
+	return clampf(standing * 1.2 + momentum * 0.5, -1.0, 1.0)
+
+
+func _update_line(delta: float) -> void:
+	if delta <= 0.0 or not _simulator.is_melee_started() or _simulator.finished:
+		return
+	var before := line_shift
+	line_shift = move_toward(line_shift, advantage() * MAX_PUSH, SoldierFx.push_speed(_clock) * delta)
+	_pushed += absf(line_shift - before)
+	if _pushed < PUSH_DUST_EVERY:
+		return
+	_pushed = 0.0
+	# The heels of the side giving ground plough up dust.
+	var losing := 1 if line_shift > before else 0
+	for view: UnitView in _views[_left_side if losing == 0 else 1 - _left_side]:
+		if view.unit.is_active() and absf(view.pos.x - _middle()) < CLASH_GAP * 2.0:
+			var back := -_facing(losing)
+			_puff(view.pos + Vector2(back * _rng.randf_range(0, 60), _rng.randf_range(-16, 18)), Vector2(back * 26.0, -10.0),
+					_rng.randf_range(3, 6))
 
 
 ## Where the side zone (the back row) of `screen_side` stands.
@@ -608,10 +685,13 @@ func _update_figures(view: UnitView, delta: float) -> void:
 		var figure: Figure = standing[i]
 		figure.state = Figure.State.FLY
 		figure.pos = view.pos + figure.offset
+		# Off the field, never lying on it: a crowded battle stays readable (the user's choice).
 		figure.velocity = Vector2(back * _rng.randf_range(120, 220), -_rng.randf_range(220, 360))
 		if _simulator.time < view.knocked_until:  # thrown by a charge (M21a)
 			figure.velocity *= Vector2(KNOCKBACK, sqrt(KNOCKBACK))
 		figure.spin = back * _rng.randf_range(6, 12)
+		for side: float in [-1.0, 1.0]:
+			_puff(figure.pos + Vector2(side * 8.0, -3.0), Vector2(side * 30.0, -14.0), _rng.randf_range(4, 6))
 	# ...and the ones behind step forward into their places.
 	for i in range(fallen, standing.size()):
 		standing[i].slot = _figure_offset(i - fallen, view.screen_side)
@@ -626,6 +706,10 @@ func _update_figures(view: UnitView, delta: float) -> void:
 				figure.velocity.y += GRAVITY * delta
 				figure.pos += figure.velocity * delta
 				figure.rotation += figure.spin * delta
+				figure.trail += figure.velocity.length() * delta
+				if figure.trail >= TRAIL_STEP:
+					figure.trail = 0.0
+					_puff(figure.pos + Vector2(0, -20), Vector2.ZERO, _rng.randf_range(2, 4), TRAIL_COLOR)
 				if figure.pos.y > size.y + 40 or figure.pos.x < -40 or figure.pos.x > size.x + 40:
 					figure.state = Figure.State.GONE
 			Figure.State.FLEE:
@@ -669,6 +753,8 @@ func _spawn_effects(event: Dictionary) -> void:
 				smoke.delay = delay + CANNONBALL_FLIGHT
 				_effects.append(smoke)
 		elif event.type == &"gun_volley":
+			_puff(start + Vector2(_facing(shooter.screen_side) * 44.0, -20.0), Vector2(_facing(shooter.screen_side) * 34.0, -16.0),
+					_rng.randf_range(4, 7), GUN_SMOKE)
 			_add_projectile(&"bullet", start, land, _rng.randf_range(0.0, 0.15), 0.22)
 		else:
 			# Up and out of the frame, then down onto the target from above.
@@ -676,6 +762,7 @@ func _spawn_effects(event: Dictionary) -> void:
 			var delay := _rng.randf_range(0.0, 0.25)
 			_add_projectile(&"arrow", start, apex, delay, 0.45)
 			_add_projectile(&"arrow", Vector2(land.x - _facing(shooter.screen_side) * 60, -30), land, delay + 0.75, 0.4)
+			_projectiles.back().sticks = i % 2 == 0
 
 
 ## Fire, smoke or sparkles over the stratagem's targets; arrow rain falls on the enemy.
@@ -788,6 +875,15 @@ func _is_charging(view: UnitView) -> bool:
 	return absf(view.pos.x - target) >= 1.0 and (target - view.pos.x) * _facing(view.screen_side) > 0.0
 
 
+func _puff(at: Vector2, velocity: Vector2, radius: float, color: Color = DUST_COLOR) -> void:
+	var puff := Dust.new()
+	puff.pos = at
+	puff.velocity = velocity
+	puff.radius = radius
+	puff.color = color
+	_dust.append(puff)
+
+
 func _kick_dust(view: UnitView) -> void:
 	var back := -_facing(view.screen_side)
 	var standing := view.figures.filter(func(f: Figure) -> bool: return f.state == Figure.State.STAND)
@@ -816,7 +912,7 @@ func _draw_charges() -> void:
 			var length := 26.0 * fade
 			draw_line(puff.pos, puff.pos + Vector2(signf(puff.velocity.x) * length, 0), color, 2.0)
 		else:
-			var color := DUST_COLOR
+			var color := puff.color
 			color.a = 0.55 * fade
 			draw_circle(puff.pos, puff.radius * (1.0 + puff.age * 1.5), color)
 	for ring in _rings:
@@ -854,6 +950,7 @@ func _draw() -> void:
 	if _simulator == null:
 		return
 	_draw_fallen_flags()
+	_draw_on_the_ground()
 	for s in 2:
 		_draw_advisor(s)
 	for s in 2:
@@ -1025,6 +1122,15 @@ func _draw_scaled(texture: Texture2D, at: Vector2, scale: float, tint: Color = C
 	draw_texture_rect(texture, Rect2(at, texture.get_size() * scale), false, tint)
 
 
+## Under everyone's feet: arrows standing in the ground.
+func _draw_on_the_ground() -> void:
+	var texture := GameArt.effect(&"arrow")
+	for arrow in _stuck:
+		draw_set_transform(arrow.pos, arrow.angle, Vector2.ONE * SPRITE_SCALE * 0.8)
+		draw_texture(texture, -texture.get_size() * Vector2(0.8, 0.5), Color(1, 1, 1, clampf(STUCK_TIME - arrow.age, 0.0, 1.0)))
+	draw_set_transform(Vector2.ZERO)
+
+
 func _draw_unit(view: UnitView) -> void:
 	var facing := _facing(view.screen_side)
 	var fighting := _simulator.is_melee_started() and absf(view.pos.x - _target_x(view)) < 1.0 \
@@ -1050,6 +1156,11 @@ func _draw_unit(view: UnitView) -> void:
 	var leader_id := GameArt.officer_sprite(GENERAL_KIND, side.general_look, side.general_weapon, side.general_stars)
 	var tints := GameArt.unit_tints(_clothes_color(view))
 	var leader_tints := GameArt.unit_tints(_clothes_color(view), side.general_look)
+	var blow := SoldierFx.blow_of(view.unit.data)
+	for figure in view.figures:
+		if figure.state == Figure.State.STAND or figure.state == Figure.State.FLEE:
+			var at := view.pos + figure.offset if figure.state == Figure.State.STAND else figure.pos
+			SoldierFx.draw_shadow(self, at, SPRITE_SCALE * GameArt.figure_size(leader_id if figure == leader else base_id).x * 0.8)
 	for figure in view.figures:
 		var sprite_id := leader_id if figure == leader else base_id
 		var figure_tints := leader_tints if figure == leader else tints
@@ -1071,7 +1182,18 @@ func _draw_unit(view: UnitView) -> void:
 				elif shooting and not fighting and not running and not cheering:
 					# Full draw, the loose, then back at rest (attack frames 1–3, M21a).
 					frame = 1 + mini(2, int((_simulator.time - view.last_volley) / SHOT_POSE_TIME * 3.0))
+				var striking := fighting and state == &"attack" and not shooting
+				var beat := _clock * STATE_FPS[&"attack"] + figure.phase
+				if striking and figure != leader:
+					foot.x += facing * SoldierFx.step(beat) * SPRITE_SCALE
 				_draw_sprite(sprite_id, foot, 0.0, facing, state, frame, 0.0, figure_tints)
+				# Only the front files reach the enemy.
+				if striking and absf(figure.offset.x) < FIGURE_SPACING.x * 1.2:
+					if figure == leader:
+						SoldierFx.draw_blow(self, SoldierFx.Blow.SLASH, foot + Vector2(facing * 24.0, -36.0), facing,
+								SPRITE_SCALE * 1.5, beat)
+					else:
+						SoldierFx.draw_blow(self, blow, foot, facing, SPRITE_SCALE, beat, SoldierFx.reach_of(view.unit.data))
 				if figure == leader:
 					GameArt.draw_aura_sparks(self, sprite_id, foot, SPRITE_SCALE, side.general_stars, _clock)
 			Figure.State.FLY:
@@ -1156,7 +1278,10 @@ func _draw_projectile(projectile: Projectile) -> void:
 	var direction := (projectile.to - projectile.from).normalized()
 	var pos := projectile.from.lerp(projectile.to, t)
 	if projectile.kind == &"bullet":
-		draw_line(pos, pos - direction * 14.0, BULLET_COLOR, 1.5)
+		if t < 0.35:  # the muzzle's flash
+			draw_circle(projectile.from + direction * 44.0 + Vector2(0, -20), 6.0 * (1.0 - t * 2.0), BULLET_COLOR)
+		draw_line(pos, pos - direction * 26.0, Color(BULLET_COLOR, 0.4), 3.0)
+		draw_line(pos, pos - direction * 14.0, BULLET_COLOR, 2.0)
 		return
 	if projectile.kind == &"cannonball":
 		pos.y -= sin(t * PI) * CANNONBALL_ARC
@@ -1167,6 +1292,8 @@ func _draw_projectile(projectile: Projectile) -> void:
 	if arrow == null:
 		draw_line(pos, pos - direction * 10.0, ARROW_COLOR, 1.2)
 		return
+	draw_line(pos - direction * 44.0, pos - direction * 20.0, Color(1, 1, 1, 0.16), 2.0)
+	draw_line(pos - direction * 30.0, pos - direction * 18.0, Color(1, 1, 1, 0.3), 2.0)
 	draw_set_transform(pos, direction.angle(), Vector2.ONE * SPRITE_SCALE)
 	draw_texture(arrow, -arrow.get_size() * Vector2(1.0, 0.5))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

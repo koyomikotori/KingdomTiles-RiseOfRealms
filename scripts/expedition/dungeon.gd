@@ -4,7 +4,8 @@ extends Expedition
 ## after floor within one turn. Depth and waves per floor follow the castle level like an expedition's
 ## stages, but there are more of both, and every floor down is harder. After a floor each squad gets
 ## back only HEAL_SHARE of its full size, and the player goes deeper or takes the loot home. A lost battle costs all the loot, half of every squad left
-## and a wounded general; nobody dies. Units killed to the last soldier are gone either way.
+## and a wounded general; nobody dies, in a duel with a challenger (Expedition.roll_challenge, before
+## a floor) neither. Units killed to the last soldier are gone either way.
 
 const MAX_TEAM := 5
 const FLOORS_BY_CASTLE: Array[int] = [2, 3, 4, 5, 6, 7]
@@ -43,8 +44,12 @@ static func floor_loot(index: int, castle_level: int) -> Dictionary[StringName, 
 
 
 ## Fights the next floor. The report has run_stage's keys plus "dungeon" and "loot" (all so far).
-func run_floor(state: KingdomState, random: RandomNumberGenerator) -> Dictionary:
+func run_floor(state: KingdomState, random: RandomNumberGenerator, accept: bool = false) -> Dictionary:
 	var battles: Array[BattleRecord] = []
+	var duel := _face_challenger(state, random, accept, battles, BattleField.Terrain.PLAIN, BattleField.Weather.SUNNY)
+	if duel.get("index", -1) >= 0:
+		Generals.record_battle(general, battles[0], BattleRecord.ATTACKER)
+	var waves := 0
 	var lost: Array[StringName] = []
 	var won := true
 	var boss := ""
@@ -54,22 +59,26 @@ func run_floor(state: KingdomState, random: RandomNumberGenerator) -> Dictionary
 		var enemy := _enemy_side(state, random, is_boss)
 		team.display_name = TEAM_NAME
 		enemy.display_name = BANDITS_NAME
+		_change_morale(team, duel.get("team_morale", 0))
+		_change_morale(enemy, duel.get("rebel_morale", 0))
 		if is_boss:
 			boss = enemy.general_name
 		var record := BattleSimulator.simulate(team, enemy, random.randi())
 		battles.append(record)
+		waves += 1
 		won = record.winner == BattleRecord.ATTACKER
 		lost.append_array(_take_losses(state, record, won))
-		if general != null:
+		if general != null and general.wounded_turns == 0:
 			Generals.record_battle(general, record, BattleRecord.ATTACKER)
 		if won:
 			wins += 1
 		if not won or squads.is_empty():
 			break
 	# Every squad left may fall even in a won battle: then the way down ends there.
-	won = won and battles.size() == ambushes
+	won = won and waves == ambushes
 	var report := {"dungeon": true, "stage": stage, "stages": stages, "waves": ambushes, "battles": battles, "boss": boss, "won": won,
-			"lost_squads": lost, "general_fate": &"none", "advisor_fate": &"none", "duel": {}}
+			"lost_squads": lost, "general_fate": duel.get("fate", &"none"), "advisor_fate": &"none", "duel": duel,
+			"team_morale": duel.get("team_morale", 0), "rebel_morale": duel.get("rebel_morale", 0)}
 	if won:
 		Economy.add_into(resources, floor_loot(stage, state.castle_level))
 		if boss != "" or random.randf() < ITEM_CHANCE[mini(stage, ITEM_CHANCE.size() - 1)]:
@@ -89,6 +98,11 @@ func run_floor(state: KingdomState, random: RandomNumberGenerator) -> Dictionary
 	report["finished"] = is_over() or squads.is_empty()
 	report["loot"] = {"resources": resources.duplicate(), "items": items.duplicate()}
 	return report
+
+
+func _lose_duel(_state: KingdomState) -> bool:
+	general.wounded_turns = Generals.wound_turns(general)
+	return false
 
 
 ## Between floors: returns how many soldiers came back.

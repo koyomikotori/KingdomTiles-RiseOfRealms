@@ -9,10 +9,12 @@ extends RefCounted
 ## may be wounded. Rewards (XP per battle won, resources and an item per stage cleared) are handed
 ## over when the expedition ends, won or lost. While away, officers and squads take no part in the
 ## kingdom's battles, posts or replenishment (Officer.away, Army.Squad.away).
-## M16e: with a general along, each stage has DUEL_CHANCE that a rebel general challenges them
-## before the first ambush. With `accept_duels` (chosen when sending) they fight alone (the record
-## goes first in the stage's battles) and the loser dies: a win costs the rebels DUEL_MORALE in the
-## next stage, a loss costs the team as much. Refused, the team has DECLINE_MORALE in that stage.
+## M16e: with a general along, each stage has DUEL_CHANCE that a rebel general bars the way
+## (roll_challenge → `challenger`) before the first ambush; the player answers on the spot
+## (ExpeditionScreen.open_challenge) and run_stage gets the answer. Accepted, the two fight alone
+## (the record goes first in the stage's battles) and the loser dies: a win costs the rebels
+## DUEL_MORALE in this stage and leaves us the best piece the challenger wore, a loss costs the team
+## as much. Refused, the team has DECLINE_MORALE in this stage.
 
 const MAX_SQUADS := 10
 const STAGES_BY_CASTLE: Array[int] = [1, 1, 2, 2, 3, 4]
@@ -40,6 +42,10 @@ const SCROLL_STAGES := 2
 const DUEL_CHANCE := 0.25
 const DUEL_MORALE := 2
 const DECLINE_MORALE := -1
+## A challenger's gear: the chance per slot (more with each star) and rarities by stars (1–5).
+const GEAR_CHANCE := 0.25
+const GEAR_PER_STAR := 0.1
+const GEAR_ODDS: Array = [[80, 20, 0, 0, 0], [55, 40, 5, 0, 0], [35, 45, 20, 0, 0], [15, 45, 35, 5, 0], [5, 35, 45, 15, 0]]
 
 var general: General
 var advisor: Advisor
@@ -59,11 +65,9 @@ var resources: Dictionary[StringName, int] = {}
 var items: Array[Item] = []
 ## One line per stage fought, for the progress window.
 var log: Array[String] = []
-## Whether the general takes up a rebel general's challenge (M16e).
-var accept_duels := true
-## Starting morale changes for the next stage, left by a duel.
-var team_morale_next := 0
-var rebel_morale_next := 0
+## The rebel general barring the way, waiting for the player's answer (not saved: the game is saved
+## after the answer, as with a battle at the start of the turn).
+var challenger: General = null
 ## The rebel general of the last boss fight (not saved; M26a capture).
 var _rebel: General = null
 
@@ -106,50 +110,86 @@ func stage_resources(stage_index: int) -> Dictionary[StringName, int]:
 	return result
 
 
-## Fights the next stage. Returns {"stage": int, "battles": Array[BattleRecord], "boss": String
+## The next stage may begin with a challenge: true when a rebel general now waits for the answer.
+func roll_challenge(state: KingdomState, rng: RandomNumberGenerator) -> bool:
+	if challenger != null or general == null or general.wounded_turns > 0 or rng.randf() >= DUEL_CHANCE:
+		return false
+	challenger = state.rebels.generate(mini(MAX_BOSS_STARS, 1 + stage + cleared_before / 3))
+	var odds: Array = GEAR_ODDS[clampi(challenger.stars, 1, GEAR_ODDS.size()) - 1]
+	for slot in Item.SLOTS:
+		if rng.randf() < GEAR_CHANCE + GEAR_PER_STAR * challenger.stars:
+			challenger.items[slot] = state.equipment.create(&"general", slot, state.equipment.roll(odds))
+	return true
+
+
+## Our team and the challenger face to face, for the screen that asks (nothing is fought).
+func standoff(state: KingdomState) -> BattleRecord:
+	var enemy := Generals.duel_side(challenger, REBEL_NAME, RaidSystem.BANDIT_COLOR)
+	return BattleSimulator.new(_team_side(state), enemy, 0).record
+
+
+## Answers the challenge, if there is one: {} without, else {"rebel": name, "accepted", "won",
+## "index": the duel's place in `battles` (-1 when refused), "team_morale", "rebel_morale": for this
+## stage, "loot": Item or null, "fate", "fallen": General or null}.
+func _face_challenger(state: KingdomState, rng: RandomNumberGenerator, accept: bool, battles: Array[BattleRecord],
+		terrain: int, weather: int) -> Dictionary:
+	if challenger == null:
+		return {}
+	var rebel := challenger
+	challenger = null
+	var duel := {"rebel": rebel.name, "accepted": accept, "won": false, "index": -1, "team_morale": 0, "rebel_morale": 0,
+			"loot": null, "fate": &"none", "fallen": null}
+	if not accept:
+		duel.team_morale = DECLINE_MORALE
+		return duel
+	var ours := Generals.duel_side(general, "Đạo thảo phạt", state.player_color, _luck(rng))
+	var theirs := Generals.duel_side(rebel, REBEL_NAME, RaidSystem.BANDIT_COLOR, _luck(rng))
+	var record := BattleSimulator.simulate(ours, theirs, rng.randi(), terrain, weather)
+	battles.append(record)
+	duel.index = battles.size() - 1
+	duel.won = record.winner == BattleRecord.ATTACKER
+	if duel.won:
+		duel.rebel_morale = -DUEL_MORALE
+		general.gain_xp(Experience.general_battle_xp(1.0, true))
+		for item: Item in rebel.items.values():
+			if duel.loot == null or item.rarity > duel.loot.rarity:
+				duel.loot = item
+		if duel.loot != null:
+			items.append(duel.loot)
+	else:
+		duel.team_morale = -DUEL_MORALE
+		if _lose_duel(state):
+			duel.fate = &"dead"
+			duel.fallen = general
+			general = null
+		else:
+			duel.fate = &"wounded"
+	return duel
+
+
+## Our general lost: true when they die.
+func _lose_duel(state: KingdomState) -> bool:
+	return state.generals.kill_in_duel(general)
+
+
+## Fights the next stage; `accept`: the answer to the challenger, if one waits. Returns {"stage": int, "battles": Array[BattleRecord], "boss": String
 ## ("" without one), "won": bool, "lost_squads": Array[StringName] (unit ids gone), "finished":
 ## bool, "general_fate": &"none" | &"dead" | &"wounded", "advisor_fate"}.
-func run_stage(state: KingdomState, rng: RandomNumberGenerator) -> Dictionary:
+func run_stage(state: KingdomState, rng: RandomNumberGenerator, accept: bool = false) -> Dictionary:
 	var battles: Array[BattleRecord] = []
 	var lost: Array[StringName] = []
 	var boss_name := ""
 	var captured := ""
 	var won := true
-	var team_morale := team_morale_next
-	var rebel_morale := rebel_morale_next
-	team_morale_next = 0
-	rebel_morale_next = 0
-	var duel := {}
-	var fallen: General = null
-	var hurt := false
 	# M21b: the rebels hold forests and hills; the stage's weather follows the season.
 	var terrain := BattleField.Terrain.PLAIN
 	var weather := BattleField.Weather.SUNNY
 	if KingdomState.fields_on:
 		terrain = BattleField.Terrain.FOREST if state.field_rng.randf() < 0.5 else BattleField.Terrain.HILL
 		weather = BattleField.roll_weather(state.season(), state.field_rng)
-	if general != null and rng.randf() < DUEL_CHANCE:
-		var rebel := state.rebels.generate(mini(MAX_BOSS_STARS, 1 + stage + cleared_before / 3))
-		duel = {"rebel": rebel.name, "accepted": accept_duels, "won": false, "index": -1}
-		if accept_duels:
-			var ours := Generals.duel_side(general, "Đạo thảo phạt", state.player_color, _luck(rng))
-			var theirs := Generals.duel_side(rebel, REBEL_NAME, RaidSystem.BANDIT_COLOR, _luck(rng))
-			var record := BattleSimulator.simulate(ours, theirs, rng.randi(), terrain, weather)
-			battles.append(record)
-			duel.index = 0
-			duel.won = record.winner == BattleRecord.ATTACKER
-			if duel.won:
-				rebel_morale_next = -DUEL_MORALE
-				general.gain_xp(Experience.general_battle_xp(1.0, true))
-			else:
-				team_morale_next = -DUEL_MORALE
-				if state.generals.kill_in_duel(general):
-					fallen = general
-					general = null
-				else:
-					hurt = true
-		else:
-			team_morale += DECLINE_MORALE
+	var duel := _face_challenger(state, rng, accept, battles, terrain, weather)
+	var team_morale: int = duel.get("team_morale", 0)
+	var rebel_morale: int = duel.get("rebel_morale", 0)
 	var fights := ambushes + (1 if rng.randf() < boss_chance(stage, cleared_before) else 0)
 	for i in fights:
 		var is_boss := i == ambushes
@@ -175,11 +215,11 @@ func run_stage(state: KingdomState, rng: RandomNumberGenerator) -> Dictionary:
 	var result := {"stage": stage, "stages": stages, "battles": battles, "boss": boss_name, "captured": captured, "won": won,
 			"lost_squads": lost, "general_fate": &"none", "advisor_fate": &"none", "duel": duel,
 			"team_morale": team_morale, "rebel_morale": rebel_morale}
-	if fallen != null:
-		result.general_fate = &"dead"
-		result["fallen"] = fallen
-	elif hurt:  # Võ Thánh (M27f): beaten in the duel, alive, but leading nobody until healed.
-		result.general_fate = &"wounded"
+	if not duel.is_empty():
+		# "wounded": Võ Thánh (M27f), beaten in the duel, alive, but leading nobody until healed.
+		result.general_fate = duel.fate
+		if duel.fallen != null:
+			result["fallen"] = duel.fallen
 	if won:
 		for squad in squads:
 			squad.soldiers = state.units[squad.unit_id].squad_size
@@ -349,8 +389,7 @@ func to_save(state: KingdomState) -> Dictionary:
 			"squads": squads.map(func(s: Army.Squad) -> int: return state.army.squads.find(s)),
 			"stages": stages, "ambushes": ambushes, "stage": stage, "wins": wins, "failed": failed,
 			"cleared_before": cleared_before, "size_factor": size_factor, "enemy_scale": enemy_scale, "resources": resources.duplicate(),
-			"items": item_saves, "log": log.duplicate(), "accept_duels": accept_duels,
-			"team_morale_next": team_morale_next, "rebel_morale_next": rebel_morale_next}
+			"items": item_saves, "log": log.duplicate()}
 
 
 static func from_save(data: Dictionary, state: KingdomState) -> Expedition:
@@ -377,7 +416,4 @@ static func from_save(data: Dictionary, state: KingdomState) -> Expedition:
 	for entry: Dictionary in data.get("items", []):
 		expedition.items.append(Item.from_save(entry))
 	expedition.log.assign(data.get("log", []))
-	expedition.accept_duels = bool(data.get("accept_duels", true))
-	expedition.team_morale_next = int(data.get("team_morale_next", 0))
-	expedition.rebel_morale_next = int(data.get("rebel_morale_next", 0))
 	return expedition

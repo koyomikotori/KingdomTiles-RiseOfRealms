@@ -30,6 +30,12 @@ const UNIT_FRAMES := 4
 const OFFICER_ROWS := 5
 ## Officer sheets (general_… / advisor_…_t<tier>, M16g) have this many frames per state.
 const OFFICER_FRAMES := 4
+## Empty art pixels in every frame around the drawing (x: each side, y: above), so weapons are never
+## cut off (tools/art/pixel.py RoomyCanvas; SOLDIER_ROOM, ADVISOR_ROOM, MOUNTED_ROOM, FOOT_ROOM there).
+const SOLDIER_ROOM := Vector2(6, 6)
+const ADVISOR_ROOM := Vector2(4, 5)
+const MOUNTED_ROOM := Vector2(10, 13)
+const FOOT_ROOM := Vector2(12, 10)
 ## A beat (anim_frame) = one of the 2 drawings a state had before M21a: callers count beats.
 const BEAT_FRAMES := 2
 ## Officers' looks by stars: 1–2★, 3–4★, 5–6★ (tools/art/battle_art.py OFFICER_TIERS).
@@ -209,6 +215,39 @@ static func is_officer_sheet(sprite_id: StringName) -> bool:
 	return id.right(3) in OFFICER_TIER_SUFFIXES or id.begins_with("npc_")
 
 
+## The empty art pixels around the drawing in this sprite's frames (x: each side, y: above).
+static func room_of(sprite_id: StringName) -> Vector2:
+	var id := String(sprite_id)
+	if not is_officer_sheet(sprite_id):
+		return SOLDIER_ROOM
+	if id.begins_with("advisor_"):
+		return ADVISOR_ROOM
+	return FOOT_ROOM if id.begins_with("general_foot_") or id.begins_with("npc_") else MOUNTED_ROOM
+
+
+## The size of the figure itself in art pixels, without the empty room of its frame.
+static func figure_size(sprite_id: StringName) -> Vector2:
+	var sheet := unit_sheet(sprite_id)
+	if sheet == null:
+		return Vector2(16, 16)
+	var room := room_of(sprite_id)
+	return sheet.get_size() / Vector2(frames_of(sprite_id), rows_of(sprite_id)) - Vector2(room.x * 2.0, room.y)
+
+
+## This soldier standing, for icons in lists: the figure without its frame's empty room (null
+## without a sheet). A little of the room stays for the tip of a tall weapon.
+static func unit_icon(sprite_id: StringName) -> Texture2D:
+	var sheet := unit_sheet(sprite_id)
+	if sheet == null:
+		return null
+	var room := room_of(sprite_id)
+	var frame := unit_frame(sheet, &"stand", 0, frames_of(sprite_id), rows_of(sprite_id))
+	var atlas := AtlasTexture.new()
+	atlas.atlas = sheet
+	atlas.region = Rect2(frame.position + Vector2(room.x - 2.0, room.y - 4.0), figure_size(sprite_id) + Vector2(4, 4))
+	return atlas
+
+
 ## The frame to show `beat` beats into a loop, a beat being one soldier frame (callers count
 ## seconds × their frames per second): officers step through their extra frames in the same time.
 static func anim_frame(sprite_id: StringName, beat: float) -> int:
@@ -253,8 +292,7 @@ static func draw_aura_sparks(canvas: CanvasItem, sprite_id: StringName, foot: Ve
 
 ## The width of a frame of this sprite in art pixels (16 when it cannot be loaded).
 static func _aura_width(sprite_id: StringName) -> float:
-	var sheet := unit_sheet(sprite_id)
-	return sheet.get_width() / float(frames_of(sprite_id)) if sheet != null else 16.0
+	return figure_size(sprite_id).x
 
 
 ## Tints for draw_unit: the side's color, plus the officer's hair and accent colors.

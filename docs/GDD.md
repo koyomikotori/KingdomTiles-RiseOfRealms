@@ -1126,9 +1126,9 @@ Mọi bảng thông tin / nâng cấp trình bày điều kiện bằng hình th
     - Thua: tướng được cử chết; trận kế tiếp với đạo tặc quân ta −2.
   - Đóng cổng: quân ta −1 nhuệ khí tối đa trong 5 lượt, tỉ lệ cướp ×2 trong 5 lượt (tối đa 90%).
   - Nhuệ khí "với đạo tặc" áp dụng cho trận cướp và trận cứu quan chức, không áp dụng cho trận với gia tộc hay thảo phạt.
-- **Thách đấu khi thảo phạt:** lúc cử quân có ô "Nhận lời thách đấu của tướng nổi loạn" (mặc định bật, chỉ hiện khi có tướng đi cùng). Mỗi ải có 25% một tướng nổi loạn ra thách đấu trước trận phục kích đầu tiên.
-  - Nhận: trận tay đôi được chiếu đầu tiên trong phần xem lại ải, người thua tử trận. Thắng thì ải sau quân nổi loạn −2 nhuệ khí tối đa (tướng ta được thêm kinh nghiệm); thua thì tướng ta chết, đội đánh tiếp không có tướng và ải sau quân ta −2.
-  - Không nhận: quân ta −1 nhuệ khí tối đa trong ải đó.
+- **Thách đấu khi thảo phạt và trong hầm ngục** (đổi 24/12/2026, bỏ ô chọn lúc cử quân): khi có tướng đi cùng, mỗi ải hoặc mỗi tầng có 25% một tướng địch chặn đường trước trận đầu. Đội đang đi thì gặp, bảng so hai tướng hiện ra (chân dung, sao, cấp, Võ lực, Thống suất, trang bị đang mang), chọn Ra đấu hoặc Từ chối. Hai sự kiện thách đấu trước cổng thành cũng có bảng so này.
+  - Thắng: quân địch −2 nhuệ khí ngay trong ải (tầng) đó, ta lấy món trang bị tốt nhất của tướng địch. Thua: quân ta −2; đi thảo phạt thì tướng tử trận, trong hầm ngục chỉ bị thương. Từ chối: quân ta −1 trong ải (tầng) đó.
+  - Tướng chặn đường có trang bị theo số sao (mỗi ô 25% + 10% mỗi sao, sao càng cao đồ càng hiếm). Tướng gia tộc và thủ lĩnh cướp không mang trang bị.
 - **Trận tay đôi trông thế nào:** máu mỗi bên là tướng cộng cận vệ, gộp thành 10 người như nhau cho cả hai (nếu lấy đúng số cận vệ theo sao thì tướng nhiều sao thắng gần như chắc chắn), nên thanh máu tụt dần; trên sân chỉ vẽ hai vị tướng. Trận dài khoảng 20 giây; tỉ lệ thắng giữ như cũ (cùng sao ~50%, hơn 2 sao ~90%). Hai tướng vừa đánh vừa phi ngựa qua lại, lên xuống sân, lúc áp sát chém nhau, lúc dạt ra; cảnh xem lại khi thảo phạt cũng vậy.
 - **Bảng thống kê ải:** chia hai cột. Bên trái là diễn biến (tự xuống dòng) và phần thưởng bằng icon; bên phải là bảng đơn vị gộp theo loại lính (Còn = số đội còn lại / số đội đã đi), nên bảng không còn dài đến mức bị thu nhỏ.
 
@@ -1625,7 +1625,7 @@ Mục tiêu: làm sâu vòng chơi chính (đặt đất và trận đánh), kh�
 ### 45b. M20b: vùng đất, địa hình mới, mùa
 *(đã chốt và code ở M20b)*
 - **Vùng:** lấp kín một khối 3×3 ô của ta cùng loại (ruộng / rừng / đồi; ô có công trình vẫn tính) thành một Vùng có tên (ruộng: Đại điền, rừng: Cổ lâm, đồi: Mạch khoáng). Các khối chồng / chạm nhau gộp thành một vùng. Công trình khai thác cùng loại đất đứng trong vùng (nông trại / xưởng gỗ / mỏ) +25% toàn bộ sản lượng. Đè mất một ô là mất vùng. Bản đồ vẽ viền và tên vùng; bảng thông tin ô ghi vùng.
-- **Sông hồ và núi có sẵn trên bản đồ thế giới:** lúc tạo ván, cả thế giới (bản đồ khi mở rộng hết cỡ: 24×24) được sinh một lần, cố định. Hồ và núi đi theo cụm: mỗi cụm ghép từ các khối 2×2 (hồ) / 3×3 (núi) chồng lên nhau, cụm hồ 6–24 ô, cụm núi 12–36 ô, các cụm cách nhau ít nhất 1 ô; tổng giới hạn 7% thế giới là hồ, 9% là núi; không có trong vòng 2 ô quanh thành chính. Bản đồ lúc đầu chỉ thấy phần thế giới nằm trong nó (có thể chỉ một góc hồ / núi); mở rộng bản đồ thì phần đất mới lộ ra đúng những gì có sẵn ở đó, không sinh thêm. Ván cũ được sinh thế giới khi tải lại.
+- **Sông hồ và núi có sẵn trên bản đồ thế giới:** lúc tạo ván, cả thế giới (bản đồ khi mở rộng hết cỡ: 24×24) được sinh một lần, cố định. Hồ và núi đi theo cụm: mỗi cụm ghép từ các khối 2×2 (hồ) / 3×3 (núi) chồng lên nhau, cụm hồ 6–24 ô, cụm núi 12–36 ô, các cụm cách nhau ít nhất 1 ô; tổng giới hạn 7% thế giới là hồ, 9% là núi; không có trong vòng 2 ô quanh thành chính. Ván mới từ 24/12/2026: bản đồ đầu 12×12 chỉ có đúng một hồ 2×2 và một núi 3×3 (13 ô, 9%), các cụm lớn nằm ngoài; ván cũ giữ nguyên bản đồ; mở rộng bản đồ thì phần đất mới lộ ra đúng những gì có sẵn ở đó, không sinh thêm. Ván cũ được sinh thế giới khi tải lại.
 - **Hồ và núi thấy được trên bản đồ đều là đất đã khai hoang của ta** (lãnh thổ mở rộng tới đâu thì có hồ, núi tới đó): có viền lãnh thổ, nông trại / mỏ bên cạnh nhận ngay, xây Bến cá được, và mảnh đất đặt chạm vào chúng là hợp lệ. Chúng không tính là ô đất (số ô đất, thống kê), không bao giờ bị mất khi thua xâm lược và quân nổi loạn không chiếm. Mảnh đất vẫn đặt đè lên hồ / núi được nhưng phần đè lên không có tác dụng gì: ô vẫn là hồ / núi (2 ô đồi đè lên hồ thì mỏ bên cạnh không nhận, không xây mỏ ở đó được, không có ô ◆), và không công trình nào xây lên hồ / núi được ngoài Bến cá trên hồ.
 - **Sông hồ:** chỉ xây Bến cá (lương thực 4 → 14 theo cấp, mỗi ô hồ trống kề bên +2 lương thực, tối đa 2). Nông trại: mỗi ô hồ kề bên +2 lương thực.
 - **Núi:** không xây được; mỏ: mỗi ô núi kề bên +3 khoáng sản (như ô đồi cho đá, nhưng nhiều hơn).
@@ -1884,7 +1884,7 @@ Duyên phận đã bỏ (người chơi thấy rắc rối).
 | Đạt cấp tối đa | Bác học |
 ### 47g Dân số và lòng dân (M21g) — đã merge (PR #84)
 
-- **Dân số:** thành chứa 100 dân, mỗi cấp thành thêm 60. Mỗi lượt dân tăng 5 + 3% tới mức tối đa; vượt mức thì 10% số dư bỏ đi mỗi lượt. Cứ 20 dân thì sản lượng +1%, tối đa +20%. Công trình không cần nhân công.
+- **Dân số:** thành chứa 100 dân, mỗi cấp thành thêm 60. Mỗi lượt dân tăng 10 người + 4% số dân tới mức tối đa; có khối nhà 2×2 thì 6%, có phường 3×3 thì 8% (tính theo khối lớn nhất đã xây xong). Khi nhà cửa còn trống quá nửa, dân tăng nhanh gấp rưỡi; vượt mức thì 10% số dư bỏ đi mỗi lượt. Cứ 20 dân thì sản lượng +1%, tối đa +20%. Công trình không cần nhân công.
 - **Tuyển lính trừ dân:** mỗi đơn vị lấy 20 dân, thiếu dân thì không tuyển được. Mỗi lính hồi lại (ở nhà và các đạo quân Thiên hạ) tốn 1 dân, hết dân thì quân không hồi. Giải tán thì lính còn lại về làm dân.
 - **Nhà dân:** 1 ô cỏ, 3 cấp chứa 20 / 35 / 50 dân, xây 1 lượt, 10 gỗ + 4 đá, không tốn phí duy trì, tối đa 4 nhà mỗi cấp thành. Các nhà cùng cấp đã xây xong lấp kín 2×2 ô thì gộp thành Xóm nhà (+50% dân), 3×3 ô thành Phường (+100%). Khu đã gộp nâng cấp, di chuyển, phá cả khu một lần; chi phí bằng 4 / 9 nhà nhưng chỉ cần một đội thợ. Giới hạn vẫn đếm từng nhà.
 - **Lòng dân 0–100**, mỗi lượt tiến 3 điểm tới mức đích = 50 + các nguyên nhân:
@@ -1989,7 +1989,7 @@ Hiệu ứng, hoạt ảnh, âm thanh và tỉ thí mới. Không đổi luật 
 ### 49c. Chuyện trên bản đồ (M23c) — đã duyệt
 
 - **Đất hoang có điểm khám phá, ẩn hoàn toàn** (1 điểm mỗi 16 ô hoang; phần đất thêm khi thôn tính cũng có): kho báu 45%, làng nhỏ 22%, miếu cổ 18%, hầm ngục 15%. Đặt đất trúng thì lộ ra: kho báu nhận ngay, làng và miếu mở sự kiện, hầm ngục nằm lại trên bản đồ.
-- **Trên đất của ta** từ lượt 4, cứ 3–5 lượt hiện một dấu: dấu chấm than 45% (5 sự kiện nhỏ), rương báu 30%, hầm ngục 25% (dấu tự hiện không quá một hầm một lúc). Bấm vào để mở. Dấu chấm than và rương tự mất sau 4 lượt; 3 lượt cuối có số đếm.
+- **Trên đất của ta** từ lượt 4, cứ 3–5 lượt hiện một dấu: dấu chấm than 45% (5 sự kiện nhỏ), rương báu 30%, hầm ngục 25% (dấu tự hiện không quá một hầm một lúc). Bấm vào để mở. Dấu chấm than và rương tự mất sau 4 lượt; 3 lượt cuối có số đếm. Mỗi loại dấu có tiếng báo riêng khi xuất hiện, kèm vòng sáng lan ra từ dấu; đầu mỗi lượt sau, dấu nào chưa xử lý thì báo lại một lần.
 - **Rương báu:** 20–40 tài nguyên thường, 30% ra 8–15 tài nguyên hiếm, 15% ra trang bị; +30% mỗi cấp thành.
 - **Hầm ngục:** một tướng (không bắt buộc) và tối đa 5 đơn vị, đi liền trong một lượt. Hết mỗi tầng chọn xuống sâu hơn hay mang đồ về.
 
@@ -2084,14 +2084,25 @@ Giữ cốt lõi Đợt 8 (bộ của tướng, quân dự bị, việc của t�
 ### 51c. Quyết sách giữa trận (M25c) — đã làm, chờ chơi thử
 
 - Chỉ trận lớn: đánh gia tộc, bị gia tộc xâm lược, trận Thiên hạ (công thành, đánh chặn, giữ trấn, trấn nổi loạn). Cướp, trận sự kiện, thảo phạt / hầm ngục và tỉ thí không dừng. Quân địch không có quyết sách.
-- Khi đủ điều kiện, mỗi tình huống chỉ có 50% xuất hiện (tung một lần). Mỗi trận tối đa 2 lần dừng, mỗi tình huống một lần. Trận đứng lại, hiện bảng 2 lựa chọn (phím 1 / 2):
+- Khi đủ điều kiện, mỗi tình huống chỉ có 50% xuất hiện (tung một lần). Mỗi trận tối đa 2 lần, mỗi tình huống một lần. Từ 24/12/2026 trận **không dừng** mà chậm còn 1/4 tốc độ: tướng ta (mưu sĩ nếu tướng đã ngã) thò ra báo tin ở mép dưới chiến trường, bên cạnh là 2 thẻ lệnh có lính diễn lệnh đó (bấm thẻ hoặc phím 1 / 2). Không bấm gì trong 8 giây thì máy chọn, nên người chỉ muốn xem trận không phải làm gì:
   - **Tướng ta đã ngã:** Giữ vững hàng ngũ (toàn quân hồi 2 nhuệ khí) / Báo thù cho tướng (công +25% trong 10 giây, −1 nhuệ khí).
   - **Kỵ binh địch vòng ra sau:** Dựng trận chống kỵ (hàng sau phòng thủ +40% trong 15 giây) / Bắn tập trung (kỵ binh địch phía sau mất 6% lính cho mỗi đơn vị bắn xa của ta, tối đa 30%, và −2 nhuệ khí).
   - **Tiền quân lung lay** (tiền quân còn ≤ 40% nhuệ khí hoặc lính): Tử thủ (tiền quân không mất nhuệ khí 10 giây) / Hậu quân yểm trợ (bắn +30% trong 10 giây).
   - **Quân địch sắp vỡ** (địch còn ≤ 50% lính chiến đấu): Truy kích (công +20% trong 10 giây) / Ép hàng (địch −3 nhuệ khí ngay).
-- Lệnh chưa chắc thành (ý người chơi): lựa chọn 1 (an toàn) 85%, lựa chọn 2 (liều) 60% nhưng mạnh hơn 1/3 so với số liệu dưới. Thất bại: không được gì, toàn quân ta −1 nhuệ khí. Tỉ lệ không hiện trên nút; sau khi chọn, chiến trường báo "… thành công!" hoặc "… thất bại, quân ta lúng túng!".
+- Lệnh chưa chắc thành (ý người chơi): lựa chọn 1 (an toàn) 85%, lựa chọn 2 (liều) 60% nhưng mạnh hơn 1/3 so với số liệu dưới. Thất bại: không được gì, toàn quân ta −1 nhuệ khí. Tỉ lệ không hiện trên thẻ. Tướng đang cầm quân làm lệnh dễ thành hơn: mỗi điểm Thống suất +1% cho lựa chọn 1, mỗi điểm Võ lực +1% cho lựa chọn 2, tối đa +20%. Lệnh do người chơi chọn mà thành công thì toàn quân +1 nhuệ khí. Kết quả hiện trên một cuộn chiếu viền lụa mở ra phía trên chiến trường, đóng ấn chữ Nôm (đỏ 𢧚 "nên": thành công; đen 𥖖 "vỡ": thất bại). Kết quả trận và kết quả ải thảo phạt / hầm ngục cũng dùng cuộn chiếu này; máy chọn thì chỉ báo một dòng chữ. Cuộn chiếu còn dùng cho:
+  - **Mưu sĩ hiến kế:** chân dung mưu sĩ trượt vào từ phía mình, cuộn chiếu màu phe mở ra bên cạnh ghi tên kế (cả ta lẫn địch, trận không dừng; nhiều kế thì lần lượt).
+  - **Đấu tay đôi:** cuối trận ghi "<tên tướng> THẮNG" (thách đấu ở ải, hầm ngục và tay đôi trong sự kiện).
+  - **Chiếu chỉ của ta:** tuyên chiến, nghị hòa (gia tộc và nước), phong vương chư hầu; đóng ấn đỏ 𤤰 "vua", bấm để bỏ qua.
 - Bấm "Bỏ qua tới kết quả" hoặc rút lui: máy chọn thay (ý người chơi). Cài đặt "Luôn để máy chọn quyết sách trong trận" (mặc định tắt). Máy luôn chọn cách thứ nhất (an toàn) với sức 70%.
-- Code: `BattleDecision` (`scripts/battle/battle_decision.gd`), `BattleSimulator.decision_side` / `auto_decide` / `pending_decision` / `decide` / `decide_automatically`, bảng trong `BattleScreen._show_decision`, `kingdom._play_big_battle`. Test `tests/test_m25c_decisions.gd`.
+- Code: `BattleDecision` (`scripts/battle/battle_decision.gd`), `BattleSimulator.decision_side` / `auto_decide` / `pending_decision` / `decide` / `decide_automatically`, `DecisionPanel`, `OrderCard`, `DecreeScroll` (`scripts/ui/`), `kingdom._play_big_battle`. Test `tests/test_m25c_decisions.gd`.
+
+### 51d. Hình ảnh lính trong trận (M27g) — đã làm, chờ chơi thử
+
+Chỉ để đẹp, không đổi luật trận đấu.
+- **Đẩy lùi:** khi giáp lá cà, đường giao tranh dịch dần về phía bên đang yếu hơn, theo từng đợt xô tới, xa nhất 120 px. Bên mạnh hơn tính theo quân và nhuệ khí tiền quân, cộng với bên nào mất ít lính hơn trong 4 giây gần nhất, nên thế trận có thể đổi chiều. Trận thảo phạt cũng vậy (tính theo quân còn lại, 70 px).
+- Khung hình tướng và lính rộng hơn để vũ khí không bị cắt; vũ khí của lính dài hơn.
+- Lính có bóng dưới chân, vệt chém (kiếm, đao thuẫn, sư) hoặc vệt đâm (thương, kỵ), tia lửa khi trúng đòn; súng có lửa và khói đầu nòng, tên có vệt bay và cắm lại trên đất 4 giây.
+- Lính bị hạ bay ra khỏi sân (không nằm lại, để sân trống bớt khi hai phe quá đông), bụi tung lên chỗ bị đánh và có vệt khói theo sau.
 
 ## 52. Đợt 10: Tướng địch (M26a–b, 22/12/2026)
 
@@ -2279,7 +2290,7 @@ Mục tiêu: có chư hầu ngay từ đầu giai đoạn Thiên hạ và có l�
 - Mua chuộc: 540 lương, 540 gỗ, 360 đá, 60 khoáng sản, 60 gỗ cứng, 60 ngựa. Mỗi đạo bị phá: 100 lương, 100 gỗ, 60 đá, 30 khoáng sản, 30 ngựa. Trả trấn cho chư hầu thì +15 trung thành thay cho quan hệ.
 - Ngọc tỉ là một loại sự kiện trong đồng hồ chung, không lộ ra ở kinh đô ta. Nổi loạn ±20% là nhân với khả năng sẵn có. Trấn đổi chủ thì lượt đó không tính. Phiến quân không nắm được ngọc tỉ. Quân AI thèm trấn có ngọc tỉ hơn trấn thường.
 
-### 53f. Bộ trang bị (M27f) — đã làm, đã chơi thử
+### 53f. Bộ trang bị (M27f) — đã merge (PR #108)
 Mỗi bộ 3 món, mỗi ô một món. 2 món có hiệu ứng nhỏ, 3 món thêm hiệu ứng riêng. Đồ Hiếm và Sử thi luôn thuộc một bộ thường (ngẫu nhiên khi rơi, rèn, ghép, chợ đen; người chơi chọn không có cách săn riêng). Bộ thường của tướng chỉ có 4 để dễ gom.
 
 | Bộ | 2 món | 3 món |
@@ -2299,6 +2310,19 @@ Mỗi bộ 3 món, mỗi ô một món. 2 món có hiệu ứng nhỏ, 3 món th
 - Ngọa Long chỉ cần mưu sĩ rảnh ở triều (không bị thương, không đi vắng). Không cộng quá 2 lần với Thâm mưu.
 - Hiệu ứng quân đội tính theo tướng chỉ huy trận, không tính phó tướng (trừ phần cận vệ và không tử trận).
 - Món huyền thoại "Ngọc tỷ truyền quốc" đổi tên thành Hòa thị bích để khỏi trùng sự kiện ngọc tỉ. Save cũ: đồ Hiếm, Sử thi được gán bộ theo số thứ tự món.
+
+### 53g. Ngày đêm (M27g, phần 1) — đã làm, chờ chơi thử
+Một lượt là một ngày: làm việc ban ngày, bấm Kết thúc lượt thì đêm xuống, sáng ra là lượt mới. Chỉ để đẹp, không ảnh hưởng luật chơi.
+
+- **Trong lượt**, trời đổi theo số mảnh đất còn trên tay: đủ 3 mảnh là sáng sớm, còn 2 là trưa, còn 1 là chiều, hết mảnh là hoàng hôn và nhà lên đèn. Không chạy theo đồng hồ để người chơi không bị giục. Công trình đang xây hoặc ngừng hoạt động không lên đèn.
+- **Chuyển lượt** khoảng 2 giây: đêm xuống 0,7 giây (dân về nhà), nửa đêm 0,5 giây hiện trăng sao và "Lượt 13 · Mùa Xuân" (lượt mới tính ở đây), bình minh 0,8 giây quét từ trái sang phải, gà gáy. Bấm chuột hoặc phím bất kỳ để tới sáng ngay.
+- **Sang mùa:** hoa, tuyết của mùa mới rơi cùng bình minh, không hiện thêm bảng tên mùa.
+- **Có địch hoặc cướp đánh tới:** trời dừng ở lúc tờ mờ, tù và nổi lên, đuốc áp tới từ hướng của địch, rồi vào trận.
+- Lễ thăng tước vị xảy ra trong đêm thì đợi tới sáng mới hiện.
+- Chỉ có ở bản đồ vương quốc; bản đồ thiên hạ giữ màu bình thường.
+- Cài đặt có ô "Ngày đêm" để tắt hẳn.
+
+Phần 2 (lễ hội theo mùa) chưa bàn xong.
 
 ## 54. Đợt 12: Công trình có đất diễn
 

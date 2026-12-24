@@ -5,6 +5,8 @@ extends RefCounted
 
 signal turn_started(turn: int)
 signal castle_changed
+## A decree of the ruler to nation or vassal, to show (Fanfare.decree): the line above, the word in capitals.
+signal decreed(line: String, word: String)
 
 ## The player's default main color: the kingdom's soldiers wear it in battle, the world map and
 ## the walkers show it. A new game may pick another from PLAYER_COLORS (M14h).
@@ -1887,7 +1889,10 @@ func end_turn() -> Dictionary:
 	var declared := wars.end_turn(rng, turn)
 	var clan_war_news := clan_wars.end_turn(self, turn) if not realm.active else {}
 	var hostage_news := hostages.end_turn(self)
-	var expedition_report := _advance_expedition()
+	# A rebel general bars the way: the stage waits for the player's answer (answer_challenge). One
+	# never answered is refused.
+	var challenged := expedition != null and expedition.roll_challenge(self, rng)
+	var expedition_report := {} if challenged else _advance_expedition(false, turn + 1)
 	if population_on:
 		population.end_turn(self, not deserted.is_empty())
 	_sync_unrest()
@@ -1936,6 +1941,7 @@ func end_turn() -> Dictionary:
 	report["lost_paths"] = wars.lost_paths.duplicate()
 	report["generals_healed"] = healed
 	report["expedition"] = expedition_report
+	report["challenge"] = challenged
 	report["uprising"] = uprising_news
 	report["dungeon_poured"] = poured
 	report["advisors_healed"] = advisors_healed
@@ -2021,13 +2027,11 @@ func check_expedition(general: General, advisor: Advisor, squads: Array[Army.Squ
 
 
 ## Sends the expedition: the first stage is fought at the end of this turn.
-func start_expedition(general: General, advisor: Advisor, squads: Array[Army.Squad],
-		accept_duels: bool = true) -> ExpeditionResult:
+func start_expedition(general: General, advisor: Advisor, squads: Array[Army.Squad]) -> ExpeditionResult:
 	var result := check_expedition(general, advisor, squads)
 	if result != ExpeditionResult.OK:
 		return result
 	expedition = Expedition.new()
-	expedition.accept_duels = accept_duels
 	expedition.general = general
 	expedition.advisor = advisor
 	expedition.squads.assign(squads)
@@ -2115,9 +2119,11 @@ func start_dungeon(mark: MapFinds.Mark, general: General, squads: Array[Army.Squ
 	return result
 
 
-## Fights one floor; the report also has "rewards" once the trip is over (Dungeon.run_floor).
-func run_dungeon_floor() -> Dictionary:
-	var report := dungeon.run_floor(self, rng)
+## Fights one floor, `accept` answering the challenger if one waits (Expedition.roll_challenge); the report also has "rewards" once the trip is over (Dungeon.run_floor).
+func run_dungeon_floor(accept: bool = false) -> Dictionary:
+	var report := dungeon.run_floor(self, rng, accept)
+	if report.duel.get("won", false):
+		count_stat("duels_won")
 	for record: BattleRecord in report.battles:
 		game_stats.note_battle(record, BattleRecord.ATTACKER)
 	if report.finished:
@@ -2141,12 +2147,18 @@ func leave_dungeon() -> Dictionary:
 	return trip.finish(self)
 
 
-## The end of a turn with an expedition out: one stage. Returns {} without one, else the stage
-## (Expedition.run_stage) plus "rewards" (Expedition.finish) once it is over and "cleared".
-func _advance_expedition() -> Dictionary:
+## The player's answer to the general barring the expedition's way (end_turn's "challenge"): the
+## stage is fought now. Returns it like _advance_expedition.
+func answer_challenge(accept: bool) -> Dictionary:
+	return _advance_expedition(accept, turn)
+
+
+## The end of a turn with an expedition out: one stage; `day`: the turn that begins.
+## Returns {} without one, else the stage (Expedition.run_stage) plus "rewards" (Expedition.finish) once it is over and "cleared".
+func _advance_expedition(accept: bool, day: int) -> Dictionary:
 	if expedition == null:
 		return {}
-	var result := expedition.run_stage(self, rng)
+	var result := expedition.run_stage(self, rng, accept)
 	# A general who lost a duel (M16e) has already left the expedition.
 	var general: General = result.get("fallen", expedition.general)
 	_count_expedition_battles(result, general)
@@ -2161,7 +2173,7 @@ func _advance_expedition() -> Dictionary:
 		result["cleared"] = not expedition.failed
 		if not expedition.failed:
 			count_stat("expeditions_cleared")
-			uprising.clear(board, turn + 1)
+			uprising.clear(board, day)
 			_thank_for_expedition()
 			result["relation"] = EXPEDITION_RELATION
 		result["general_name"] = general.name if general != null else ""
