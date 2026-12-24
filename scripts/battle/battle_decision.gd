@@ -5,7 +5,9 @@ extends RefCounted
 ## "always let the machine choose" setting takes the SAFE answer at AUTO_POWER. A situation whose
 ## condition is met shows up only with APPEAR_CHANCE (rolled once); an answer works with its
 ## SUCCESS chance (not shown to the player), the risky one is RISKY_POWER stronger, and a failed
-## one costs every unit of ours FAIL_MORALE. Numbers only; BattleSimulator detects the situations
+## one costs every unit of ours FAIL_MORALE. The general in the field makes an answer likelier to work
+## (nerve): Thống suất the safe one, Võ lực the risky one; an order of the player's own that works
+## also lifts everyone by CHEER_MORALE. Numbers only; BattleSimulator detects the situations
 ## and applies the answers.
 
 const FRONT_SHAKEN := &"front_shaken"
@@ -23,6 +25,9 @@ const APPEAR_CHANCE := 0.5
 const SUCCESS: Array[float] = [0.85, 0.6]
 const RISKY_POWER := 4.0 / 3.0
 const FAIL_MORALE := 1.0
+const CHEER_MORALE := 1.0
+const NERVE_PER_POINT := 0.01
+const MAX_NERVE := 0.2
 
 ## The front line's condition (Unit morale / soldiers share) at which it counts as shaken.
 const SHAKEN_SHARE := 0.4
@@ -62,6 +67,14 @@ static func choice_name(situation: StringName, choice: int) -> String:
 	return CHOICES[situation][choice]
 
 
+## Added to the success chance by the general still in the field.
+static func nerve(side: BattleSide, choice: int) -> float:
+	var general := side.general_officer
+	if general == null or side.general_fallen:
+		return 0.0
+	return minf(MAX_NERVE, NERVE_PER_POINT * (general.total_might() if choice == 1 else general.total_command()))
+
+
 ## The strength of an answer chosen by the player (the risky one is stronger).
 static func power_of(choice: int) -> float:
 	return RISKY_POWER if choice == 1 else 1.0
@@ -79,7 +92,7 @@ static func describe(situation: StringName, choice: int, power: float = -1.0) ->
 		[FLANKED, 0]:
 			return "Hàng sau +%d%% phòng thủ trong %d giây." % [roundi(WALL_DEFENSE * power * 100), roundi(WALL_TIME)]
 		[FLANKED, 1]:
-			return "Mọi đơn vị bắn xa của ta dồn tên vào kỵ binh địch phía sau (càng nhiều cung nỏ càng mạnh)."
+			return "Dồn tên vào kỵ binh địch phía sau, càng nhiều cung nỏ càng mạnh."
 		[ENEMY_BREAKING, 0]:
 			return "Toàn quân +%d%% sức công trong %d giây." % [roundi(PURSUE_ATTACK * power * 100), roundi(EFFECT_TIME)]
 		[ENEMY_BREAKING, 1]:

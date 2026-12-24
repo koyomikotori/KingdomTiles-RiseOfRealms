@@ -15,7 +15,7 @@ import random
 
 from PIL import Image
 
-from pixel import CLEAR, P, Canvas, hex_color, speckle_area
+from pixel import CLEAR, P, Canvas, RoomyCanvas, hex_color, speckle_area
 
 STATES = ["stand", "walk", "attack", "fall", "cheer"]
 FRAMES = 2
@@ -23,6 +23,10 @@ FRAMES = 2
 UNIT_STATES = STATES + ["charge"]
 UNIT_FRAMES = 4
 ATTACK_FRAMES = 4
+# Empty (columns on each side, rows above) in every frame, for weapons, plumes and outlines (RoomyCanvas);
+# GameArt.SOLDIER_ROOM / ADVISOR_ROOM.
+SOLDIER_ROOM = (6, 6)
+ADVISOR_ROOM = (4, 5)
 
 # Marker colors for clothing while drawing; split into the team sheet afterwards.
 TEAM = hex_color("ff00ff")
@@ -229,45 +233,46 @@ def weapon(c: Canvas, pose: Pose, kind: str) -> None:
         hand(c, 4, 6 - lift)
         hand(c, 11, 5 - lift)
         return
-    # Weapons stay one pixel inside the frame so their outline (and tips) are never cut off.
+    # Weapons may reach past the 16×16 body drawing, as far as SOLDIER_ROOM (less a pixel of outline).
     if kind == "sword":
         if state == "attack" and frame == 0:
-            c.vline(8, 1, 4, C["steel"])
-            c.px(8, 5, C["hilt"])
-            hand(c, 8, 6)
+            c.vline(3, -2, 3, C["steel"])  # raised behind the shoulder, clear of the face
+            c.hline(2, 4, 4, C["hilt"])
+            hand(c, 3, 5)
         elif state == "attack" and frame == 1:  # coming down, the blade level at the face
             # Only level or upright blades: a diagonal this small is a staircase that looks bent.
-            c.hline(11, 14, 6, C["steel"])
+            c.hline(11, 16, 6, C["steel"])
             c.px(10, 6, C["hilt"])
             hand(c, 9, 6)
         elif state == "attack" and frame == 2:
-            c.hline(11, 14, 9, C["steel"])
-            c.px(10, 9, C["hilt"])
+            c.hline(11, 17, 9, C["steel"])
+            c.vline(10, 8, 10, C["hilt"])
             hand(c, 9, 9)
         elif state == "attack":  # follow-through, blade low
-            c.hline(11, 14, 12, C["steel"])
+            c.hline(11, 16, 12, C["steel"])
             c.px(10, 12, C["hilt"])
             hand(c, 9, 12)
         elif state == "cheer":
-            c.vline(10, 1, 2, C["steel"])
-            c.px(10, 3, C["hilt"])
-            hand(c, 10, 4)
+            c.vline(11, -3, 2, C["steel"])
+            c.hline(10, 12, 3, C["hilt"])
+            hand(c, 11, 4)
         else:
-            c.vline(11, 4 - lift, 8 - lift, C["steel"])
+            c.vline(11, 2 - lift, 8 - lift, C["steel"])
             c.hline(10, 12, 9 - lift, C["hilt"])
             hand(c, 11, 10 - lift)
     elif kind in ("spear", "pike"):
         # The royal pike has a red tassel under its blade.
         if state == "attack":  # pulled back, then a long thrust
-            x0 = (1, 2, 4, 3)[frame]
-            c.hline(x0, x0 + 8, 9, C["shaft"])
+            x0 = (-3, 0, 5, 3)[frame]
+            c.hline(x0 - 2, x0 + 8, 9, C["shaft"])
             c.hline(x0 + 9, x0 + 10, 9, C["steel"])
             c.px(x0 + 9, 8, C["steel"])
             if kind == "pike":
                 c.px(x0 + 8, 10, C["tassel"])
-            hand(c, x0 + 6, 10)
+            hand(c, min(11, x0 + 7), 10)
+            hand(c, max(5, x0 + 2), 10)
         else:
-            top = 1 if state == "cheer" else 2 - lift
+            top = -3 if state == "cheer" else -2 - lift
             c.vline(11, top + 2, 14 - lift - (2 if state == "cheer" else 0), C["shaft"])
             c.vline(11, top, top + 1, C["steel"])
             if kind == "pike":
@@ -285,13 +290,13 @@ def weapon(c: Canvas, pose: Pose, kind: str) -> None:
         c.px(sx + 1, sy + 2, C["iron_light"])
         c.px(sx + 1, sy + 3, C["gold_dark"])
         if state == "attack" and frame in (0, 1):
-            c.vline(7, 1, 4, C["steel"])
-            c.px(6, 1, C["steel"])
-            c.px(7, 5, C["hilt"])
-            hand(c, 7, 6)
+            c.vline(3, -1, 3, C["steel"])  # the dao raised behind the shoulder
+            c.vline(2, -1, 1, C["steel"])
+            c.px(3, 4, C["hilt"])
+            hand(c, 3, 5)
         elif state == "attack" and frame == 2:
-            c.hline(12, 14, 4, C["steel"])
-            c.px(14, 3, C["steel"])
+            c.hline(12, 17, 4, C["steel"])
+            c.hline(15, 17, 3, C["steel"])
             c.px(11, 5, C["hilt"])
             hand(c, 10, 6)
         elif state == "attack":  # the dao swung down past the shield
@@ -301,9 +306,9 @@ def weapon(c: Canvas, pose: Pose, kind: str) -> None:
             c.px(11, 5, C["hilt"])
             hand(c, 10, 5)
         elif state == "cheer":
-            c.vline(5, 1, 3, C["steel"])
-            c.px(4, 1, C["steel"])
-            hand(c, 5, 4)
+            c.vline(4, -2, 3, C["steel"])
+            c.vline(3, -2, 0, C["steel"])
+            hand(c, 4, 4)
         else:
             c.vline(4, 8 - lift, 11 - lift, C["steel"])
             c.px(3, 11 - lift, C["steel"])
@@ -341,18 +346,19 @@ def weapon(c: Canvas, pose: Pose, kind: str) -> None:
     elif kind == "musket":
         if state == "attack":  # aimed: long barrel forward, a flash on the second frame
             c.hline(6, 10, 8, C["shaft"])
-            c.hline(11, 13, 8, C["iron_dark"])
+            c.hline(11, 16, 8, C["iron_dark"])
             hand(c, 8, 9)
             hand(c, 11, 9)
             if frame == 1:
-                c.px(14, 8, C["gold_light"])
-                c.px(14, 7, C["gold"])
+                c.hline(17, 19, 8, C["gold_light"])
+                c.px(17, 7, C["gold"])
+                c.px(17, 9, C["gold"])
             elif frame == 2:  # smoke drifting off the muzzle
-                c.px(14, 7, C["feather_dark"])
-                c.px(13, 6, C["feather"])
-                c.px(14, 5, C["feather_dark"])
+                c.px(17, 7, C["feather_dark"])
+                c.px(16, 6, C["feather"])
+                c.px(17, 5, C["feather_dark"])
             elif frame == 3:  # ramming the next shot: the muzzle up
-                c.px(12, 7, C["iron_dark"])
+                c.px(15, 7, C["iron_dark"])
         elif state == "cheer":
             c.vline(11, 1, 6, C["shaft"])
             c.vline(11, 1, 2, C["iron_dark"])
@@ -418,8 +424,9 @@ def weapon(c: Canvas, pose: Pose, kind: str) -> None:
             hand(c, 11, 8 - lift - (2 if state == "cheer" else 0))
     elif kind == "club":
         if state == "attack" and frame == 0:
-            c.rect(6, 1, 2, 3, C["club"])
-            hand(c, 7, 5)
+            c.rect(2, -1, 2, 4, C["club"])
+            c.px(3, 3, C["club"])
+            hand(c, 3, 4)
         elif state == "attack" and frame == 1:
             c.rect(10, 2, 2, 2, C["club"])
             c.px(9, 4, C["club"])
@@ -429,8 +436,8 @@ def weapon(c: Canvas, pose: Pose, kind: str) -> None:
             c.hline(13, 14, 11, C["club"])
             hand(c, 10, 11)
         elif state == "attack":
-            c.hline(11, 14, 10, C["club"])
-            c.hline(13, 14, 9, C["club"])
+            c.hline(11, 16, 10, C["club"])
+            c.hline(14, 16, 9, C["club"])
             hand(c, 10, 10)
         elif state == "cheer":
             c.rect(10, 1, 2, 2, C["club"])
@@ -476,12 +483,12 @@ def split_layers(full: Canvas) -> tuple:
 
 def soldier_frame(spec: dict, state: str, frame: int) -> tuple:
     pose = Pose(state, frame)
-    c = Canvas(16, 16)
+    c = RoomyCanvas(16, 16, *SOLDIER_ROOM)
     legs(c, pose)
     torso(c, pose, spec.get("rags", False), spec.get("gear", ""))
     head(c, pose, spec["hat"])
     weapon(c, pose, spec["weapon"])
-    return split_team(c)
+    return split_team(c.framed())
 
 
 def cavalry_frame(state: str, frame: int, variant: str = "guard", weapon: str = "lance") -> tuple:
@@ -493,7 +500,7 @@ def cavalry_frame(state: str, frame: int, variant: str = "guard", weapon: str = 
     gold-rimmed helmet with a tall plume, gold trim on the saddle cloth).
     weapon "bow" (horse archers, M16f): a recurve bow instead of the lance and a quiver at the
     rider's back."""
-    c = Canvas(24, 22)
+    c = RoomyCanvas(24, 22, *SOLDIER_ROOM)
     # M21a: attack frames 0–1 lance raised, 2 the blow with the horse rearing, 3 lance forward; a
     # charge gallops with the lance forward.
     charge = state == "charge"
@@ -573,11 +580,11 @@ def cavalry_frame(state: str, frame: int, variant: str = "guard", weapon: str = 
             c.vline(12, top - 8, top - 6, C["plume"])
     if weapon == "bow":
         _rider_bow(c, state, frame, top)
-        return split_team(c)
+        return split_team(c.framed())
     # Lance with a pennant.
     if state == "attack" and frame >= 2:
-        c.hline(12, 21, top + 2, C["shaft"])
-        c.hline(22, 23, top + 2, C["steel"])
+        c.hline(6, 24, top + 2, C["shaft"])
+        c.hline(25, 27, top + 2, C["steel"])
         if variant != "light":
             c.rect(18, top, 3, 2, TEAM)
         c.px(13, top + 3, C["skin"])
@@ -589,7 +596,7 @@ def cavalry_frame(state: str, frame: int, variant: str = "guard", weapon: str = 
     elif state == "fall":
         c.hline(1, 8, top + 1, C["shaft"])
     else:
-        lance_top = max(0, top - 4 - (2 if state == "cheer" else 0))
+        lance_top = top - 6 - (2 if state == "cheer" else 0)
         c.vline(14, lance_top + 2, 15, C["shaft"])
         c.vline(14, lance_top, lance_top + 1, C["steel"])
         flutter = frame
@@ -597,7 +604,7 @@ def cavalry_frame(state: str, frame: int, variant: str = "guard", weapon: str = 
             c.rect(15, lance_top + 2, 3 + flutter, 2, TEAM)
             c.px(17 + flutter, lance_top + 2, TEAM_DARK)
         c.px(13, top + 3, C["skin"])
-    return split_team(c)
+    return split_team(c.framed())
 
 
 def _rider_bow(c: Canvas, state: str, frame: int, top: int) -> None:
@@ -642,7 +649,7 @@ def artillery_frame(state: str, frame: int, barrel: str, length: int, thick: int
     torso(gunner, pose, False, "")
     head(gunner, pose, "helmet")
     weapon(gunner, pose, "")
-    c = Canvas(24, 16)
+    c = RoomyCanvas(24, 16, *SOLDIER_ROOM)
     c.paste(gunner, 0, 0)
     # Attack (M21a): 0 the flash, 1–2 the recoil (smoke on 2), 3 rolled back into place.
     recoil = 1 if state == "attack" and frame in (1, 2) else 0
@@ -660,14 +667,14 @@ def artillery_frame(state: str, frame: int, barrel: str, length: int, thick: int
     c.hline(x0, x0 + length - 1, y, C["iron_light"] if barrel == "iron_dark" else C["gold"])
     c.vline(x0 + length, y - 1, y + thick - 1, C[barrel])
     if state == "attack" and frame == 0:
-        mx = min(22, x0 + length + 1)
+        mx = x0 + length + 1
         c.vline(mx, y - 1, y + thick, C["gold_light"])
         c.px(mx, y + thick // 2, C["gold"])
     elif state == "attack" and frame == 2:
-        mx = min(22, x0 + length + 1)
+        mx = x0 + length + 1
         c.px(mx, y - 1, C["feather_dark"])
         c.px(mx - 1, y - 2, C["feather"])
-    return split_team(c)
+    return split_team(c.framed())
 
 
 # Officers (M16g): 3 looks by stars (OFFICER_TIERS: 1–2★, 3–4★, 5–6★) and OFFICER_FRAMES frames per
@@ -767,7 +774,7 @@ def advisor_frame(state: str, frame: int, female: bool = False, tier: int = 3) -
     color and a white feather fan they raise to cast a stratagem. Tier 1 (1–2★): a plain robe and a
     soft cap. Tier 2 (3–4★): a silver hem and the winged official's cap. Tier 3 (5–6★): a gold hem,
     gold embroidery down the robe, a gold cap ornament and a gold-handled fan."""
-    c = Canvas(20, 24)
+    c = RoomyCanvas(20, 24, *ADVISOR_ROOM)
     sway = (0, 1, 1, 0)[frame] if state == "walk" else 0
     bob = (0, 0, 1, 0)[frame] if state == "cheer" else 0
     # Robe.
@@ -833,10 +840,9 @@ def advisor_frame(state: str, frame: int, female: bool = False, tier: int = 3) -
         wave = (0, 0, 1, 0)[frame] if state == "stand" else 0
         (fx, fy), stick = (14, 9 - wave), ("v", 15, 13 - wave, 15)
     if stick[0] == "v":
-        c.vline(stick[1], max(0, stick[2]), stick[3], handle)
+        c.vline(stick[1], stick[2], stick[3], handle)
     else:
         c.hline(stick[1], stick[2], stick[3], handle)
-    fy = max(0, fy)
     c.rect(fx, fy, 4, 4, C["feather"])
     c.px(fx + 3, fy, CLEAR)
     c.px(fx, fy + 3, C["feather_dark"])
@@ -844,16 +850,17 @@ def advisor_frame(state: str, frame: int, female: bool = False, tier: int = 3) -
     c.px(fx + 1, fy + 1, C["feather_dark"])
     if tier == 3:
         c.px(fx, fy, C["gold"])
-    return split_layers(c)
+    return split_layers(c.framed())
 
 
-def sheet(draw_frame, width: int, height: int, frames: int = FRAMES) -> tuple:
+def sheet(draw_frame, frames: int = FRAMES) -> tuple:
     """All states and frames of one sprite, one sheet per layer (base, team, and for officers hair
     and accent). Officers have OFFICER_FRAMES frames per state (M16g), everyone else FRAMES."""
     layers = None
     for row, state in enumerate(STATES):
         for frame in range(frames):
             parts = draw_frame(state, frame)
+            width, height = parts[0].width, parts[0].height
             if layers is None:
                 layers = [Canvas(width * frames, height * len(STATES)) for _ in parts]
             for layer, part in zip(layers, parts):
@@ -861,7 +868,7 @@ def sheet(draw_frame, width: int, height: int, frames: int = FRAMES) -> tuple:
     return tuple(layers)
 
 
-def unit_sheet(draw_frame, width: int, height: int) -> tuple:
+def unit_sheet(draw_frame) -> tuple:
     """A soldier's sheet (M21a): UNIT_FRAMES columns, UNIT_STATES rows. The attack draws its
     ATTACK_FRAMES frames; every other state draws its 2 frames and shows each twice."""
     layers = None
@@ -869,6 +876,7 @@ def unit_sheet(draw_frame, width: int, height: int) -> tuple:
         for column in range(UNIT_FRAMES):
             frame = column if state == "attack" else column // 2
             parts = draw_frame(state, frame)
+            width, height = parts[0].width, parts[0].height
             if layers is None:
                 layers = [Canvas(width * UNIT_FRAMES, height * len(UNIT_STATES)) for _ in parts]
             for layer, part in zip(layers, parts):
@@ -1027,23 +1035,23 @@ def strip(draw, frames: int) -> Canvas:
 
 def draw_all() -> None:
     for name, spec in SOLDIERS.items():
-        base, team = unit_sheet(lambda state, frame, spec=spec: soldier_frame(spec, state, frame), 16, 16)
+        base, team = unit_sheet(lambda state, frame, spec=spec: soldier_frame(spec, state, frame))
         base.save(f"units/{name}.png")
         team.save(f"units/{name}_team.png")
-    base, team = unit_sheet(cavalry_frame, 24, 22)
+    base, team = unit_sheet(cavalry_frame)
     base.save("units/general_guard.png")
     team.save("units/general_guard_team.png")
     for name, variant in CAVALRY.items():
-        save_sheet(name, unit_sheet(lambda s, f, v=variant: cavalry_frame(s, f, v), 24, 22))
+        save_sheet(name, unit_sheet(lambda s, f, v=variant: cavalry_frame(s, f, v)))
     for name, variant in HORSE_ARCHERS.items():
-        save_sheet(name, unit_sheet(lambda s, f, v=variant: cavalry_frame(s, f, v, "bow"), 24, 22))
+        save_sheet(name, unit_sheet(lambda s, f, v=variant: cavalry_frame(s, f, v, "bow")))
     for name, spec in ARTILLERY.items():
-        save_sheet(name, unit_sheet(lambda s, f, sp=spec: artillery_frame(s, f, *sp), 24, 16))
+        save_sheet(name, unit_sheet(lambda s, f, sp=spec: artillery_frame(s, f, *sp)))
     # Strategists: advisor_<m|f>_t<tier> (GameArt.officer_sprite); generals are in general_art.py.
     for gender, female in (("m", False), ("f", True)):
         for tier in OFFICER_TIERS:
             save_sheet(f"advisor_{gender}_t{tier}", sheet(lambda s, f, fe=female, ti=tier: advisor_frame(s, f, fe, ti),
-                                                          20, 24, OFFICER_FRAMES))
+                                                          OFFICER_FRAMES))
     mountains().save("battle/mountains.png")
     cloud().save("battle/cloud.png")
     battle_ground().save("battle/ground.png")

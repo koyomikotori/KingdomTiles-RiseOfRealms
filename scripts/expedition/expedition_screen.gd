@@ -6,6 +6,8 @@ extends Control
 signal closed
 ## A dungeon floor is won and there is one below (M23c): the player goes on, or home with the loot.
 signal dungeon_choice(deeper: bool)
+## The player answered the general who bars the way (open_challenge); the screen is gone.
+signal challenge_answered(accept: bool)
 
 const SPEEDS: Array[float] = [1.0, 2.0, 4.0]
 const STATS_COLUMNS: Array[String] = ["Đơn vị", "Còn", "Lính", "Mất", "Hạ"]
@@ -18,6 +20,8 @@ var _report: Dictionary
 var _speed_buttons: Array[Button] = []
 var _skip_button: Button
 var _stats_shown := false
+## Waiting for the challenger or their answer (open_challenge).
+var _challenge := false
 ## The leading counselor (KingdomState.counselor), who comments on the stage (M16i).
 var counselor := Counselor.LINH_NHI
 
@@ -25,38 +29,13 @@ var counselor := Counselor.LINH_NHI
 ## `report`: the stage (Expedition.run_stage, plus "rewards" when it was the last one).
 func open(report: Dictionary, stages: int) -> void:
 	_report = report
-	theme = BattleScreen._dark_theme()
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	var background := ColorRect.new()
-	background.color = BattleScreen.BACKGROUND_COLOR
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(background)
-	var layout := VBoxContainer.new()
-	layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layout.add_theme_constant_override("separation", 0)
-	add_child(layout)
-	var dungeon: bool = report.get("dungeon", false)
-	var stage_text := "%s %d/%d" % ["Tầng" if dungeon else "Ải", report.stage + 1, stages]
-	var title := Label.new()
-	title.text = "%s — %s" % ["Hầm ngục" if dungeon else "Thảo phạt quân nổi loạn", stage_text]
-	title.add_theme_font_size_override("font_size", 20)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var header := HBoxContainer.new()
-	header.add_child(title)
-	# No sky and no open ground down in a dungeon.
-	if not report.battles.is_empty() and not dungeon:
-		header.add_child(BattleScreen.field_row(report.battles[0], 20))
-	layout.add_child(_margin(header, 8))
-	_view = ExpeditionView.new()
-	_view.dungeon = dungeon
-	_view.depth = report.stage / maxf(1.0, stages - 1)
-	_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var battles: Array[BattleRecord] = []
 	battles.assign(report.battles)
-	_view.setup(battles, stage_text)
+	var dungeon: bool = report.get("dungeon", false)
+	# No sky and no open ground down in a dungeon.
+	var layout := _build(dungeon, report.stage, stages, battles[0] if not battles.is_empty() and not dungeon else null)
+	_view.setup(battles, _stage_text(dungeon, report.stage, stages))
 	_view.finished.connect(_show_stats)
-	layout.add_child(_view)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	for i in SPEEDS.size():
@@ -71,7 +50,58 @@ func open(report: Dictionary, stages: int) -> void:
 	row.add_child(_skip_button)
 	layout.add_child(_margin(row, 8))
 	_select_speed(mini(GameSettings.battle_speed(), SPEEDS.size() - 1), false)
+
+
+## A general bars the way of `trip` (Expedition.challenger): the team on the march meets them, then
+## a DuelWindow asks. A click or a key hurries the march.
+func open_challenge(state: KingdomState, trip: Expedition) -> void:
+	_challenge = true
+	var dungeon := trip is Dungeon
+	_build(dungeon, trip.stage, trip.stages, null)
+	_view.setup_standoff(trip.standoff(state), _stage_text(dungeon, trip.stage, trip.stages))
+	_view.met.connect(func() -> void:
+		var window := DuelWindow.new()
+		add_child(window)
+		window.open(trip.general, trip.challenger, not dungeon)
+		window.answered.connect(func(accept: bool) -> void:
+			challenge_answered.emit(accept)
+			queue_free())
+		Sfx.play(&"horn"))
+
+
+static func _stage_text(dungeon: bool, stage: int, stages: int) -> String:
+	return "%s %d/%d" % ["Tầng" if dungeon else "Ải", stage + 1, stages]
+
+
+## The background, the title bar (with `field`'s terrain and weather) and the view; the caller fills the view.
+func _build(dungeon: bool, stage: int, stages: int, field: BattleRecord) -> VBoxContainer:
+	theme = BattleScreen._dark_theme()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var background := ColorRect.new()
+	background.color = BattleScreen.BACKGROUND_COLOR
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(background)
+	var layout := VBoxContainer.new()
+	layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layout.add_theme_constant_override("separation", 0)
+	add_child(layout)
+	var title := Label.new()
+	title.text = "%s — %s" % ["Hầm ngục" if dungeon else "Thảo phạt quân nổi loạn", _stage_text(dungeon, stage, stages)]
+	title.add_theme_font_size_override("font_size", 20)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var header := HBoxContainer.new()
+	header.add_child(title)
+	if field != null:
+		header.add_child(BattleScreen.field_row(field, 20))
+	layout.add_child(_margin(header, 8))
+	_view = ExpeditionView.new()
+	_view.dungeon = dungeon
+	_view.depth = stage / maxf(1.0, stages - 1)
+	_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_child(_view)
 	Sfx.music(&"expedition")
+	return layout
 
 
 ## `remember`: keep it for the next battle (GameSettings, M18g).
@@ -85,13 +115,20 @@ func _select_speed(index: int, remember := true) -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.pressed and not event.echo and event.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER]:
-		if _stats_shown:
+		if _challenge:
+			_view.skip()
+		elif _stats_shown:
 			# In a dungeon the player has to choose.
 			if not _has_choice():
 				_close()
 		else:
 			_view.skip()
 	get_viewport().set_input_as_handled()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if _challenge and event is InputEventMouseButton and event.pressed:
+		_view.skip()
 
 
 ## The stage's statistics on paper over the replay: battles, the team's units, rewards.
@@ -209,16 +246,34 @@ func _reward_view(rewards: Dictionary, title: String = "Phần thưởng") -> Re
 static func dungeon_lines(report: Dictionary) -> Array[String]:
 	var lines: Array[String] = []
 	var battles: Array = report.battles
-	var won := battles.filter(func(record: BattleRecord) -> bool: return record.winner == BattleRecord.ATTACKER).size()
+	var duel: Dictionary = report.get("duel", {})
+	var waves := battles.slice(duel.get("index", -1) + 1)
+	var won := waves.filter(func(record: BattleRecord) -> bool: return record.winner == BattleRecord.ATTACKER).size()
 	lines.append("Thắng %d/%d đợt." % [won, report.waves])
+	lines.append_array(duel_lines(duel))
 	if report.boss != "":
 		lines.append("Thủ lĩnh %s%s." % [report.boss, " đã gục" if report.won else " vẫn còn đó"])
 	if report.get("healed", 0) > 0:
 		lines.append("Nghỉ chân: %d lính trở lại hàng ngũ." % report.healed)
 	if not report.won:
-		lines.append("Cả đội bỏ đồ lại chạy ra ngoài." if won < battles.size() else "Không còn đội nào để đi tiếp.")
+		lines.append("Cả đội bỏ đồ lại chạy ra ngoài." if won < waves.size() else "Không còn đội nào để đi tiếp.")
 	if report.general_fate == &"wounded":
 		lines.append("Tướng dẫn đội bị thương.")
+	return lines
+
+
+## What became of the challenge ([] without one).
+static func duel_lines(duel: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	if duel.is_empty():
+		return lines
+	if not duel.accepted:
+		lines.append("%s ra thách đấu, ta không nhận lời." % duel.rebel)
+	elif duel.won:
+		lines.append("%s thách đấu và tử trận dưới tay tướng ta%s." % [duel.rebel,
+				", để lại %s (%s)" % [duel.loot.display_name, duel.loot.rarity_text()] if duel.loot != null else ""])
+	else:
+		lines.append("%s thách đấu và %s tướng ta." % [duel.rebel, "chém chết" if duel.fate == &"dead" else "đánh bị thương"])
 	return lines
 
 
@@ -241,15 +296,7 @@ static func summary_lines(report: Dictionary, with_rewards: bool = true) -> Arra
 		changes.append("quân nổi loạn %+d" % report.rebel_morale)
 	if not changes.is_empty():
 		lines.append("Nhuệ khí tối đa trong ải này: %s." % ", ".join(changes))
-	if not duel.is_empty():
-		if not duel.accepted:
-			lines.append("Tướng nổi loạn %s ra thách đấu, ta không nhận lời." % duel.rebel)
-		elif duel.won:
-			lines.append("Tướng nổi loạn %s thách đấu và tử trận dưới tay tướng ta. Ải sau quân nổi loạn %+d nhuệ khí tối đa."
-					% [duel.rebel, -Expedition.DUEL_MORALE])
-		else:
-			lines.append("Tướng nổi loạn %s thách đấu và chém chết tướng ta. Ải sau quân ta %+d nhuệ khí tối đa."
-					% [duel.rebel, -Expedition.DUEL_MORALE])
+	lines.append_array(duel_lines(duel))
 	if report.get("boss", "") != "":
 		lines.append("Tướng nổi loạn %s xuất hiện cuối ải%s." % [report.boss,
 				" và bị bắt sống, giải về ngục" if report.get("captured", "") != "" else " và đã bị đánh bại" if report.won else ""])

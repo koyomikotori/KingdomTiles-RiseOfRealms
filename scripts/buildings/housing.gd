@@ -21,6 +21,15 @@ static func count_houses(board: BoardData) -> int:
 	return count
 
 
+## The biggest kind of house standing (one being upgraded counts); HOUSE when nothing is merged.
+static func biggest(board: BoardData) -> StringName:
+	var best := HOUSE
+	for cell in board.get_all_cells():
+		if CELLS.get(cell.building_id, 0) > CELLS[best] and (cell.building_turns == 0 or cell.building_upgrading):
+			best = cell.building_id
+	return best
+
+
 ## People the houses have room for; new foundations have none yet, one being upgraded keeps its own.
 static func room(board: BoardData, buildings: Dictionary[StringName, BuildingData]) -> int:
 	var total := 0

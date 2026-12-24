@@ -45,15 +45,19 @@ func test_small_battles_never_stop() -> void:
 	check(simulator.finished, "No decision side: runs to the end")
 
 
-func test_a_shaken_front_stops_the_battle() -> void:
+func test_a_shaken_front_asks_while_the_battle_goes_on() -> void:
 	var simulator := _battle()
 	_run_to_decision(simulator)
 	check_eq(simulator.pending_decision, BattleDecision.FRONT_SHAKEN, "The front wavers first")
 	var time := simulator.time
-	simulator.step()
-	check(is_equal_approx(simulator.time, time), "No step while waiting")
+	var playback := BattlePlayback.new(simulator)
+	check(is_equal_approx(playback.pace(), BattlePlayback.DECISION_PACE), "Slowly")
+	playback.advance(1.0)
+	check(simulator.time > time and simulator.time < time + 1.0, "It goes on")
+	check_eq(simulator.pending_decision, BattleDecision.FRONT_SHAKEN, "Still waiting for the answer")
 	simulator.decide(0)
 	check_eq(simulator.pending_decision, &"", "Answered")
+	check(is_equal_approx(playback.pace(), 1.0), "Full speed again")
 	var front: BattleSide.Unit = simulator.record.sides[0].units[0]
 	check(front.hold_until > simulator.time, "Tử thủ holds the front's morale")
 	var decided := simulator.record.events.filter(func(e: Dictionary) -> bool: return e.type == &"decision")

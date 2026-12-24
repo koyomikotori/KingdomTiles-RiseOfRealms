@@ -106,7 +106,8 @@ var _moved: Array[bool] = [false, false]
 ## and whether the machine answers for it (a skipped battle, or the setting).
 var decision_side := BattleRecord.NO_SIDE
 var auto_decide := false
-## The situation waiting for the player's answer (&"" = none); no step runs meanwhile.
+## The situation waiting for the player's answer (&"" = none); the battle goes on meanwhile
+## (BattlePlayback slows it).
 var pending_decision := &""
 ## Situations rolled (shown or not) and how many were shown; tests set the chances.
 var _decisions_seen: Array[StringName] = []
@@ -170,7 +171,7 @@ static func simulate(attacker: BattleSide, defender: BattleSide, seed_value: int
 
 ## Advances the battle by one TICK.
 func step() -> void:
-	if finished or pending_decision != &"":
+	if finished:
 		return
 	_hits = [[], []]
 	_charges = []
@@ -547,6 +548,11 @@ func decide(choice: int) -> void:
 ## The machine answers the pending situation and every later one (skipping the battle).
 func decide_automatically() -> void:
 	auto_decide = true
+	decide_by_machine()
+
+
+## The machine answers the pending situation only (the player let the time run out).
+func decide_by_machine() -> void:
 	if pending_decision != &"":
 		var situation := pending_decision
 		pending_decision = &""
@@ -556,7 +562,7 @@ func decide_automatically() -> void:
 func _apply_decision(s: int, situation: StringName, choice: int, power: float, auto: bool) -> void:
 	var ours := _sides[s]
 	var enemy := _sides[1 - s]
-	var success := _decision_rng.randf() < success_chances[choice]
+	var success := _decision_rng.randf() < success_chances[choice] + BattleDecision.nerve(ours, choice)
 	record.events.append({"time": time, "type": &"decision", "side": s, "unit": -1,
 			"situation": situation, "choice": choice, "auto": auto, "success": success})
 	if not success:
@@ -565,6 +571,10 @@ func _apply_decision(s: int, situation: StringName, choice: int, power: float, a
 			if unit.is_active() and not unit.is_steadfast():
 				unit.morale = maxf(MIN_START_MORALE, unit.morale - BattleDecision.FAIL_MORALE)
 		return
+	if not auto:
+		for unit in ours.units:
+			if unit.is_active():
+				unit.morale += BattleDecision.CHEER_MORALE
 	match [situation, choice]:
 		[BattleDecision.FRONT_SHAKEN, 0]:
 			var front := ours.front_row()

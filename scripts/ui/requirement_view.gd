@@ -94,12 +94,7 @@ func units(caption: String, list: Array[UnitData]) -> void:
 		chip.add_theme_constant_override("separation", 2)
 		var icon := _icon(&"")
 		icon.custom_minimum_size = Vector2(ICON_SIZE + 6, ICON_SIZE + 6)
-		var sheet := GameArt.unit_sheet(unit.get_sprite_id())
-		if sheet != null:
-			var atlas := AtlasTexture.new()
-			atlas.atlas = sheet
-			atlas.region = GameArt.unit_frame(sheet, &"stand", 0)
-			icon.texture = atlas
+		icon.texture = GameArt.unit_icon(unit.get_sprite_id())
 		chip.add_child(icon)
 		chip.add_child(_text(unit.display_name, TEXT_SIZE, unit.tier_color(false)))
 		row.add_child(chip)

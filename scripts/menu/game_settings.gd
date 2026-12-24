@@ -19,6 +19,7 @@ const MAX_UI_SCALE := 2.0
 static var file_path := PATH
 static var _loaded := false
 static var _map_effects := true
+static var _day_night := true
 static var _screen_shake := true
 static var _cutscenes := true
 static var _music_volume := DEFAULT_MUSIC_VOLUME
@@ -51,6 +52,12 @@ static func map_effects() -> bool:
 static func cutscenes() -> bool:
 	_load()
 	return _cutscenes
+
+
+## The light of the day on the kingdom map and the night between two turns (M27g).
+static func day_night() -> bool:
+	_load()
+	return _day_night
 
 
 ## Light shaking in battles and sparring matches (M22c).
@@ -187,6 +194,12 @@ static func set_map_effects(on: bool) -> void:
 	_store("display", "map_effects", on)
 
 
+static func set_day_night(on: bool) -> void:
+	_load()
+	_day_night = on
+	_store("display", "day_night", on)
+
+
 static func set_screen_shake(on: bool) -> void:
 	_load()
 	_screen_shake = on
@@ -254,6 +267,7 @@ static func _load() -> void:
 	var file := ConfigFile.new()
 	file.load(file_path)
 	_map_effects = bool(file.get_value("display", "map_effects", true))
+	_day_night = bool(file.get_value("display", "day_night", true))
 	_screen_shake = bool(file.get_value("display", "screen_shake", true))
 	_cutscenes = bool(file.get_value("display", "cutscenes", true))
 	_fullscreen = bool(file.get_value("display", "fullscreen", false))

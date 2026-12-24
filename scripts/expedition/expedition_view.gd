@@ -7,6 +7,8 @@ extends Control
 ## without a break. Presentation only: the battles were already fought (Expedition.run_stage).
 
 signal finished
+## The challenger stands before the team (setup_standoff).
+signal met
 
 const SPRITE_SCALE := 3.0
 ## Room each figure takes in the line: foot soldiers, riders, the mounted general.
@@ -29,7 +31,11 @@ const MAX_FIGHT_TIME := 6.0
 ## Battle seconds per replay second while fighting.
 const FIGHT_PACE := 6.0
 const AFTER_TIME := 0.9
+## After a duel, long enough to read who won.
+const DUEL_AFTER_TIME := 2.0
 const END_TIME := 1.6
+## How far (pixels) the line gives way to the stronger side.
+const MAX_PUSH := 70.0
 const FLY_TIME := 1.3
 const FLY_SPEED := Vector2(320, -560)
 const GRAVITY := 1100.0
@@ -57,14 +63,18 @@ const DUEL_GAP_MID := 2.6
 const DUEL_GAP_SWING := 1.2
 const DUEL_LUNGE_SPEED := 3.0
 
-## One phase of the replay: {"kind": &"march" | &"approach" | &"fight" | &"after" | &"end",
+## One phase of the replay ("standoff" is held until the challenge is answered): {"kind": &"march" | &"standoff" | &"approach" | &"fight" | &"after" | &"end",
 ## "battle": int, "start": float, "length": float}.
 var _phases: Array[Dictionary] = []
 var _battles: Array[BattleRecord] = []
 var _clock := 0.0
+## How far the line has been pushed toward the enemy (< 0: toward us).
+var _push := 0.0
 var _speed := 1.0
 var _scroll := 0.0
 var _done := false
+## Seconds since the standoff began: everyone keeps breathing.
+var _idle := 0.0
 var _next_clash := 0.0
 ## When each unit of each battle leaves the fight, in battle seconds: _out[b][side][i] (INF = never).
 var _out: Array = []
@@ -73,6 +83,7 @@ var dungeon := false
 ## How far down that floor is: 0 the first … 1 the last (darker, then an ember glow).
 var depth := 0.0
 var _stage_text := ""
+var _scroll_news: DecreeScroll
 ## No sounds and no banners (the main menu's backdrop, MenuBackdrop).
 var quiet := false
 
@@ -85,6 +96,8 @@ func setup(battles: Array[BattleRecord], stage_text: String) -> void:
 		var record := battles[b]
 		for kind: StringName in [&"march", &"approach", &"fight", &"after"]:
 			var length := MARCH_TIME if kind == &"march" else APPROACH_TIME if kind == &"approach" else AFTER_TIME
+			if kind == &"after" and is_duel(record):
+				length = DUEL_AFTER_TIME
 			if kind == &"fight":
 				length = clampf(record.duration / FIGHT_PACE, MIN_FIGHT_TIME, MAX_FIGHT_TIME)
 			_phases.append({"kind": kind, "battle": b, "start": at, "length": length})
@@ -93,6 +106,14 @@ func setup(battles: Array[BattleRecord], stage_text: String) -> void:
 	_phases.append({"kind": &"end", "battle": battles.size() - 1, "start": at, "length": END_TIME})
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+## A general bars the way (Expedition.standoff): the team marches, the challenger rides in, `met` is
+## emitted and both wait. Nobody fights.
+func setup_standoff(record: BattleRecord, stage_text: String) -> void:
+	setup([record], stage_text)
+	_phases = _phases.slice(0, 2)
+	_phases.append({"kind": &"standoff", "battle": 0, "start": MARCH_TIME + APPROACH_TIME, "length": 0.01})
 
 
 func set_speed(speed: float) -> void:
@@ -122,11 +143,49 @@ func _process(delta: float) -> void:
 			_next_clash = _clock + CLASH_INTERVAL
 			Sfx.play([&"clash_1", &"clash_2", &"clash_3"].pick_random(), -8.0)
 	if phase.kind == &"end" and _phase_at(before).kind != &"end" and not quiet:
-		Sfx.play(&"complete")
+		var won: bool = _battles.back().winner == BattleRecord.ATTACKER
+		Sfx.play(&"complete" if won else &"error")
+		_show_scroll(_stage_text, ("SẠCH BÓNG CƯỚP" if dungeon else "VƯỢT ẢI") if won else "THẤT BẠI",
+				&"success" if won else &"failure", 0.0)
+	if phase.kind == &"after" and _phase_at(before).kind != &"after" and is_duel(_battles[phase.battle]) and not quiet:
+		var duel := _battles[phase.battle]
+		_show_scroll("Đấu tay đôi", duel_word(duel), &"success" if duel.winner == BattleRecord.ATTACKER else &"failure",
+				(DUEL_AFTER_TIME - DecreeScroll.SEAL_AT - DecreeScroll.ROLL_TIME) / _speed)
+	_update_push(phase, delta * _speed)
 	queue_redraw()
+	if phase.kind == &"standoff":
+		_idle += delta
 	if _clock >= total_time() and not _done:
 		_done = true
+		if phase.kind == &"standoff":
+			met.emit()
+			return
 		finished.emit()
+
+
+## Takes the place of the one still open.
+func _show_scroll(title: String, word: String, seal: StringName, hold: float) -> void:
+	if is_instance_valid(_scroll_news):
+		_scroll_news.queue_free()
+	_scroll_news = DecreeScroll.new()
+	_scroll_news.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_scroll_news)
+	_scroll_news.setup(title, word, seal, hold)
+
+
+## The side with more of its soldiers left pushes the other back while they fight (BattleView does the same).
+func _update_push(phase: Dictionary, delta: float) -> void:
+	if phase.kind == &"march" or phase.kind == &"approach":
+		_push = 0.0
+	elif phase.kind == &"fight" and not is_duel(_battles[phase.battle]):
+		var record := _battles[phase.battle]
+		var time := _battle_time(phase.battle, _clock)
+		var left: Array[float] = [0.0, 0.0]
+		for side in 2:
+			for i in record.sides[side].units.size():
+				left[side] += _soldiers_at(record, side, i, time)
+		var edge := (left[BattleRecord.ATTACKER] - left[BattleRecord.DEFENDER]) / maxf(1.0, left[0] + left[1])
+		_push = move_toward(_push, clampf(edge * 1.6, -1.0, 1.0) * MAX_PUSH, SoldierFx.push_speed(_clock) * delta)
 
 
 func _phase_at(time: float) -> Dictionary:
@@ -192,7 +251,7 @@ func _draw() -> void:
 	var battle_time := _battle_time(b, _clock)
 	_draw_backdrop(record)
 	var ground := size.y * 0.78
-	var front := size.x * 0.5
+	var front := size.x * 0.5 + _push
 	# The team's slots, front first.
 	var team := record.sides[BattleRecord.ATTACKER]
 	var formation := _formation(team)
@@ -226,6 +285,11 @@ static func is_duel(record: BattleRecord) -> bool:
 		if side.units.size() != 1 or not side.units[0].is_general_guard:
 			return false
 	return true
+
+
+## Who won the duel, in capitals.
+static func duel_word(record: BattleRecord) -> String:
+	return "%s THẮNG" % record.sides[record.winner].general_name.to_upper()
 
 
 func _slot_width(unit: BattleSide.Unit) -> float:
@@ -290,13 +354,20 @@ func _draw_unit(record: BattleRecord, side: int, i: int, foot: Vector2, facing: 
 		foot += Vector2(away * FLY_SPEED.x * flown, FLY_SPEED.y * flown + 0.5 * GRAVITY * flown * flown)
 		rotation = away * SPIN * flown
 		state = &"fall"
-	var frame := GameArt.anim_frame(unit.data.get_sprite_id(), _clock * ANIM_FPS)
+	var beat := (_clock + _idle) * ANIM_FPS + i * 0.37
+	var frame := GameArt.anim_frame(unit.data.get_sprite_id(), beat)
+	if state != &"fall":
+		SoldierFx.draw_shadow(self, foot, SPRITE_SCALE * 15.0 * (2.0 if unit.is_general_guard else 1.0))
 	var color := record.sides[side].color
 	if unit.is_general_guard:
 		_draw_officer(&"general", record.sides[side], foot, facing, state, rotation)
 	else:
-		GameArt.draw_unit(self, unit.data.get_sprite_id(), foot, rotation, Vector2(facing * SPRITE_SCALE, SPRITE_SCALE),
+		var at := foot + Vector2(facing * SoldierFx.step(beat) * SPRITE_SCALE if state == &"attack" else 0.0, 0.0)
+		GameArt.draw_unit(self, unit.data.get_sprite_id(), at, rotation, Vector2(facing * SPRITE_SCALE, SPRITE_SCALE),
 				state, frame, GameArt.unit_tints(color))
+		if state == &"attack":
+			SoldierFx.draw_blow(self, SoldierFx.blow_of(unit.data), at, facing, SPRITE_SCALE, beat,
+					SoldierFx.reach_of(unit.data))
 	if state != &"fall":
 		var share := _soldiers_at(record, side, i, battle_time) / maxf(1.0, unit.start_soldiers)
 		var bar := Rect2(foot + Vector2(-BAR_SIZE.x * 0.5, 6), BAR_SIZE)
@@ -443,9 +514,7 @@ func _draw_scaled(texture: Texture2D, at: Vector2, scale: float) -> void:
 func _draw_banner(phase: Dictionary) -> void:
 	var font := get_theme_default_font()
 	var text := ""
-	if phase.kind == &"end":
-		text = "%s: %s" % [_stage_text, ("SẠCH BÓNG CƯỚP!" if dungeon else "VƯỢT ẢI!") if _battles.back().winner == BattleRecord.ATTACKER else "THẤT BẠI"]
-	elif phase.battle == 0 and phase.kind == &"march":
+	if phase.battle == 0 and phase.kind == &"march":
 		text = _stage_text
 	elif phase.kind == &"approach":
 		var record := _battles[phase.battle]

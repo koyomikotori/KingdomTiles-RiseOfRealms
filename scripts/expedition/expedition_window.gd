@@ -14,7 +14,6 @@ var _state: KingdomState
 var _general: General
 var _advisor: Advisor
 var _chosen: Array[Army.Squad] = []
-var _accept_duels := true
 var _pick_box: VBoxContainer
 var _count_label: Label
 var _send_button: Button
@@ -119,10 +118,6 @@ func _refresh_pick() -> void:
 		_pick_box.add_child(_muted("Mưu sĩ giữ chức %s: chức này tạm mất tác dụng tới khi họ về." % Advisors.POST_NAMES[_advisor.post]))
 	if _general != null and _general == _state.generals.commander:
 		_pick_box.add_child(_muted("Tổng tướng đi vắng: tướng ở nhà nhiều sao nhất tạm chỉ huy quân giữ nhà."))
-	if _general != null:
-		var duel := _check_box("Nhận lời thách đấu của tướng nổi loạn", _accept_duels)
-		duel.toggled.connect(func(on: bool) -> void: _accept_duels = on)
-		_pick_box.add_child(duel)
 	_count_label = _label("", 15, false)
 	_pick_box.add_child(_count_label)
 	var squads := GridContainer.new()
@@ -172,7 +167,7 @@ func _check_box(text: String, pressed: bool) -> CheckBox:
 
 
 func _send() -> void:
-	var result := _state.start_expedition(_general, _advisor, _chosen, _accept_duels)
+	var result := _state.start_expedition(_general, _advisor, _chosen)
 	if result != KingdomState.ExpeditionResult.OK:
 		set_status(KingdomState.describe_expedition(result), false)
 		return
@@ -187,8 +182,6 @@ func _team_text(expedition: Expedition) -> String:
 	if expedition.advisor != null:
 		parts.append("Mưu sĩ %s" % expedition.advisor.name)
 	parts.append("%d đơn vị lính" % expedition.squads.size())
-	if expedition.general != null:
-		parts.append("%s thách đấu" % ("nhận" if expedition.accept_duels else "không nhận"))
 	return "Đội thảo phạt: %s. Đã thắng %d trận." % [", ".join(parts), expedition.wins]
 
 

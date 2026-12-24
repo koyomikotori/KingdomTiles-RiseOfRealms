@@ -97,6 +97,8 @@ const TEST_FILES := [
 	"res://tests/test_m27e_events.gd",
 	"res://tests/test_m27e_hordes.gd",
 	"res://tests/test_m27f_sets.gd",
+	"res://tests/test_m27g_day.gd",
+	"res://tests/test_m27g_play.gd",
 ]
 
 

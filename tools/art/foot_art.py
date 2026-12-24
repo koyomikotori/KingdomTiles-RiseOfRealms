@@ -8,9 +8,11 @@ accent in the officer's colors; the rivals (NPC_FIGHTERS) wear their own fixed c
 
 from battle_art import (C, HAIR, HAIR_DARK, OFFICER_FRAMES, TEAM_DARK, WALK_LIFT, general_weapon, guandao_turned,
                         save_sheet, sheet, split_layers)
-from pixel import Canvas, hex_color
+from pixel import Canvas, RoomyCanvas, hex_color
 
 W, H = 32, 36
+# Room around the drawing (RoomyCanvas); GameArt.FOOT_ROOM.
+FOOT_ROOM = (12, 10)
 # Sparring rivals (M16j, Spar.RIVALS): wandering fighters with their own colors, not a side's.
 NPC_FIGHTERS = ("ronin", "mace", "fist", "heroine", "spear")
 N = {
@@ -64,20 +66,20 @@ def _weapon(c: Canvas, state: str, frame: int, top: int, weapon_type: str) -> No
     (like the mounted commander's), held upright otherwise."""
     weapon, grip = general_weapon(weapon_type, frame % 2)
     if state == "attack" and frame == 0:
-        c.paste(weapon, 8, max(0, top + 2 - grip))
+        c.paste(weapon, 8, top + 2 - grip)
         c.px(10, top + 2, C["skin"])
     elif state == "attack" and frame == 1:
-        c.paste(weapon, 13, max(0, top - 2 - grip))
+        c.paste(weapon, 13, top - 2 - grip)
         c.px(14, top - 2, C["skin"])
     elif state == "attack":
         drop = 0 if frame == 2 else 3
         turned = guandao_turned(weapon)
-        c.paste(turned, max(0, min(19 - (weapon.height - 1 - grip), W - 1 - weapon.height)), top + 3 + drop)
+        c.paste(turned, 19 - (weapon.height - 1 - grip), top + 3 + drop)
         c.px(19, top + 4 + drop, C["skin"])
     else:
         bounce = (0, 1, 1, 0)[frame] if state == "cheer" else 0
         hand_y = top + 5 - (3 + bounce if state == "cheer" else 0)
-        c.paste(weapon, 18, max(0, hand_y - grip))
+        c.paste(weapon, 18, hand_y - grip)
         c.px(19, hand_y, C["skin"])
 
 
@@ -87,17 +89,17 @@ def _pose(state: str, frame: int) -> tuple:
     return lift, state == "fall"
 
 
-def _fall(c: Canvas) -> Canvas:
+def foot_canvas() -> RoomyCanvas:
+    return RoomyCanvas(W, H, *FOOT_ROOM)
+
+
+def lie_down(c: RoomyCanvas) -> Canvas:
     """The figure tipped over backwards for the fall state, lying on the ground in the frame."""
-    fallen = Canvas(W, H)
+    fallen = Canvas(c.width, c.height)
     turned = c.image.rotate(90, expand=True)
-    box = turned.getbbox()
-    if box is None:
-        return fallen
-    turned = turned.crop(box)
-    if turned.width > W:
-        turned = turned.crop((turned.width - W, 0, turned.width, turned.height))
-    fallen.image.alpha_composite(turned, ((W - turned.width) // 2, H - turned.height))
+    turned = turned.crop(turned.getbbox())
+    # The outline (split_layers) still needs a pixel around it.
+    fallen.image.alpha_composite(turned, ((c.width - turned.width) // 2, c.height - turned.height))
     return fallen
 
 
@@ -131,7 +133,7 @@ def npc_frame(state: str, frame: int, kind: str) -> tuple:
     """A sparring rival on foot (NPC_FIGHTERS): a swordsman under a wide bamboo hat, a bald mace
     master with a red headband, an old bare-handed master in an ochre gi, a heroine in red with a
     sword, a wanderer in green with a spear. Hair in the hair layer (but the master's white)."""
-    c = Canvas(W, H)
+    c = foot_canvas()
     lift, fallen = _pose(state, frame)
     top = 16 - lift
     hy = top - 6
@@ -212,10 +214,10 @@ def npc_frame(state: str, frame: int, kind: str) -> tuple:
         c.hline(12, 15, hy, C["feather"])
         c.px(10 - frame % 2, hy + 1, C["feather_dark"])
         _weapon(c, state, frame, top, "thuong")
-    return split_layers(_fall(c) if fallen else c)
+    return split_layers(lie_down(c) if fallen else c.framed())
 
 
 def draw_all() -> None:
     """npc_<kind> (Spar.RIVALS); the generals on foot are in general_art.py."""
     for kind in NPC_FIGHTERS:
-        save_sheet(f"npc_{kind}", sheet(lambda s, f, k=kind: npc_frame(s, f, k), W, H, OFFICER_FRAMES))
+        save_sheet(f"npc_{kind}", sheet(lambda s, f, k=kind: npc_frame(s, f, k), OFFICER_FRAMES))

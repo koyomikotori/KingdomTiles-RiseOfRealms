@@ -180,6 +180,24 @@ def effects() -> dict:
     # One dull mallet knock on wood: it is heard all through a construction, so nothing metallic.
     knock = osc("sine", np.geomspace(300, 210, int(0.16 * RATE)), 0.16) * env(int(0.16 * RATE), 0.004, 0.15, 0, 0.005)
     s["hammer"] = mix((knock, 0, 1.0), (lowpass(noise(0.05), 0.2) * expdecay(int(0.05 * RATE), 70), 0, 0.5))
+    # M27g: the night between two turns, and the cock that ends it.
+    def crow(points: list, sec: float) -> np.ndarray:
+        n = int(sec * RATE)
+        f = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(points)), points)
+        f = f * (1 + 0.012 * np.sin(2 * np.pi * 26 * np.arange(n) / RATE))
+        return lowpass(osc("saw", f, sec), 0.55) * env(n, 0.015, 0.03, 0.8, 0.05)
+    s["rooster"] = mix((crow([620, 860], 0.13), 0, 0.7), (crow([780, 900], 0.1), 0.16, 0.8), (crow([880, 1010], 0.13), 0.29, 0.9),
+                       (crow([960, 1130, 1080, 900, 640], 0.62), 0.45, 1.0))
+    chirr = [(osc("sine", 4300, 0.022) * env(int(0.022 * RATE), 0.004, 0.017, 0, 0.001), start + k * 0.032, gain)
+             for start, gain in ((0.0, 0.6), (0.42, 0.9), (0.84, 1.0), (1.26, 0.7)) for k in range(6)]
+    s["cricket"] = mix(*chirr)
+    # M27g: what waits on the map calls out: a village bell, a glittering chest, a cave's growl.
+    s["find_event"] = mix(*[part for t, n in ((0, 88), (0.17, 93)) for part in
+                            ((tone("triangle", n, 0.5, 6), t, 0.8), (metal(0.5, 1700, 9), t, 0.25))])
+    s["find_treasure"] = mix(*[(pluck(n, 0.5, 7.0), i * 0.07, 0.7) for i, n in enumerate((83, 86, 90, 95))],
+                             (metal(0.6, 3200, 9), 0.28, 0.25))
+    s["find_dungeon"] = mix((drum(0.9, 85, 38, 4), 0, 1.0), (drum(0.9, 85, 38, 4), 0.34, 0.8),
+                            (lowpass(osc("saw", np.geomspace(98, 62, int(1.1 * RATE)), 1.1), 0.85) * env(int(1.1 * RATE), 0.25, 0.7, 0.2, 0.15), 0.1, 0.9))
     # Battle
     s["battle_start"] = mix(*[(drum(0.6, 130, 45, 5), t, g) for t, g in ((0, 1.0), (0.28, 0.7), (0.56, 1.0), (0.84, 0.7), (1.0, 1.0))])
     whoosh = lambda sec, rate: lowpass(noise(sec), 0.3) * env(int(sec * RATE), sec * 0.3, sec * 0.7, 0, 0.01) * rate

@@ -16,6 +16,7 @@ func open() -> void:
 	body.add_child(_volume_row("Âm thanh nền", GameSettings.ambience_volume(), GameSettings.set_ambience_volume, false))
 	body.add_child(_speed_row())
 	body.add_child(_toggle("Hiệu ứng bản đồ", GameSettings.map_effects, GameSettings.set_map_effects))
+	body.add_child(_toggle("Ngày đêm", GameSettings.day_night, GameSettings.set_day_night))
 	body.add_child(_toggle("Hoạt cảnh", GameSettings.cutscenes, GameSettings.set_cutscenes))
 	body.add_child(_toggle("Rung màn hình", GameSettings.screen_shake, GameSettings.set_screen_shake))
 	body.add_child(_toggle("Nhắc việc trước khi hết lượt", GameSettings.end_turn_reminder,

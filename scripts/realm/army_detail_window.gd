@@ -83,10 +83,4 @@ static func unit_icon(unit: UnitData, size: int) -> TextureRect:
 
 ## The unit's first standing frame (null without a sprite sheet).
 static func unit_texture(unit: UnitData) -> Texture2D:
-	var sheet := GameArt.unit_sheet(unit.get_sprite_id())
-	if sheet == null:
-		return null
-	var atlas := AtlasTexture.new()
-	atlas.atlas = sheet
-	atlas.region = GameArt.unit_frame(sheet, &"stand", 0)
-	return atlas
+	return GameArt.unit_icon(unit.get_sprite_id())

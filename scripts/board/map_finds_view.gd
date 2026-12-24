@@ -2,7 +2,8 @@ class_name MapFindsView
 extends Node2D
 ## The marks on our land (MapFinds, GDD §49c): a bobbing exclamation mark or chest, a dungeon's mouth
 ## standing still, with a badge counting its last turns. A child of the BoardView, above the
-## walkers; the kingdom scene handles the taps. Read-only.
+## walkers; the kingdom scene handles the taps. Read-only. While a turn's cue sounds (ring), a ring
+## spreads from every mark.
 
 const ART_SCALE := 2.0
 ## Marks take about two thirds of a cell and stand this far above its bottom edge.
@@ -12,13 +13,25 @@ const BOB_SPEED := 3.5
 const SHADOW := Color(0, 0, 0, 0.3)
 ## A mark's last turns are counted on it from here.
 const WARN_TURNS := 3
+## The spreading rings of ring(): how many, seconds each, cells wide.
+const RINGS := 3
+const RING_TIME := 0.7
+const RING_REACH := 1.1
+const RING_COLOR := Color(1.0, 0.86, 0.35)
+const RING_DANGER := Color(0.95, 0.35, 0.25)
 
 var _state: KingdomState
 var _drawn := false
+var _rung_at := -INF
 
 
 func setup(state: KingdomState) -> void:
 	_state = state
+
+
+## Shows where the marks are.
+func ring() -> void:
+	_rung_at = Time.get_ticks_msec() / 1000.0
 
 
 func _process(_delta: float) -> void:
@@ -36,6 +49,11 @@ func _draw() -> void:
 		var texture := GameArt.map_sprite(StringName("find_%s" % mark.kind))
 		if texture == null:
 			continue
+		var ringing := (seconds - _rung_at) / RING_TIME
+		if ringing < RINGS:
+			var spread := fposmod(ringing, 1.0)
+			draw_arc(BoardView.cell_to_local(mark.coord) + Vector2.ONE * tile * 0.5, tile * (0.35 + spread * (RING_REACH - 0.35)), 0.0, TAU, 32,
+					Color(RING_DANGER if mark.kind == MapFinds.DUNGEON else RING_COLOR, 1.0 - spread), 4.0)
 		var area := texture.get_size() * ART_SCALE
 		var corner := BoardView.cell_to_local(mark.coord)
 		var foot := corner + Vector2(tile * 0.5, tile - FOOT)

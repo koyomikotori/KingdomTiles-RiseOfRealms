@@ -18,6 +18,9 @@ const FEATURE_SIZE: Dictionary[StringName, int] = {&"lake": 2, &"mountain": 3}
 const FEATURE_SHARE: Dictionary[StringName, float] = {&"lake": 0.07, &"mountain": 0.09}
 const CLUSTER_CELLS: Dictionary[StringName, Vector2i] = {&"lake": Vector2i(6, 24), &"mountain": Vector2i(12, 36)}
 const FEATURE_CLEARANCE := 2
+## Maps from version 2 on (older saves keep theirs): the starting board has just one lake and one
+## mountain of their smallest block, about 9% of it; the rest lies outside.
+const FEATURE_VERSION := 2
 ## The world: a WORLD_BASE board (castle at WORLD_CASTLE) and WORLD_MARGIN around it (12 growths of 2
 ## cells, 3 on each side, Wars.EXPANSION_LIMIT).
 const WORLD_BASE := 12
@@ -26,6 +29,7 @@ const WORLD_MARGIN := 6
 
 ## Seed of the world's lakes and mountains (0 = none, e.g. in tests); saved with the board.
 var feature_seed := 0
+var feature_version := FEATURE_VERSION
 var _features := {}
 
 ## The season production is made in (Seasons.Season; -1 = none). Set by KingdomState each turn.
@@ -67,28 +71,42 @@ static func create_starting_board(size: int, castle_size: int = 2, start_margin:
 ## side), drawn once from `feature_seed` and kept in world coordinates: (0, 0) is where the board's
 ## corner was when the castle stood at WORLD_CASTLE, so the map never changes as the board grows.
 ## world coord -> terrain_id. Clusters (blocks of FEATURE_SIZE grown together) until FEATURE_SHARE
-## of the world is used, never within FEATURE_CLEARANCE cells of the castle.
-static func world_features(seed_value: int) -> Dictionary:
+## of the world is used, never within FEATURE_CLEARANCE cells of the castle (`version`: FEATURE_VERSION).
+static func world_features(seed_value: int, version: int = FEATURE_VERSION) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var world := Rect2i(-WORLD_MARGIN, -WORLD_MARGIN, WORLD_BASE + WORLD_MARGIN * 2, WORLD_BASE + WORLD_MARGIN * 2)
 	var castle := Rect2i(WORLD_CASTLE, Vector2i(2, 2)).grow(FEATURE_CLEARANCE)
 	var result := {}
+	var closed := castle
+	var open_area := world.get_area()
+	if version >= 2:
+		var start := Rect2i(0, 0, WORLD_BASE, WORLD_BASE)
+		for terrain_id: StringName in FIXED_TERRAINS:
+			var side: int = FEATURE_SIZE[terrain_id]
+			var cells: Array[Vector2i] = []
+			while cells.is_empty():
+				cells = _grow_cluster(side, side * side, start, castle, result, rng)
+			for coord in cells:
+				result[coord] = terrain_id
+		closed = start
+		open_area -= start.get_area()
 	for terrain_id: StringName in FIXED_TERRAINS:
 		var side: int = FEATURE_SIZE[terrain_id]
-		var budget := roundi(world.get_area() * FEATURE_SHARE[terrain_id])
+		var budget := roundi(open_area * FEATURE_SHARE[terrain_id])
 		var tries := 0
 		while budget >= side * side and tries < 200:
 			tries += 1
 			var target := mini(budget, rng.randi_range(CLUSTER_CELLS[terrain_id].x, CLUSTER_CELLS[terrain_id].y))
-			var cells := _grow_cluster(side, target, world, castle, result, rng)
+			var cells := _grow_cluster(side, target, world, closed, result, rng)
 			for coord in cells:
 				result[coord] = terrain_id
 			budget -= cells.size()
 	return result
 
 
-## One cluster: a block, then more blocks overlapping or touching it, up to `target` cells.
+## One cluster: a block, then more blocks overlapping or touching it, up to `target` cells, inside
+## `world` and outside `castle` (the ground kept free).
 static func _grow_cluster(side: int, target: int, world: Rect2i, castle: Rect2i, taken: Dictionary,
 		rng: RandomNumberGenerator) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
@@ -157,7 +175,7 @@ func reveal_features(area: Rect2i = Rect2i()) -> void:
 	if offset == Vector2i.MAX:
 		return
 	if _features.is_empty():
-		_features = world_features(feature_seed)
+		_features = world_features(feature_seed, feature_version)
 	if area.size == Vector2i.ZERO:
 		area = Rect2i(0, 0, width, height)
 	for y in range(area.position.y, area.end.y):
@@ -448,7 +466,8 @@ func to_save() -> Dictionary:
 					"origin": [cell.building_origin.x, cell.building_origin.y], "level": cell.building_level, "path": cell.building_path,
 					"turns": cell.building_turns, "upgrading": cell.building_upgrading, "disabled": cell.disabled_turns,
 					"region_paid": cell.region_paid})
-	return {"width": width, "height": height, "cells": cells, "feature_seed": feature_seed}
+	return {"width": width, "height": height, "cells": cells, "feature_seed": feature_seed,
+			"feature_version": feature_version}
 
 
 ## Horse ranches of saves from before M23a: a farm of the same level now.
@@ -477,6 +496,7 @@ static func from_save(data: Dictionary) -> BoardData:
 		cell.disabled_turns = int(entry.get("disabled", 0))
 		cell.region_paid = bool(entry.get("region_paid", false))
 	board.feature_seed = int(data.get("feature_seed", 0))
+	board.feature_version = int(data.get("feature_version", 1))
 	return board
 
 

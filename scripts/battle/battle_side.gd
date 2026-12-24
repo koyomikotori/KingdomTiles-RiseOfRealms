@@ -214,6 +214,7 @@ var stratagem_retries := 0
 ## stratagems the simulator rolls at the start of the battle.
 var advisor_name := ""
 var advisor_look: OfficerLook
+var advisor_officer: Advisor
 var advisor_stars := 1
 var strategy := 0.0
 ## Extra stratagem chance from the advisor's items (M12e).
