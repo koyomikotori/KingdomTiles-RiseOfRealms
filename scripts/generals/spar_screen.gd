@@ -90,12 +90,12 @@ var _bonus := 1.0
 var _forfeit_button: Button
 var _swipe_from := NO_SWIPE
 var _swiped := false
-## The match belongs to a tournament of the realm (M27e): it is settled there.
-var _tournament: Tournament
+## The match belongs to a tournament of the realm (M27e) or a festival (M27g): it is settled there.
+var _tournament: SparMatch
 
 
 func start(state: KingdomState, general: General, seed_value: int = 0, bonus: float = 1.0,
-		kind: StringName = &"", tournament: Tournament = null) -> void:
+		kind: StringName = &"", tournament: SparMatch = null) -> void:
 	_state = state
 	_bonus = bonus
 	_tournament = tournament
@@ -104,7 +104,7 @@ func start(state: KingdomState, general: General, seed_value: int = 0, bonus: fl
 	_rival_sprite = _spar.rival.sprite
 	_general_tints = GameArt.unit_tints(state.player_color, general.look)
 	_rival_tints = GameArt.unit_tints(RIVAL_COLOR, OfficerLook.from_seed(_spar.rival.title))
-	var match_name := "Tỉ thí võ công" if tournament == null else "Đại hội tỉ võ, %s" % Tournament.ROUND_NAMES[tournament.round_index()].to_lower()
+	var match_name := "Tỉ thí võ công" if tournament == null else tournament.match_title()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var top := VBoxContainer.new()

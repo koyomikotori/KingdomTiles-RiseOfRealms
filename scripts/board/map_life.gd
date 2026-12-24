@@ -66,6 +66,8 @@ class Walker:
 var walkers: Array[Walker] = []
 ## Oán than (M22a): the villagers stop working and gather before the castle.
 var protesting := false
+## A festival (M27g): they gather there to enjoy themselves.
+var celebrating := false
 var _board: BoardData
 var _rng := RandomNumberGenerator.new()
 var _signature := ""
@@ -286,7 +288,7 @@ func update(delta: float) -> void:
 ## A walker that reached the end of its path decides where to go next.
 func _next_leg(walker: Walker) -> void:
 	match walker.kind:
-		Kind.VILLAGER when protesting:
+		Kind.VILLAGER when protesting or celebrating:
 			_next_protest(walker)
 		Kind.VILLAGER, Kind.CART:
 			_next_trip(walker)
@@ -327,7 +329,7 @@ func _next_protest(walker: Walker) -> void:
 
 ## Where a villager stands beside their corner: spread out in a crowd, else on the path.
 func _crowd_place(walker: Walker) -> Vector2:
-	if not protesting or not walker.path.is_empty() or not gate_corners().has(Vector2i(walker.pos.round())):
+	if not (protesting or celebrating) or not walker.path.is_empty() or not gate_corners().has(Vector2i(walker.pos.round())):
 		return Vector2.ZERO
 	var place := walkers.find(walker)
 	return Vector2((place * 37 % 5 - 2) * 0.16, 0.1 + (place * 23 % 3) * 0.14)

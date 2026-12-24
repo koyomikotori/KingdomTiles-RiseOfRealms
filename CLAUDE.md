@@ -222,7 +222,10 @@ Each milestone goes on its own branch (`mN/<topic>`); the user merges it into `m
   `Kingdom._end_turn_now` plays the night, `_advance_turn` (the real `end_turn`) runs at midnight and returns the Callable that starts the
   new turn; without a screen or with `GameSettings.day_night()` off both run at once. `Fanfare.waiting` holds banners until morning.
   Kingdom map only (user's choice: the realm map keeps plain colours). Tests in `tests/test_m27g_day.gd`.
-  Next: M27g part 2, seasonal festivals (not designed yet).
+- M27g part 2 (GDD §53h): `Festivals` (`scripts/events/`, `KingdomState.festivals`; `Festivals.on(turn)`): Tết and Trung Thu, `FestivalWindow`;
+  `FestivalBout` and `Tournament` extend `SparMatch` (matches `SparScreen` plays but that settle themselves). Looks: `FestivalView` (map decorations),
+  `MapLife.celebrating`, `NightScene` step `FEAST`; sprites in `tools/art/map_art.py`. Tests in `tests/test_m27g_festivals.gd`.
+  No dungeon marks before castle level 2 (`MapFinds.DUNGEON_CASTLE`).
 - **M27g playtest changes — done pending user review** (same branch, uncommitted): people grow `GROWTH` 10 + `GROWTH_SHARE` by
   `Housing.biggest(board)`, ×`ROOMY_GROWTH` below half of the room. `BoardData.FEATURE_VERSION` 2: the starting board has one 2×2 lake and one
   3×3 mountain (`world_features(seed, version)`; `feature_version` saved with the board, older saves are version 1). Duels on the way

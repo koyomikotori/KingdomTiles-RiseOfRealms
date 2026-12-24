@@ -118,6 +118,8 @@ var policies := Policies.new()
 var research := Research.new()
 ## What the one-of-a-kind buildings can be told to do (GDD §54d, M28b).
 var jobs := BuildingJobs.new()
+## Tết and Trung Thu (M27g, GDD §53h).
+var festivals := Festivals.new()
 ## False when building upkeep could not be paid last turn; building effects pause.
 var buildings_supplied := true
 ## Materials of the upkeep were short last turn (M28a): buildings from BuildingData.MATERIAL_FROM on
@@ -525,7 +527,7 @@ func to_save() -> Dictionary:
 	return {"turn": turn, "buildings_supplied": buildings_supplied, "buildings_worn": buildings_worn, "castle_level": castle_level,
 			"castle_turns": castle_turns, "board": board.to_save(),
 			"hand": hand.to_save(), "hand_extra": hand.extra_to_save(), "land_features": true, "stockpile": stockpile.to_save(), "army": army.to_save(generals.generals), "corps": true,
-			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(), "renown": renown.to_save(), "edicts": edicts.to_save(), "policies": policies.to_save(), "research": research.to_save(), "jobs": jobs.to_save(), "population": population.to_save(), "reserve": reserve,
+			"diplomacy": diplomacy.to_save(), "wars": wars.to_save(), "victory": victory.to_save(), "stats": stats.duplicate(), "game_stats": game_stats.to_save(), "renown": renown.to_save(), "edicts": edicts.to_save(), "policies": policies.to_save(), "research": research.to_save(), "jobs": jobs.to_save(), "festivals": festivals.to_save(), "population": population.to_save(), "reserve": reserve,
 			"events": events.to_save(), "generals": generals.to_save(), "advisors": advisors.to_save(),
 			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "prison": prison.to_save(), "clan_leaders": clan_leaders.to_save(), "hostages": hostages.to_save(), "clan_wars": clan_wars.to_save(), "finds": finds.to_save(), "unlocks": unlocks.to_save(),
 			"difficulty": difficulty, "kingdom_name": kingdom_name, "player_color": player_color.to_html(false), "ruler": ruler.to_save(), "counselor": counselor,
@@ -593,6 +595,7 @@ func load_save(data: Dictionary) -> void:
 	clan_leaders.load_save(data.get("clan_leaders", {}))
 	# Saves from before M27a: no tribute on the way, no hostages.
 	hostages.load_save(data.get("hostages", {}))
+	festivals.load_save(data.get("festivals", {}))
 	# Saves from before M19a: no clan wars.
 	clan_wars.load_save(data.get("clan_wars", {}), diplomacy)
 	# Saves from before M16c have no scrolls.
@@ -823,7 +826,7 @@ func priced(amounts: Dictionary[StringName, int], effect: StringName) -> Diction
 ## Policies, techniques, the wonder and our vassals' gifts (M27d) together on one effect, signed (M21d, M21e).
 func modifier(effect: StringName) -> float:
 	return policies.value(effect) + research.value(effect) + building_effect(effect) + realm.vassal_perk(effect) \
-			+ jobs.value(effect)
+			+ jobs.value(effect) + festivals.value(effect, turn)
 
 
 func knows_techs(building: BuildingData) -> bool:
@@ -1900,7 +1903,7 @@ func end_turn() -> Dictionary:
 	var uprising_news := uprising.end_turn(board, turn + 1, expedition != null, not realm.active)
 	var poured := false
 	if finds_on:
-		for coord in finds.end_turn(board, turn + 1):
+		for coord in finds.end_turn(board, turn + 1, castle_level):
 			poured = uprising.pour_out(board, coord) or poured
 		if poured:
 			uprising_news = &"started"
@@ -1913,6 +1916,7 @@ func end_turn() -> Dictionary:
 	morale_effects.end_turn()
 	raid_pressure.end_turn()
 	turn += 1
+	festivals.start_turn(turn)
 	unlocks.update(self)
 	Loyalty.end_turn(self)
 	_on_officers_changed()
