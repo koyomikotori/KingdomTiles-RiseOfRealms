@@ -243,7 +243,7 @@ func test_a_rebel_challenge_accepted() -> void:
 	var report: Dictionary = picked[2]
 	check(not report.duel.is_empty() and report.duel.accepted, "A challenge, accepted")
 	check_eq(report.duel.index, 0, "The duel comes first")
-	check(ExpeditionView.is_duel(report.battles[0]), "Two generals alone")
+	check(report.battles[0].sides[0].units.size() == 1 and report.battles[0].sides[1].units.size() == 1, "Two generals alone")
 	if report.duel.won:
 		check_eq(report.rebel_morale, -Expedition.DUEL_MORALE, "Rebels disheartened in this stage")
 		check(general.xp > 0, "The general learns")
@@ -263,7 +263,30 @@ func test_a_rebel_challenge_refused() -> void:
 	var report: Dictionary = picked[2]
 	check(not report.duel.accepted and report.duel.index == -1, "Refused, no duel fought")
 	check_eq(report.team_morale, Expedition.DECLINE_MORALE, "−1 in this stage")
-	check(not ExpeditionView.is_duel(report.battles[0]), "Ambushes only")
+	check(report.battles[0].sides[0].units.size() > 1, "Ambushes only")
+
+
+## M30e: the duel the player fought on its own screen is the one the stage counts.
+func test_the_duel_the_player_fought_counts() -> void:
+	for ours_wins: bool in [true, false]:
+		var state := _state()
+		state.castle_level = 3
+		state.uprising.start(state.board)
+		var general := state.generals.generate(3)
+		state.generals.add(general)
+		state.start_expedition(general, null, _squads(state, &"royal_swordguard", 4))
+		var trip := state.expedition
+		while not trip.roll_challenge(state, state.rng):
+			pass
+		var duel := trip.duel(state, state.rng)
+		duel.finish()
+		var record := duel.to_record()
+		record.winner = BattleRecord.ATTACKER if ours_wins else BattleRecord.DEFENDER
+		trip.fought = record
+		var report := trip.run_stage(state, state.rng, true)
+		check(report.battles[0] == record and report.duel.won == ours_wins, "This very duel")
+		check_eq(report.battles[1].terrain, record.terrain, "On the ground of the stage")
+		check(trip.fought == null and trip.challenger == null, "Over with")
 
 
 func test_unit_rows_group_by_unit() -> void:

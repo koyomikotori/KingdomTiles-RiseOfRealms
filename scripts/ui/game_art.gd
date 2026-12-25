@@ -27,6 +27,9 @@ const LAYERS: Array[String] = ["", "_team", "_hair", "_accent"]
 ## drawings shown twice.
 const UNIT_STATES: Array[StringName] = [&"stand", &"walk", &"attack", &"fall", &"cheer", &"charge"]
 const UNIT_FRAMES := 4
+## The generals' sheets (general_art.GENERAL_STATES): "guard" and "last" are for duels (M30e); the last
+## row is the horse without its rider, or on foot the beaten general on one knee.
+const GENERAL_STATES: Array[StringName] = [&"stand", &"walk", &"attack", &"fall", &"cheer", &"guard", &"last"]
 const OFFICER_ROWS := 5
 ## Officer sheets (general_… / advisor_…_t<tier>, M16g) have this many frames per state.
 const OFFICER_FRAMES := 4
@@ -164,7 +167,11 @@ static func turns_badge(turns: int) -> Texture2D:
 	return _load(BUILDING_DIR + "turns_%d.png" % clampi(turns, 1, 12))
 
 
-## Resource icon (24×24 on screen).
+## The brushed characters over the end of a duel (tools/art/duel_art.py).
+static func duel(piece: StringName) -> Texture2D:
+	return _load("res://assets/duel/%s.png" % piece)
+
+
 ## The scene of a national policy (120×54) and of a technique (60×30), tools/art/policy_art.py, tech_art.py.
 static func policy(id: StringName) -> Texture2D:
 	return _load("res://assets/policies/%s.png" % id)
@@ -174,6 +181,7 @@ static func tech(id: StringName) -> Texture2D:
 	return _load("res://assets/techs/%s.png" % id)
 
 
+## Resource icon (24×24 on screen).
 static func icon(resource_id: StringName) -> Texture2D:
 	return _load(ICON_DIR + String(resource_id) + ".png")
 
@@ -216,7 +224,9 @@ static func frames_of(sprite_id: StringName) -> int:
 
 ## Rows in this sprite's sheet: officers have no charge row.
 static func rows_of(sprite_id: StringName) -> int:
-	return OFFICER_ROWS if is_officer_sheet(sprite_id) else UNIT_STATES.size()
+	if not is_officer_sheet(sprite_id):
+		return UNIT_STATES.size()
+	return GENERAL_STATES.size() if String(sprite_id).begins_with("general_") else OFFICER_ROWS
 
 
 static func is_officer_sheet(sprite_id: StringName) -> bool:
@@ -340,6 +350,8 @@ static func unit_frame(sheet: Texture2D, state: StringName, frame: int, frames: 
 		rows: int = UNIT_STATES.size()) -> Rect2:
 	var size := sheet.get_size() / Vector2(frames, rows)
 	var row := UNIT_STATES.find(state)
+	if rows == GENERAL_STATES.size():
+		row = GENERAL_STATES.find(state if state != &"charge" else &"walk")
 	if row < 0 or row >= rows:
 		row = 1 if row >= rows else 0
 	return Rect2(Vector2(frame % frames, row) * size, size)

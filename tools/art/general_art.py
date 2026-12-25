@@ -9,16 +9,20 @@ without the full helmet: a fringe and a long ponytail under a headband (1–2★
 (3–4★) or a gold phoenix crown with two pheasant feathers (5–6★).
 """
 
-from battle_art import (ACCENT, ACCENT_DARK, C, GENERAL_WEAPONS, HAIR, HAIR_DARK, OFFICER_FRAMES, OFFICER_TIERS,
+from battle_art import (ACCENT, ACCENT_DARK, C, GENERAL_WEAPONS, HAIR, HAIR_DARK, OFFICER_FRAMES, OFFICER_TIERS, STATES,
                         TEAM, TEAM_DARK, TEAM_LIGHT, general_weapon, guandao_turned, save_sheet, sheet,
                         split_layers)
-from foot_art import foot_canvas, lie_down
+from foot_art import foot_canvas
 from pixel import Canvas, RoomyCanvas, hex_color
 
 MOUNTED = 40
 # Room around the 40×40 and 32×36 drawings for feathers and swung weapons (RoomyCanvas);
 # GameArt.MOUNTED_ROOM / FOOT_ROOM.
 MOUNTED_ROOM = (10, 13)
+FOOT_ROOM = (12, 10)
+# GameArt.GENERAL_STATES: a duel's own poses (M30e). The last row is the horse running off without
+# its rider for the mounted sheet, and the beaten general on one knee for the one on foot.
+GENERAL_STATES = STATES + ["guard", "last"]
 LIPS = hex_color("c8503c")
 # The column of each weapon's shaft (general_weapon), where the hand closes.
 SHAFT = {"": 2, "dao": 1, "thuong": 2, "kiem": 2, "kich": 2, "chuy": 3}
@@ -228,6 +232,8 @@ def weapon_pose(state: str, frame: int, x0: int, top: int, hands: tuple) -> tupl
     resting hand."""
     if state == "attack":
         return hands[frame], frame >= 2, frame == 0
+    if state == "guard":  # the weapon held across, before the face
+        return (x0 + 5, top - 3 + frame % 2), True, False
     return (hands[4] if state == "cheer" else hands[5]), False, False
 
 
@@ -348,7 +354,7 @@ def barding(c: Canvas, bob: int, tier: int) -> None:
 def general_frame(state: str, frame: int, female: bool = False, weapon_type: str = "", tier: int = 3) -> tuple:
     """The mounted commander (40×51), frame 0..OFFICER_FRAMES-1."""
     c = RoomyCanvas(MOUNTED, MOUNTED, *MOUNTED_ROOM)
-    galloping = state == "walk"
+    galloping = state in ("walk", "last")
     if galloping:
         legs, bob = GALLOP[frame], (0, 1, 0, -1)[frame]
     elif state == "attack":
@@ -361,10 +367,12 @@ def general_frame(state: str, frame: int, female: bool = False, weapon_type: str
     wind = 2 if galloping else 0
     rider_bob = bob + ((0, 1, 1, 0)[frame] if state == "cheer" else 0) * -1
     top = 11 + rider_bob  # the rider's shoulders
-    if tier >= 2:
+    if tier >= 2 and state != "last":
         cape(c, 18, top, 10 if tier == 3 else 7, frame, wind + (1 if state == "attack" else 0), tier)
     horse(c, legs, bob, frame, galloping, tier, nod)
     barding(c, bob, tier)
+    if state == "last":
+        return split_layers(c.framed())
     # The rider: the near leg down the horse's side into the stirrup, the body, the head.
     leg_color = TEAM_DARK
     line(c, 21, 19 + bob, 23, 22 + bob, leg_color, 2)
@@ -397,6 +405,10 @@ STRIDE = ((0, 0), (-2, 2), (0, 0), (2, -2))
 def general_foot_frame(state: str, frame: int, female: bool = False, weapon_type: str = "", tier: int = 3) -> tuple:
     """A general on foot (32×36) for the spar mini game: the mounted commander's armor, head and
     weapon, with a skirt of armor plates and boots."""
+    if state == "last":
+        return _kneeling(frame, female, weapon_type, tier)
+    if state == "fall":
+        return _lying(female, weapon_type, tier)
     c = foot_canvas()
     lift = (0, 1, 1, 0)[frame] if state in ("walk", "cheer") else 0
     top = 15 - lift
@@ -407,6 +419,8 @@ def general_foot_frame(state: str, frame: int, female: bool = False, weapon_type
     back, front = STRIDE[frame] if state == "walk" else (0, 0)
     if state == "attack":
         back, front = ((0, 0), (-1, 1), (-2, 3), (-1, 2))[frame]
+    elif state == "guard":
+        back, front = -2, 2
     for x, color in ((13 + back, C["pants"]), (16 + front, C["pants"])):
         c.rect(x, 26 - lift, 2, 7 + lift, color)
         c.rect(x, 32, 2, 3, C["boot"])
@@ -432,7 +446,67 @@ def general_foot_frame(state: str, frame: int, female: bool = False, weapon_type
     c.rect(x0 + 1, top - 1, 3, 1, C["skin_dark"])
     if not behind:
         arm_and_weapon(c, shoulder, hand, weapon_type, frame, turned, sleeve)
-    return split_layers(lie_down(c) if state == "fall" else c.framed())
+    return split_layers(c.framed())
+
+
+def _lying(female: bool, weapon_type: str, tier: int) -> tuple:
+    """Fallen on the back, flat on the ground: the head to the left, the arm thrown out, the cloak spread
+    underneath and the weapon dropped in front."""
+    c = foot_canvas()
+    top, x0 = 15, 12 if not female else 13
+    for x in (13, 16):
+        c.rect(x, 26, 2, 7, C["pants"])
+        c.rect(x, 32, 2, 3, C["boot"])
+    for row in range(5):
+        c.hline(x0 - 1, x0 + (5 if female else 6), top + 8 + row, TEAM_DARK)
+    torso(c, x0, top, female, tier)
+    back = x0 - 1  # everything behind the back (plume, long hair) would hold the body off the ground
+    head(c, x0, top - 6, female, tier, 0)
+    c.rect(x0 + 1, top - 1, 3, 1, C["skin_dark"])
+    framed = c.framed()
+    turned = framed.image.rotate(90, expand=True)
+    ground = back + FOOT_ROOM[0] + 1  # after the turn: rows below this one are behind the back
+    turned = turned.crop((0, 0, turned.width, turned.height - ground))
+    left, _top, right, _bottom = turned.getbbox()
+    turned = turned.crop((left, 0, right, turned.height))
+    out = Canvas(framed.width, framed.height)
+    floor = framed.height - 3
+    at = (framed.width - turned.width) // 2
+    if tier >= 2:  # the cloak, a flat pool of cloth
+        for row in range(3):
+            out.hline(at + 7 - row, at + 24 + row, floor + row - 1, TEAM_DARK)
+    out.image.alpha_composite(turned, (at, floor - turned.height))
+    line(out, at + 25, floor - 5, at + 28, floor - 11, C["pants"], 2)  # one knee still up
+    line(out, at + 28, floor - 11, at + 32, floor - 3, C["pants"], 2)
+    out.rect(at + 32, floor - 3, 3, 2, C["boot"])
+    line(out, at + 12, floor - 5, at + 9, floor - 1, sleeve_color(tier), 2)  # the arm on the ground
+    out.rect(at + 7, floor - 2, 2, 2, C["skin"])
+    weapon = guandao_turned(general_weapon(weapon_type, 0)[0])
+    out.image.alpha_composite(weapon.image, (min(out.width - weapon.width - 1, at + 16), out.height - 1 - weapon.height // 2 - 2))
+    return split_layers(out)
+
+
+def _kneeling(frame: int, female: bool, weapon_type: str, tier: int) -> tuple:
+    """Beaten: down on one knee, the head bowed, leaning on the weapon."""
+    c = foot_canvas()
+    top = 20 + frame // 2
+    x0 = 12 if not female else 13
+    if tier >= 2:
+        cape(c, x0 + 1, top, 11, frame, 0, tier)
+    c.rect(x0 - 3, 32, 7, 2, C["pants"])  # the shin along the ground
+    c.rect(x0 - 5, 32, 2, 3, C["boot"])
+    c.rect(x0 + 4, 28, 4, 2, C["pants"])  # the other knee up
+    c.rect(x0 + 6, 28, 2, 5, C["pants"])
+    c.rect(x0 + 6, 32, 3, 3, C["boot"])
+    for row in range(4):
+        c.hline(x0 - 1 - row // 2, x0 + 5 + row // 2, top + 8 + row, TEAM_DARK)
+    weapon, _grip = general_weapon(weapon_type, 0)
+    c.paste(weapon, x0 + 11 - SHAFT[weapon_type], 35 - weapon.height)
+    torso(c, x0, top, female, tier)
+    head(c, x0 + 2, top - 5, female, tier, frame)
+    line(c, x0 + 4, top + 2, x0 + 10, top + 5, sleeve_color(tier), 2)
+    c.rect(x0 + 10, top + 5, 2, 2, C["skin"])
+    return split_layers(c.framed())
 
 
 def draw_all() -> None:
@@ -444,7 +518,7 @@ def draw_all() -> None:
                 suffix = f"{gender}" + (f"_{weapon_type}" if weapon_type else "") + f"_t{tier}"
                 save_sheet(f"general_{suffix}", sheet(lambda s, f, fe=female, w=weapon_type, ti=tier:
                                                       general_frame(s, f, fe, w, ti),
-                                                      OFFICER_FRAMES))
+                                                      OFFICER_FRAMES, GENERAL_STATES))
                 save_sheet(f"general_foot_{suffix}", sheet(lambda s, f, fe=female, w=weapon_type, ti=tier:
                                                            general_foot_frame(s, f, fe, w, ti),
-                                                           OFFICER_FRAMES))
+                                                           OFFICER_FRAMES, GENERAL_STATES))

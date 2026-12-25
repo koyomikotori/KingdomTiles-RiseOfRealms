@@ -561,7 +561,5 @@ func _show_result() -> void:
 	var word := "CHIẾN THẮNG" if won else "THẤT BẠI"
 	if record.retreated_side == _player_side:
 		word = "RÚT LUI"
-	elif ExpeditionView.is_duel(record):
-		word = ExpeditionView.duel_word(record)
 	Sfx.sting(&"victory" if won and record.retreated_side != _player_side else &"defeat")
 	_add_decree(_title, word, &"success" if won else &"failure", 0.0)

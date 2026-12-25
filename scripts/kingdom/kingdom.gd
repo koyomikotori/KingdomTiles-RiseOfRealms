@@ -839,7 +839,27 @@ func _ask_challenge(trip: Expedition, answered: Callable) -> void:
 	$UI.add_child(screen)
 	screen.open_challenge(state, trip)
 	_ambience.active = false
-	screen.challenge_answered.connect(answered)
+	screen.challenge_answered.connect(func(accept: bool) -> void:
+		if not accept:
+			answered.call(false)
+			return
+		_play_duel(trip.duel(state, state.rng), &"bandit_thug", trip is Dungeon, func(record: BattleRecord) -> void:
+			trip.fought = record
+			answered.call(true)))
+
+
+## Two generals alone on the duel screen (M30e), then `on_finished` with the record.
+func _play_duel(duel: Duel, foe_crowd: StringName, dungeon: bool, on_finished: Callable) -> void:
+	ScreenFade.cut()
+	var screen := DuelScreen.new()
+	$UI.add_child(screen)
+	screen.start(duel, foe_crowd, dungeon)
+	_ambience.active = false
+	screen.finished.connect(func(record: BattleRecord) -> void:
+		ScreenFade.cut()
+		_ambience.active = true
+		Sfx.music(&"kingdom")
+		on_finished.call(record))
 
 
 ## The castle's and the wonders' scenes one after the other (M28c, GDD §54e), then `after`.
@@ -984,14 +1004,15 @@ func _show_attack_report(clan_id: StringName, result: Dictionary) -> void:
 func _play_event_battle() -> void:
 	var battle := state.events.pending_battle
 	state.events.pending_battle = {}
-	var simulator := EventBattles.start(state, battle, state.rng)
-	if simulator == null:
+	var duel: Duel = EventBattles.start_duel(state, battle, state.rng) if EventBattles.is_duel(battle) else null
+	var simulator := EventBattles.start(state, battle, state.rng) if not EventBattles.is_duel(battle) else null
+	if simulator == null and duel == null:
 		placement_status.text = "Trận đánh không thể diễn ra nữa."
 		_autosave()
 		_continue_turn_start()
 		return
 	var side := EventBattles.player_side(battle.kind)
-	_play_battle(simulator, side, EventBattles.title(state, battle), func(record: BattleRecord) -> void:
+	var after := func(record: BattleRecord) -> void:
 		var result := EventBattles.finish(state, battle, record)
 		_turn_battle = result
 		_refresh_notices()
@@ -1006,13 +1027,17 @@ func _play_event_battle() -> void:
 		lines.append_array(_ally_lines(result))
 		report.show_battle("Chiến thắng!" if result.won else "Thất bại!", result.won,
 				EventBattles.title(state, battle), record, side, lines)
-		if battle.kind in [EventBattles.DUEL, EventBattles.BANDIT_DUEL]:
+		if duel != null:
 			report.add_counsel(_counsel(&"duel_won" if result.won else &"duel_lost",
 					{"general": result.get("general", {}).get("name", "")}))
 		else:
 			report.add_counsel(_battle_counsel(result, &"battle_won", &"battle_lost"))
 		_battle_report = report
-		report.closed.connect(_on_battle_report_closed), battle.kind != EventBattles.DUEL)
+		report.closed.connect(_on_battle_report_closed)
+	if duel != null:
+		_play_duel(duel, &"bandit_thug" if battle.kind == EventBattles.BANDIT_DUEL else &"swordsman", false, after)
+	else:
+		_play_battle(simulator, side, EventBattles.title(state, battle), after)
 
 
 ## Report lines for the soldiers other clans lent to this battle (Alliances.apply_battle) and for

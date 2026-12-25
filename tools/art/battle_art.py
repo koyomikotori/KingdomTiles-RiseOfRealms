@@ -853,16 +853,17 @@ def advisor_frame(state: str, frame: int, female: bool = False, tier: int = 3) -
     return split_layers(c.framed())
 
 
-def sheet(draw_frame, frames: int = FRAMES) -> tuple:
+def sheet(draw_frame, frames: int = FRAMES, states=None) -> tuple:
     """All states and frames of one sprite, one sheet per layer (base, team, and for officers hair
     and accent). Officers have OFFICER_FRAMES frames per state (M16g), everyone else FRAMES."""
     layers = None
-    for row, state in enumerate(STATES):
+    states = states or STATES
+    for row, state in enumerate(states):
         for frame in range(frames):
             parts = draw_frame(state, frame)
             width, height = parts[0].width, parts[0].height
             if layers is None:
-                layers = [Canvas(width * frames, height * len(STATES)) for _ in parts]
+                layers = [Canvas(width * frames, height * len(states)) for _ in parts]
             for layer, part in zip(layers, parts):
                 layer.paste(part, frame * width, row * height)
     return tuple(layers)

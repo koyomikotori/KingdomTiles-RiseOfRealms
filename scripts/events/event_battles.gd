@@ -101,27 +101,41 @@ static func start(state: KingdomState, battle: Dictionary, rng: RandomNumberGene
 	return simulator if battle.kind == SURPRISE else state.place_battle(simulator)
 
 
+static func is_duel(battle: Dictionary) -> bool:
+	return battle.kind in [DUEL, BANDIT_DUEL]
+
+
+## The duel of a DUEL or BANDIT_DUEL battle (M30e), or null when it cannot be fought any more; `finish`
+## takes its record.
+static func start_duel(state: KingdomState, battle: Dictionary, rng: RandomNumberGenerator) -> Duel:
+	var ours: General
+	var foe: General
+	var foe_name := "Đạo tặc"
+	var foe_color := RaidSystem.BANDIT_COLOR
+	if battle.kind == DUEL:
+		var clan_id: StringName = battle.clan_id
+		ours = state.generals.active_commander()
+		state.clan_officers.ensure(clan_id, state.wars, state.difficulty)
+		foe = state.clan_officers.fielded_general(clan_id, state.wars, state.difficulty)
+		foe_name = state.diplomacy.clans[clan_id].data.display_name
+		foe_color = state.diplomacy.clans[clan_id].data.color
+	else:
+		ours = battle.get("general")
+		if ours != null and (not ours in state.generals.generals or not ours.is_ready()):
+			return null
+		foe = state.clan_officers.bandit_leader(state.turn)
+	if ours == null or foe == null:
+		return null
+	var duel := Duel.new(Generals.duel_side(ours, state.kingdom_name, state.player_color, _luck(rng)),
+			Generals.duel_side(foe, foe_name, foe_color, _luck(rng)), rng.randi(), player_side(battle.kind))
+	if KingdomState.fields_on:
+		duel.weather = BattleField.roll_weather(state.season(), state.field_rng)
+	return duel
+
+
 static func _create(state: KingdomState, battle: Dictionary, rng: RandomNumberGenerator) -> BattleSimulator:
 	var clan_id: StringName = battle.clan_id
 	match battle.kind:
-		DUEL:
-			var commander := state.generals.active_commander()
-			state.clan_officers.ensure(clan_id, state.wars, state.difficulty)
-			var rival := state.clan_officers.fielded_general(clan_id, state.wars, state.difficulty)
-			if commander == null or rival == null:
-				return null
-			var clan := state.diplomacy.clans[clan_id].data
-			var ours := Generals.duel_side(commander, state.kingdom_name, state.player_color, _luck(rng))
-			var theirs := Generals.duel_side(rival, clan.display_name, clan.color, _luck(rng))
-			return BattleSimulator.new(theirs, ours, rng.randi())
-		BANDIT_DUEL:
-			var general: General = battle.get("general")
-			var leader := state.clan_officers.bandit_leader(state.turn)
-			if general == null or not general in state.generals.generals or not general.is_ready() or leader == null:
-				return null
-			var ours := Generals.duel_side(general, state.kingdom_name, state.player_color, _luck(rng))
-			var theirs := Generals.duel_side(leader, "Đạo tặc", RaidSystem.BANDIT_COLOR, _luck(rng))
-			return BattleSimulator.new(theirs, ours, rng.randi())
 		BREAKOUT:
 			if state.generals.active_commander() == null:
 				return null

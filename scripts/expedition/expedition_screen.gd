@@ -31,6 +31,9 @@ func open(report: Dictionary, stages: int) -> void:
 	_report = report
 	var battles: Array[BattleRecord] = []
 	battles.assign(report.battles)
+	# The duel had its own screen (DuelScreen).
+	if report.get("duel", {}).get("index", -1) >= 0:
+		battles.remove_at(report.duel.index)
 	var dungeon: bool = report.get("dungeon", false)
 	# No sky and no open ground down in a dungeon.
 	var layout := _build(dungeon, report.stage, stages, battles[0] if not battles.is_empty() and not dungeon else null)

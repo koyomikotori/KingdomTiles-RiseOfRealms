@@ -24,6 +24,7 @@ import house_art
 import wonder_art
 import throne_art
 import seal_art
+import duel_art
 import policy_art
 import tech_art
 
@@ -1052,6 +1053,7 @@ def main() -> None:
     field_art.draw_all()
     world_art.draw_all()
     map_art.draw_all()
+    duel_art.draw_all()
     policy_art.draw_all()
     tech_art.draw_all()
     print("Art written to", ASSETS)
