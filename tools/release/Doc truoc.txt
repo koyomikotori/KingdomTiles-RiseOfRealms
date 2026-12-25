@@ -1,20 +1,29 @@
-KINGDOM TILES : RISE OF REALMS - v0.2 Early Access (Windows)
+﻿KINGDOM TILES : RISE OF REALMS - v0.3 Early Access (Windows)
 =============================================================
 
-CACH CHAY
-- Giai nen file zip ra mot thu muc bat ky, chay KingdomTiles.exe.
-- Lan dau mo, Windows co the hien "Windows protected your PC" (vi game chua ky so).
-  Bam "More info" (Thong tin them) -> "Run anyway" (Van chay).
-- Can Windows 10/11 64-bit, card do hoa ho tro OpenGL 3.3.
+CÁCH CHẠY
+- Giải nén file zip ra một thư mục bất kỳ rồi chạy KingdomTiles.exe. Không cần cài đặt.
+- Lần đầu mở, Windows có thể hiện "Windows protected your PC" vì game chưa ký số.
+  Bấm "More info" (Thông tin thêm) -> "Run anyway" (Vẫn chạy).
+- Cần Windows 10/11 64-bit, card đồ họa hỗ trợ OpenGL 3.3.
 
-CACH CHOI
-- Menu chinh -> "Cach choi" de xem huong dan ngan.
-- Phim tat: 1-3 chon manh dat, Enter ket thuc luot, Esc dong cua so, Space tam dung tran danh.
+CÁCH CHƠI
+- Menu chính -> "Cách chơi" để xem hướng dẫn ngắn.
+- Bản đồ vương quốc:
+    1 / 2 / 3     chọn mảnh đất          H         cất một mảnh sang lượt sau
+    Q W E R       đổi tab                C         về thành chính
+    N             ngoại giao             T         thiên hạ
+    G             hiện tọa độ            Enter     kết thúc lượt
+    Esc           bỏ chọn, đóng cửa sổ
+- Trận đánh:
+    Space         xuất trận / tạm dừng   Q W       đổi hai hàng quân
+    E             đánh vòng              R         tuyệt kỹ của tướng
 
-BAN LUU VA BAO LOI
-- Ban luu va nhat ky loi nam o:
+BẢN LƯU VÀ BÁO LỖI
+- Bản lưu và nhật ký lỗi nằm ở:
   %APPDATA%\Godot\app_userdata\Kingdom Tiles - Rise Of Realms\
-- Neu game loi hoac tu tat: Menu chinh -> "Gioi thieu" -> tab "Bao loi" -> "Mo thu muc nhat ky",
-  gui file godot.log cho tac gia kem vai dong ke lai ban dang lam gi.
+- Bản lưu của v0.1 và v0.2 không dùng được nữa vì bản đồ gia tộc đã đổi.
+- Nếu game lỗi hoặc tự tắt: Menu chính -> "Giới thiệu" -> tab "Báo lỗi" -> "Mở thư mục nhật ký",
+  gửi file godot.log cho tác giả kèm vài dòng kể lại bạn đang làm gì.
 
-Day la ban choi thu som: luat choi va can bang con thay doi, ban luu co the khong dung duoc o phien ban sau.
+Đây là bản chơi thử sớm: luật chơi và cân bằng còn thay đổi, bản lưu có thể không dùng được ở phiên bản sau.
