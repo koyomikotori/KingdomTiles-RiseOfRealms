@@ -76,6 +76,17 @@ static func terrain(terrain_id: StringName) -> Texture2D:
 	return _load(TILE_DIR + ("wild" if terrain_id == &"" else String(terrain_id)) + ".png")
 
 
+## The mountain tile at `coord`: one of three peaks, always the same one there, so a range does not
+## repeat itself (M30f). Any other terrain: terrain().
+const MOUNTAIN_TILES: Array[StringName] = [&"mountain", &"mountain_2", &"mountain_3"]
+
+
+static func terrain_at(terrain_id: StringName, coord: Vector2i) -> Texture2D:
+	if terrain_id != &"mountain":
+		return terrain(terrain_id)
+	return terrain(MOUNTAIN_TILES[posmod(coord.x + coord.y * 2 + hash(coord) % 2, MOUNTAIN_TILES.size())])
+
+
 static func key_marker() -> Texture2D:
 	return _load(TILE_DIR + "key.png")
 

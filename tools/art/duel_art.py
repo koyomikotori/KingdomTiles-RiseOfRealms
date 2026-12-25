@@ -49,7 +49,8 @@ def _stroke(pen: ImageDraw.ImageDraw, points: list, first: float, last: float) -
             share = min(1.0, step / (length * 2))
             along = (done + share * length) / whole
             half = (first + (last - first) * along) * 0.62
-            x, y = 2 + x0 + (x1 - x0) * share, 2 + y0 + (y1 - y0) * share
+            # Drawn a little smaller than the picture, so no stroke runs into its edge.
+            x, y = 3 + (x0 + (x1 - x0) * share) * 0.94, 3 + (y0 + (y1 - y0) * share) * 0.94
             pen.ellipse((x - half, y - half * 0.85, x + half, y + half * 0.85), fill=(255, 255, 255, 255))
         done += length
 

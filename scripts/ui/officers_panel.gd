@@ -57,7 +57,7 @@ func _row(state: KingdomState, officer: Officer, role: String) -> Control:
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(column)
-	column.add_child(_line("%s %s" % [officer.name, officer.star_text()], 14, officer.name_color()))
+	column.add_child(FitLabel.of("%s %s" % [officer.name, officer.star_text()], 14, officer.name_color()))
 	var breaks := " · Đột phá %d" % officer.breaks if officer.breaks > 0 else ""
 	column.add_child(_line("%s · Cấp %d%s" % [role, officer.level, breaks], 12, UiPalette.MUTED))
 	if officer.away:

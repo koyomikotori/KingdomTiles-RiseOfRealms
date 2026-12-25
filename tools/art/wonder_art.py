@@ -82,7 +82,8 @@ def great_dike(frame: int = 0) -> Canvas:
         c.vline(x, 34, 61, WATER_DARK)
     storey(c, 32, 20, 18, 8)
     roof(c, 32, 14, 24, 6, BLUE)
-    roof(c, 32, 8, 12, 4, BLUE)
+    storey(c, 32, 10, 10, 4)
+    roof(c, 32, 5, 16, 5, BLUE)
     c.outline()
     return c
 

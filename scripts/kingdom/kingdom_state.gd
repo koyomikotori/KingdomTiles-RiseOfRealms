@@ -574,6 +574,7 @@ func load_save(data: Dictionary) -> void:
 	castle_turns = int(data.get("castle_turns", 0)) if castle_level < castle_levels.size() else 0
 	hand.load_save(data.hand, data.get("hand_extra", {}))
 	sync_hand_unlocks()
+	Housing.split_quarters(board)
 	# Saves from before M20b have no lakes or mountains.
 	if not data.has("land_features") and board.feature_seed == 0:
 		board.feature_seed = rng.randi() | 1

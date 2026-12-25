@@ -4,8 +4,9 @@ farm grown into a ranch (M23a). Run from the project folder:  python tools/art/l
 import math
 import random
 
-from pixel import CLEAR, P, UI_SCALE, Canvas, hex_color, speckle
+from pixel import CLEAR, P, UI_SCALE, BuildingCanvas, Canvas, hex_color, speckle
 from generate import TILE, anim_strip, rock
+from world_art import rocky
 
 W = {"water": hex_color("4f8fc0"), "water_dark": hex_color("3a6f9e"), "water_light": hex_color("8cc4e6"),
      "shore": hex_color("c9b27a"), "snow": hex_color("f4f6f8"), "snow_shade": hex_color("cfd6de"),
@@ -24,31 +25,22 @@ def tile_lake() -> Canvas:
     return c
 
 
-def tile_mountain() -> Canvas:
-    """A grey peak with a snow cap on rocky ground."""
-    rng = random.Random(13)
-    c = Canvas(TILE, TILE, W["cliff_dark"])
-    speckle(c, rng, [W["cliff"], P["rock_dark"]], 40)
-    for row in range(19):  # the peak, lit from the left
-        half = row * 11 // 18
-        y = 3 + row
-        for x in range(12 - half, 12 + half + 1):
-            c.px(x, y, W["cliff_light"] if x < 12 - half // 3 else W["cliff"])
-        c.px(12 + half, y, W["cliff_dark"])
-    for row in range(6):  # snow cap
-        half = row * 11 // 18 + (1 if row > 2 else 0)
-        y = 3 + row
-        for x in range(12 - half, 12 + half + 1):
-            c.px(x, y, W["snow"] if x <= 12 else W["snow_shade"])
-    c.px(9, 9, W["snow"])
-    c.px(14, 9, W["snow_shade"])
-    c.px(12, 2, P["outline"])
-    return c
+def tile_mountains() -> list:
+    """Rocky peaks on stony ground, three shapes so a range of many cells does not repeat (M30f)."""
+    shapes = ([(18, 9, 7), (10, 1, 11)], [(4, 9, 6), (15, 2, 10)], [(17, 5, 8), (7, 3, 9), (13, 13, 9)])
+    result = []
+    for i, peaks in enumerate(shapes):
+        rng = random.Random(13 + i)
+        c = Canvas(TILE, TILE, hex_color("6b6a5f"))
+        speckle(c, rng, [hex_color("7d7a6c"), hex_color("5a594f")], 60)
+        c.paste(rocky(TILE, TILE - 1, peaks, 5 + i * 6, 0.24, False), 0, 0)
+        result.append(c)
+    return result
 
 
 def fishing_dock(frame: int = 0) -> Canvas:
     """A plank pier with a small hut and a boat bobbing beside it."""
-    c = Canvas(16, 16)
+    c = BuildingCanvas(16, 16)
     c.rect(1, 9, 9, 3, P["wood"])  # pier
     c.hline(1, 9, 11, P["wood_dark"])
     for x in (2, 5, 8):
@@ -69,14 +61,14 @@ def fishing_dock(frame: int = 0) -> Canvas:
 
 def farm_ranch(frame: int = 0) -> Canvas:
     """The farm from level 3 on: its thatched house at the back, a horse grazing in front of it."""
-    c = Canvas(16, 16)
+    c = BuildingCanvas(16, 16)
     c.rect(1, 4, 7, 4, P["wall"])
     c.rect(2, 5, 2, 3, P["door"])
     for row in range(3):
         c.hline(2 - row, 6 + row, 1 + row, P["thatch"] if row % 2 == 0 else P["thatch_dark"])
     c.rect(1, 12, 2, 2, P["thatch"])  # hay to eat
     c.outline()
-    horse = Canvas(16, 16)
+    horse = BuildingCanvas(16, 16)
     hx = 6 + frame % 2  # it shifts as it grazes
     horse.rect(hx, 8, 6, 3, P["horse"])
     for x in (hx, hx + 5):
@@ -91,13 +83,15 @@ def farm_ranch(frame: int = 0) -> Canvas:
         horse.vline(hx + 4, 5, 7, P["mane"])
     horse.vline(hx - 1, 8, 10, P["mane"])  # tail
     horse.outline()
-    for y in range(16):
-        for x in range(16):
-            if horse.get(x, y)[3]:
-                c.px(x, y, horse.get(x, y))
-    c.hline(0, 15, 15, P["wood"])  # the rail in front
-    for x in (0, 5, 10, 15):
-        c.px(x, 14, P["wood"])
+    for x, y in c.cells():
+        if horse.get(x, y)[3]:
+            c.px(x, y, horse.get(x, y))
+    for x in (-1, 5, 10, 16):  # the rail in front, its posts a little taller
+        c.vline(x, 14, 15, P["wood"])
+    c.hline(-1, 16, 15, P["wood"])
+    c.hline(-1, 16, 16, P["outline"])
+    c.vline(-2, 14, 15, P["outline"])
+    c.vline(17, 14, 15, P["outline"])
     return c
 
 
@@ -182,7 +176,8 @@ def main() -> None:
     for name, draw in (("spring", icon_spring), ("summer", icon_summer), ("autumn", icon_autumn), ("winter", icon_winter)):
         draw().save(f"icons/season_{name}.png", UI_SCALE)
     tile_lake().save("tiles/lake.png")
-    tile_mountain().save("tiles/mountain.png")
+    for name, tile in zip(("mountain", "mountain_2", "mountain_3"), tile_mountains()):
+        tile.save(f"tiles/{name}.png")
     for name, draw in (("fishing_dock", fishing_dock), ("farm_ranch", farm_ranch)):
         draw().save(f"buildings/{name}.png")
         anim_strip(draw).save(f"buildings/{name}_anim.png")

@@ -1,7 +1,7 @@
-"""Nhà dân (GDD §47g, M21g): one house (16×16), the joined block (32×32 on 2×2 cells) and quarter
-(48×48 on 3×3 cells), and the people icon. Run alone, or called by generate.py."""
+"""Nhà dân (GDD §47g, M21g): one house (16×16), the joined block (32×32 on 2×2 cells)
+and the people icon. Run alone, or called by generate.py."""
 
-from pixel import Canvas, P
+from pixel import BuildingCanvas, Canvas, P
 
 ROOFS = (("roof_dark", "roof", "roof_light"), ("red_dark", "red", "red_light"),
          ("thatch_dark", "thatch", "gold_light"))
@@ -42,7 +42,7 @@ def smoke(c: Canvas, x: int, y: int, frame: int) -> None:
 
 
 def house(frame: int = 0) -> Canvas:
-    c = Canvas(16, 16)
+    c = BuildingCanvas(16, 16)
     cottage(c, 1, 3, 12, 0)
     bush(c, 11, 11)
     c.outline()
@@ -92,38 +92,6 @@ def house_block(frame: int = 0) -> Canvas:
     return c
 
 
-def house_quarter(frame: int = 0) -> Canvas:
-    """A whole ward: a two-storey hall behind, houses on every side and lanterns along the street."""
-    c = Canvas(48, 48)
-    yard(c, 48)
-    cottage(c, 1, 2, 13, 0)
-    cottage(c, 34, 2, 13, 0)
-    cottage(c, 15, 1, 18, 1, True)
-    c.hline(14, 33, 12, P["red"])
-    c.hline(13, 34, 13, P["red_dark"])
-    c.rect(15, 14, 18, 5, P["wall"])
-    for x in (15, 20, 27, 32):
-        c.vline(x, 14, 18, P["red"])
-    c.rect(22, 15, 4, 4, P["door"])
-    cottage(c, 1, 17, 12, 2)
-    cottage(c, 35, 17, 12, 1)
-    cottage(c, 1, 32, 14, 1)
-    cottage(c, 33, 32, 14, 2)
-    well(c, 22, 24)
-    bush(c, 17, 35)
-    bush(c, 28, 35)
-    for i, x in enumerate((16, 31)):
-        c.vline(x, 22, 27, P["wood_dark"])
-        c.rect(x, 21, 2, 2, P["gold_light"] if (frame + i) % 2 else P["red_light"])
-    person(c, 19 + (0, 1, 2, 1)[frame], 30, "red")
-    person(c, 28 - (0, 1, 2, 1)[frame], 30, "roof")
-    c.outline()
-    smoke(c, 11, 4, frame)
-    smoke(c, 44, 4, frame + 1)
-    smoke(c, 12, 33, frame + 2)
-    return c
-
-
 def icon_people() -> Canvas:
     """Two people side by side: the kingdom's population."""
     c = Canvas(12, 12)
@@ -152,7 +120,7 @@ def icon_reserve() -> Canvas:
     return c
 
 
-HOUSES = (("house", house), ("house_block", house_block), ("house_quarter", house_quarter))
+HOUSES = (("house", house), ("house_block", house_block))
 
 
 def draw_all(anim_strip) -> None:

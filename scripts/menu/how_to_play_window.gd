@@ -42,7 +42,7 @@ const PAGES := [
 		"Tab Xây dựng: chọn công trình rồi bấm lên ô trống. Công trình mất vài lượt để xây xong và tốn phí duy trì mỗi lượt.",
 		"Bấm vào công trình để nâng cấp, di chuyển hoặc phá bỏ.",
 		"# Dân chúng",
-		"Nhà dân xây trên cỏ là chỗ ở cho dân. Nhà cùng cấp lấp kín 2×2 hoặc 3×3 ô thì gộp thành một khu chứa được nhiều dân hơn. Dân đông thì sản lượng tăng; mỗi đơn vị lính tuyển mới lấy đi 20 dân, mỗi lính hồi lại lấy đi 1 dân.",
+		"Nhà dân xây trên cỏ là chỗ ở cho dân. Nhà cùng cấp lấp kín 2×2 ô thì gộp thành một khu chứa được nhiều dân hơn. Dân đông thì sản lượng tăng; mỗi đơn vị lính tuyển mới lấy đi 20 dân, mỗi lính hồi lại lấy đi 1 dân.",
 		"Bấm số dân trên thanh trên cùng để xem lòng dân và chỉnh thuế.",
 		"# Thành chính",
 		"Thành chính mở khóa công trình và giới hạn mới. Muốn lên cấp thành, bạn phải đã thôn tính (hoặc liên minh với) đủ số gia tộc: 1 / 4 / 8 / 14 / 21 cho cấp 2–6. Cứ 2 gia tộc bị thôn tính, đất vương quốc nở thêm, tối đa 24×24.",

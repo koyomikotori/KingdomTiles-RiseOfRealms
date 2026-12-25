@@ -1,17 +1,19 @@
 class_name Housing
 extends RefCounted
-## Nhà dân (GDD §47g, M21g): a one-cell house; finished houses of one level that fill a 2×2 or 3×3
-## square become one bigger building, which houses +50% / +100% more and is upgraded, moved and
-## demolished as a whole. A 2×2 block inside the 3×3 square joins it. The sizes are ordinary
-## buildings (data/buildings/), so costs and refunds follow from their own data.
+## Nhà dân (GDD §47g, M21g): a one-cell house; finished houses of one level that fill a 2×2
+## square become one bigger building, which houses +50% more and is upgraded, moved and demolished as
+## a whole. Both sizes are ordinary buildings (data/buildings/), so costs and refunds follow from
+## their own data. The 3×3 quarter is gone since M30f (split_quarters turns those of older saves
+## into a block and houses).
 
 const HOUSE: StringName = &"house"
 const BLOCK: StringName = &"house_block"
-const QUARTER: StringName = &"house_quarter"
+## Only in saves from before M30f.
+const OLD_QUARTER: StringName = &"house_quarter"
 ## Houses each one is made of (the build limit counts these).
-const CELLS: Dictionary[StringName, int] = {HOUSE: 1, BLOCK: 4, QUARTER: 9}
-## The merged kinds, biggest first: id -> side.
-const MERGED: Dictionary[StringName, int] = {QUARTER: 3, BLOCK: 2}
+const CELLS: Dictionary[StringName, int] = {HOUSE: 1, BLOCK: 4}
+## The merged kinds: id -> side.
+const MERGED: Dictionary[StringName, int] = {BLOCK: 2}
 
 
 static func count_houses(board: BoardData) -> int:
@@ -49,6 +51,22 @@ static func room(board: BoardData, buildings: Dictionary[StringName, BuildingDat
 				and (cell.building_turns == 0 or cell.building_upgrading):
 			total += buildings[cell.building_id].people_at(cell.building_level)
 	return total
+
+
+## Each 3×3 quarter of an older save becomes a 2×2 block and five houses of its level, all finished
+## (an upgrade under way is done).
+static func split_quarters(board: BoardData) -> void:
+	for cell in board.get_all_cells():
+		if cell.building_id != OLD_QUARTER or cell.coord != cell.building_origin:
+			continue
+		var corner := cell.coord
+		var level := cell.building_level + (1 if cell.building_upgrading else 0)
+		board.remove_building(corner)
+		board.place_building(BLOCK, corner, Vector2i(2, 2))
+		board.set_building_level(corner, level)
+		for step: Vector2i in [Vector2i(2, 0), Vector2i(2, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)]:
+			board.place_building(HOUSE, corner + step, Vector2i.ONE)
+			board.set_building_level(corner + step, level)
 
 
 ## Joins every full square of houses. Returns the new buildings: [{"id", "origin", "level"}].

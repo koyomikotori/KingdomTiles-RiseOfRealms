@@ -52,16 +52,24 @@ func test_houses_join_when_built() -> void:
 	check_eq(state.build(Housing.HOUSE, Vector2i(5, 0)), BuildRules.Result.LIMIT_REACHED, "Four per castle level")
 
 
-func test_a_block_joins_a_quarter() -> void:
+func test_a_block_is_the_biggest_and_old_quarters_are_split() -> void:
 	var state := _state()
 	_houses(state, CORNER, Vector2i(2, 2))
 	Housing.merge(state.board, state.buildings)
 	_houses(state, Vector2i(2, 0), Vector2i(1, 3))
 	_houses(state, Vector2i(0, 2), Vector2i(2, 1))
-	Housing.merge(state.board, state.buildings)
-	check_eq(state.board.get_cell(Vector2i(2, 2)).building_origin, CORNER, "One big building")
-	check_eq(state.board.get_cell(CORNER).building_id, Housing.QUARTER, "A quarter")
+	check_eq(Housing.merge(state.board, state.buildings).size(), 0, "Nothing bigger than a block (M30f)")
 	check_eq(Housing.count_houses(state.board), 9, "Nine houses")
+	# A quarter in a save from before M30f.
+	var older := _state()
+	older.board.place_building(Housing.OLD_QUARTER, CORNER, Vector2i(3, 3))
+	older.board.set_building_level(CORNER, 2)
+	Housing.split_quarters(older.board)
+	check_eq(older.board.get_cell(CORNER).building_id, Housing.BLOCK, "A block in its corner")
+	check_eq(Housing.count_houses(older.board), 9, "And five houses beside it")
+	check_eq(older.board.count_buildings(Housing.OLD_QUARTER, true), 0, "No quarter left")
+	check_eq(older.board.get_building_level(Vector2i(2, 2)), 2, "At its level")
+	check_eq(Population.room(older), 100 + 210 + 5 * 35, "People have room in all of them")
 
 
 func test_levels_must_match_and_are_kept() -> void:

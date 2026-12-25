@@ -65,7 +65,6 @@ var _touch_ok: Button
 ## What the pieces still in hand turn into at the end of the turn (M23b).
 var _leftover_view: RequirementView
 ## The cell info panel shows only its first line.
-var _info_collapsed := false
 ## The resource breakdown opened by clicking a resource (it stays open, unlike the tooltip).
 var _resource_popup: PanelContainer
 var _resource_popup_text: Label
@@ -177,11 +176,9 @@ func _ready() -> void:
 	_build_tab_buttons()
 	_build_resource_popup()
 	var info_panel: Control = cell_info_label.get_parent().get_parent()
-	info_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	info_panel.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			_info_collapsed = not _info_collapsed
-			_on_cell_hovered(board_view.get_hovered_cell()))
+	# Shown only while a cell is pointed at or picked (M30f); the mouse goes through to the map under it.
+	info_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info_panel.visible = false
 	_notices = NoticePanel.new()
 	$UI.add_child(_notices)
 	$UI.move_child(_notices, 0)
@@ -441,12 +438,10 @@ func _apply_touch_texts() -> void:
 ## the player clicked the panel.
 func _on_cell_hovered(coord: Vector2i) -> void:
 	var shown := coord if coord != BoardView.OFF_BOARD else _info_cell
-	var text := "Rê chuột lên một ô để xem thông tin.\nKéo chuột trái / phải: cuộn · Con lăn: zoom · G: tọa độ\nBấm khung này để thu gọn."
-	if Touch.active:
-		text = "Chạm một ô để xem thông tin.\nKéo: cuộn · Chụm hai ngón: zoom\nNhấn giữ: xem chú thích\nChạm khung này để thu gọn."
-	if shown != BoardView.OFF_BOARD and state.board.is_in_bounds(shown):
-		text = _describe_cell(state.board.get_cell(shown))
-	cell_info_label.text = text.get_slice("\n", 0) + " ▸" if _info_collapsed else text
+	var info_panel: Control = cell_info_label.get_parent().get_parent()
+	info_panel.visible = shown != BoardView.OFF_BOARD and state.board.is_in_bounds(shown)
+	if info_panel.visible:
+		cell_info_label.text = _describe_cell(state.board.get_cell(shown))
 	_update_ghost()
 
 
@@ -475,7 +470,8 @@ func _on_cell_clicked(coord: Vector2i) -> void:
 	elif state.board.get_cell(coord).has_building():
 		_open_building(state.board.get_cell(coord).building_origin)
 	else:
-		_set_info_cell(coord)
+		# The same cell again: done reading.
+		_set_info_cell(BoardView.OFF_BOARD if coord == _info_cell else coord)
 
 
 func _has_selection() -> bool:
@@ -1896,6 +1892,7 @@ func _rebuild_piece_cards() -> void:
 ## The ghost under the pointer, and what placing it there would do.
 ## The preview under the mouse, or at the tapped cell in touch mode (with the confirm bar).
 func _update_ghost() -> void:
+	board_view.holding = _has_selection()
 	if not _has_selection():
 		_touch_cell = BoardView.OFF_BOARD
 	var coord := _touch_cell if Touch.active else board_view.get_hovered_cell()

@@ -108,8 +108,8 @@ def icon_sunny() -> Canvas:
 
 def icon_rain() -> Canvas:
     c = Canvas(12, 12)
-    _cloud(c, 0)
-    for x, y in ((2, 7), (5, 8), (8, 7), (3, 10), (7, 10), (10, 9)):
+    _cloud(c, 2)
+    for x, y in ((3, 8), (6, 9), (9, 8)):
         c.px(x, y, F["rain"])
         c.px(x - 1, y + 1, F["rain"])
     c.outline()
@@ -129,7 +129,7 @@ def icon_fog() -> Canvas:
 def icon_wind() -> Canvas:
     c = Canvas(12, 12)
     for y, length in ((3, 9), (6, 11), (9, 7)):
-        c.hline(0, length - 2, y, F["wind"])
+        c.hline(1, length - 2, y, F["wind"])
         c.px(length - 1, y - 1, F["wind_dark"])
         c.px(length - 2, y - 2, F["wind_dark"])
     c.outline(F["wind_dark"])

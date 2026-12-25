@@ -5,7 +5,7 @@ icons for war, alliance and non-aggression pact. Called by generate.py.
 
 import random
 
-from pixel import P, Canvas, hex_color
+from pixel import P, Canvas, RoomyCanvas, hex_color
 
 INK = hex_color("4a3220")
 INK_LIGHT = hex_color("7a5a3a")
@@ -26,54 +26,101 @@ def parchment() -> Canvas:
     return c
 
 
-def mountain() -> Canvas:
-    """A peak drawn like ink on an old map (24×16): ink outline, hatching on the shaded side."""
-    c = Canvas(24, 16)
-    for y in range(16):
-        half = y * 0.75
-        x0, x1 = round(11.5 - half), round(11.5 + half)
-        for x in range(x0, x1 + 1):
-            c.px(x, y, hex_color("cdb88a") if x > 11 else hex_color("b9a275"))
-        c.px(x0, y, INK)
-        c.px(x1, y, INK)
-    for y in range(4, 15, 2):  # hatching
-        c.hline(round(11.5 - y * 0.75) + 2, 10, y, INK_LIGHT)
-    c.hline(10, 13, 0, hex_color("f4ecd8"))
-    c.px(11, 1, hex_color("f4ecd8"))
+# Bare rock from the lit side to the deep folds, and the snow on the tops (M30f).
+ROCK = [hex_color("c3bda4"), hex_color("a5a392"), hex_color("85877d"), hex_color("666b68")]
+SNOW_LIT, SNOW_SHADE = hex_color("f6f0e0"), hex_color("cfd2cc")
+
+
+def rocky(width: int, height: int, peaks: list, seed: int, snow: float = 0.0, mist: bool = True) -> Canvas:
+    """A rocky ridge in ink on an old map: `peaks` are (x, top y, half width at the foot) from the
+    back to the front. Uneven slopes, folds running down from each top (lit on their left), snow on
+    tops higher than `snow` of the picture, and a foot that fades into mist instead of a flat edge."""
+    rng = random.Random(seed)
+    c = Canvas(width, height)
+    for cx, top, spread in peaks:
+        tall = height - top
+        left, right, spine = [], [], []
+        l = r = m = 0.0
+        for d in range(tall):
+            # Steep near the top, wider toward the foot, with ledges.
+            grow = spread / tall * (0.55 + 0.9 * d / tall)
+            l += grow * rng.choice([0.0, 0.6, 1.2, 2.2])
+            r += grow * rng.choice([0.0, 0.7, 1.2, 2.1])
+            m += rng.choice([-0.8, 0.0, 0.4, 0.9])
+            left.append(round(cx - l))
+            right.append(round(cx + r))
+            spine.append(round(cx + max(-l * 0.4, min(r * 0.5, m))))
+        # Side folds: they leave the spine and run down to one side.
+        folds = [(rng.randint(2, max(3, tall // 2)), side * rng.uniform(0.5, 0.9)) for side in (-1, 1) * (2 + round(spread) // 7)]
+        for d in range(tall):
+            y = top + d
+            for x in range(left[d], right[d] + 1):
+                shade = 1 if x < spine[d] else 2
+                for start, lean in folds:
+                    if d <= start:
+                        continue
+                    fold = spine[start] + lean * (d - start)
+                    if 0 <= x - fold < 2.2:
+                        shade += 1
+                    elif -2.2 < x - fold < 0:
+                        shade -= 1
+                color = ROCK[max(0, min(3, shade))]
+                if snow and d < tall * snow + ((x * 7) % 5) - 2:
+                    color = SNOW_LIT if x <= spine[d] else SNOW_SHADE
+                c.px(x, y, color)
+            c.px(left[d], y, INK)
+            c.px(right[d], y, INK)
+            if d < tall * 0.6 and d % 5 != 4:
+                c.px(spine[d], y, INK_LIGHT)
+            # The outline has no gaps where a ledge juts out.
+            if d:
+                c.hline(left[d], max(left[d], left[d - 1] - 1), y, INK)
+                c.hline(min(right[d], right[d - 1] + 1), right[d], y, INK)
+        c.px(cx, top, INK)
+    if mist:
+        _mist(c)
     return c
+
+
+def _mist(c: Canvas) -> None:
+    """The lowest rows thin out into mist."""
+    for row in range(4):
+        y = c.height - 1 - row
+        for x in range(c.width):
+            red, green, blue, alpha = c.get(x, y)
+            if alpha:
+                part = (0.25, 0.5, 0.72, 0.88)[row]
+                mist = hex_color("efe4c4")
+                c.image.putpixel((x, y), tuple(round(v * part + w * (1 - part)) for v, w in zip((red, green, blue), mist))
+                                 + (round(255 * (0.55, 0.8, 1.0, 1.0)[row]),))
+
+
+def mountain() -> Canvas:
+    """A crag with a lower shoulder (30×22)."""
+    return rocky(30, 22, [(20, 8, 9), (12, 1, 11)], 5)
+
+
+def mountain_2() -> Canvas:
+    """A broad mountain, its top to the right (32×20)."""
+    return rocky(32, 20, [(9, 8, 8), (19, 2, 12)], 12)
 
 
 def trees() -> Canvas:
     """A small cluster of ink-drawn trees (18×14)."""
-    c = Canvas(18, 14)
+    c = RoomyCanvas(18, 14, 1, 1)
     for x0, y0 in ((1, 3), (7, 0), (11, 4)):
         for y in range(7):
             half = y * 0.6
             c.hline(round(x0 + 3 - half), round(x0 + 3 + half), y0 + y, hex_color("8a9a5a"))
         c.vline(x0 + 3, y0 + 7, y0 + 9, INK)
+    c.framed()
     c.outline(INK)
     return c
 
 
 def mountain_range() -> Canvas:
-    """Three peaks in a row, the middle one tall with snow (44×24), for mountain chains."""
-    c = Canvas(44, 24)
-    # The side peaks first; the tall snowy one in front covers them.
-    for cx, top, snow in ((10, 9, False), (34, 7, False), (22, 0, True)):
-        for y in range(top, 24):
-            half = (y - top) * 0.8
-            x0, x1 = round(cx - half), round(cx + half)
-            for x in range(max(0, x0), min(43, x1) + 1):
-                c.px(x, y, hex_color("cdb88a") if x > cx else hex_color("b9a275"))
-            c.px(max(0, x0), y, INK)
-            c.px(min(43, x1), y, INK)
-        for y in range(top + 4, 23, 2):
-            c.hline(round(cx - (y - top) * 0.8) + 2, cx - 2, y, INK_LIGHT)
-        if snow:
-            for y in range(top, top + 5):
-                half = (y - top) * 0.8
-                c.hline(round(cx - half) + 1, round(cx + half) - 1, y, hex_color("f4ecd8"))
-    return c
+    """A chain of five tops, the tallest under snow (56×30)."""
+    return rocky(56, 30, [(17, 7, 13), (40, 6, 13), (28, 0, 15), (9, 15, 8), (47, 14, 8)], 21, 0.3)
 
 
 def hills() -> Canvas:
@@ -92,12 +139,13 @@ def hills() -> Canvas:
 
 def pines() -> Canvas:
     """A dark pine forest (26×18): five narrow pines."""
-    c = Canvas(26, 18)
+    c = RoomyCanvas(26, 18, 1, 1)
     for x0, y0 in ((1, 4), (6, 0), (11, 3), (16, 1), (20, 5)):
         for y in range(10):
             half = y * 0.35 + (0.6 if y % 3 == 2 else 0)
             c.hline(round(x0 + 2 - half), round(x0 + 2 + half), y0 + y, hex_color("5f7a4a"))
         c.vline(x0 + 2, y0 + 10, min(17, y0 + 12), INK)
+    c.framed()
     c.outline(INK)
     return c
 
@@ -200,6 +248,7 @@ def icon_pact() -> Canvas:
 def draw_all() -> None:
     parchment().save("world/parchment.png")
     mountain().save("world/mountain.png")
+    mountain_2().save("world/mountain_2.png")
     trees().save("world/trees.png")
     mountain_range().save("world/mountain_range.png")
     hills().save("world/hills.png")

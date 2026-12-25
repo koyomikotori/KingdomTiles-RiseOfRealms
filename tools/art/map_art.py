@@ -6,7 +6,7 @@ game mirrors them. Soldiers come with a "_team" strip holding their clothes in g
 the player's color like the battle sprites.
 """
 
-from pixel import P, Canvas, hex_color
+from pixel import P, Canvas, RoomyCanvas, hex_color
 
 TEAM = hex_color("ff00ff")
 TEAM_DARK = hex_color("800080")
@@ -21,7 +21,7 @@ VILLAGER_CLOTHES = {"villager_a": (hex_color("8a6a44"), hex_color("6a4e30")),
 
 def villager(frame: int, cloth, cloth_dark) -> Canvas:
     """A villager in a straw hat (5×8): legs apart on frame 1."""
-    c = Canvas(7, 10)
+    c = RoomyCanvas(7, 10, 0, 1)
     c.hline(1, 5, 1, P["thatch"])
     c.hline(2, 4, 0, P["thatch"])
     c.rect(2, 2, 3, 2, SKIN)
@@ -32,6 +32,7 @@ def villager(frame: int, cloth, cloth_dark) -> Canvas:
     legs = (2, 4) if frame == 1 else (3, 3)
     for x in legs:
         c.vline(x, 7, 8, P["wood_deep"])
+    c.framed()
     c.outline()
     return c
 
@@ -59,7 +60,7 @@ def carry(kind: str) -> Canvas:
 
 def soldier(frame: int) -> Canvas:
     """A patrolling spearman (5×9) in the side's color with a conical hat."""
-    c = Canvas(7, 12)
+    c = RoomyCanvas(7, 12, 1, 1)
     c.vline(6, 0, 9, P["wood_dark"])
     c.px(6, 0, P["rock_light"])
     c.hline(1, 5, 2, P["thatch"])
@@ -72,6 +73,7 @@ def soldier(frame: int) -> Canvas:
     legs = (2, 4) if frame == 1 else (3, 3)
     for x in legs:
         c.vline(x, 8, 9, P["wood_deep"])
+    c.framed()
     c.outline()
     return c
 
@@ -96,7 +98,7 @@ def horse(frame: int) -> Canvas:
 
 def cart(frame: int) -> Canvas:
     """An ox pulling a cart loaded with sacks (13×8); the wheel spokes turn."""
-    c = Canvas(15, 10)
+    c = RoomyCanvas(15, 10, 0, 1)
     c.rect(1, 2, 6, 3, P["wood"])
     c.hline(1, 6, 2, P["wood_light"])
     c.rect(2, 0, 3, 2, P["thatch"])
@@ -110,13 +112,14 @@ def cart(frame: int) -> Canvas:
     legs = (9, 12) if frame == 0 else (10, 11)
     for x in legs:
         c.vline(x, 6, 7, P["wood_deep"])
+    c.framed()
     c.outline()
     return c
 
 
 def deer(frame: int) -> Canvas:
     """A deer with small antlers (7×7)."""
-    c = Canvas(7, 7)
+    c = RoomyCanvas(9, 9, 0, 1)
     c.rect(1, 4, 5, 2, P["dirt"])
     c.hline(1, 5, 5, P["dirt_dark"])
     c.rect(5, 2, 2, 2, P["dirt"])
@@ -127,6 +130,7 @@ def deer(frame: int) -> Canvas:
     legs = (1, 5) if frame == 0 else (2, 4)
     for x in legs:
         c.vline(x, 6, 7, P["dirt_dark"])
+    c.framed()
     c.outline()
     return c
 

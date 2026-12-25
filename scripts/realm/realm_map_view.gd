@@ -59,6 +59,12 @@ const ORDER_SPEED := 22.0
 const ORDER_BLINK := 0.9
 ## Room between our armies' flags.
 const FLAG_STEP := 26.0
+## More armies than this in a town stand in a second row, so they do not cover the next town's name.
+const FLAGS_PER_ROW := 3
+## Dust behind a marching army: puffs, how long each hangs in the air (seconds).
+const DUST_PUFFS := 7
+const DUST_TIME := 0.7
+const DUST_COLOR := Color(0.62, 0.5, 0.34, 0.8)
 ## Zoom over the scale that fits the whole map; a wheel step; a press moving farther is a drag.
 const MIN_ZOOM := 1.0
 const MAX_ZOOM := 2.2
@@ -67,7 +73,7 @@ const WHEEL_ZOOM := 1.15
 const DRAG_SLOP := 8.0
 ## The replay: seconds for the marches and for the towns changing hands, then for the view to go
 ## back where it was; room left around what it shows (map units).
-const MARCH_TIME := 1.2
+const MARCH_TIME := 1.8
 const CAPTURE_TIME := 1.4
 const RETURN_TIME := 0.4
 const REPLAY_ROOM := 90.0
@@ -148,6 +154,7 @@ func _process(delta: float) -> void:
 	if is_replaying():
 		if _framed:
 			_replay_age += delta
+			_time += delta
 			if _replay_age >= _march_time() + (CAPTURE_TIME if not _flips.is_empty() else 0.0):
 				end_replay()
 		queue_redraw()
@@ -233,11 +240,34 @@ func _frame_replay() -> void:
 
 ## Where a marching army's flag stands right now.
 func _march_position(army: RefCounted) -> Vector2:
+	return _march_ground(army, _replay_age) + Vector2(0, -absf(sin(_replay_age * 12.0)) * 3.0)
+
+
+## The way it walks, in the army's color with an arrow at the end, and the dust it kicks up.
+func _draw_march_trail(army: RefCounted, color: Color) -> void:
 	var path: Array = _moves[army]
-	var along := smoothstep(0.0, 1.0, _replay_age / MARCH_TIME) * (path.size() - 1)
+	for i in path.size() - 1:
+		_dash(RealmMap.position(path[i]), RealmMap.position(path[i + 1]), Color(color.darkened(0.2), 0.9), 5.0)
+	var to := RealmMap.position(path[-1])
+	_arrow(to, (to - RealmMap.position(path[-2])).normalized(), color.darkened(0.2), 1.3)
+	var born := floorf(_replay_age / DUST_TIME * DUST_PUFFS)
+	for i in DUST_PUFFS:
+		var start := (born - i) * DUST_TIME / DUST_PUFFS
+		var age := (_replay_age - start) / DUST_TIME
+		if start < 0.0 or age > 1.0:
+			continue
+		var side := (int(born) - i) % 3 - 1.0
+		var at := _march_ground(army, start) + Vector2(side * 5.0, 1.0 - age * 9.0 + side * 2.0)
+		var width := 4.0 + age * 8.0
+		draw_rect(Rect2(at - Vector2.ONE * width * 0.5, Vector2.ONE * width), Color(DUST_COLOR, DUST_COLOR.a * (1.0 - age)))
+
+
+## Where the army stands on its road `age` seconds into the replay.
+func _march_ground(army: RefCounted, age: float) -> Vector2:
+	var path: Array = _moves[army]
+	var along := smoothstep(0.0, 1.0, age / MARCH_TIME) * (path.size() - 1)
 	var leg := mini(int(along), path.size() - 2)
-	return RealmMap.position(path[leg]).lerp(RealmMap.position(path[leg + 1]), along - leg) \
-			+ Vector2(0, -absf(sin(_replay_age * 12.0)) * 3.0)
+	return RealmMap.position(path[leg]).lerp(RealmMap.position(path[leg + 1]), along - leg)
 
 
 func _is_marching(army: RefCounted) -> bool:
@@ -245,6 +275,11 @@ func _is_marching(army: RefCounted) -> bool:
 
 
 func _draw_marches() -> void:
+	# Every trail first, so no flag is under another army's dust.
+	for army in _moves:
+		if _is_marching(army):
+			_draw_march_trail(army, realm.nations[(army as NationArmy).nation].color if army is NationArmy
+					else Realm.flag_color(army as Realm.Force))
 	for army in _moves:
 		if not _is_marching(army):
 			continue
@@ -622,7 +657,9 @@ func _draw_way(path: Array[int], from: int, goal: int, color: Color, width: floa
 	var shown := Color(color, 0.55 + 0.45 * absf(sin(_time * PI / ORDER_BLINK)))
 	var last := from
 	for id in path:
+		var road := RealmMap.position(id) - RealmMap.position(last)
 		_dash(RealmMap.position(last), RealmMap.position(id), shown, width)
+		_arrow(RealmMap.position(id), road.normalized(), shown, width / 5.0)
 		draw_circle(RealmMap.position(id), 7.0, shown)
 		last = id
 	draw_arc(RealmMap.position(last), 30.0, 0.0, TAU, 32, shown, 3.0)
@@ -647,13 +684,15 @@ func _draw_threat(army: NationArmy) -> void:
 	var from := RealmMap.position(army.town) if army.town >= 0 else Hordes.entry_point(army.target)
 	var to := RealmMap.position(army.target)
 	_dash(from, to, color, 4.0 if army.town >= 0 else 7.0)
-	var direction := (to - from).normalized()
+	_arrow(to, (to - from).normalized(), color, 1.0 if army.town >= 0 else 1.7)
+
+
+## An arrowhead at the edge of the town at `to`.
+func _arrow(to: Vector2, direction: Vector2, color: Color, big: float) -> void:
 	var tip := to - direction * 22.0
-	var big := 1.0 if army.town >= 0 else 1.7
 	var side := direction.orthogonal() * 8.0 * big
 	var back := direction * 14.0 * big
 	draw_colored_polygon(PackedVector2Array([tip, tip - back + side, tip - back - side]), color)
-
 
 
 ## A dashed line crawling from `from` to `to`, kept clear of both towns.
@@ -756,8 +795,11 @@ func _draw_forces(town_id: int) -> void:
 	var here := realm.forces_at(town_id).filter(func(force: Realm.Force) -> bool: return not _is_marching(force))
 	if here.is_empty():
 		return
-	var base := RealmMap.position(town_id) + Vector2(20, -30)
-	var plate := Rect2(base + Vector2(-6, -ArmyFlag.POLE - 8), Vector2(here.size() * FLAG_STEP + 8, ArmyFlag.POLE + 12))
+	var rows := ceili(here.size() / float(FLAGS_PER_ROW))
+	# One row stands over the town's right shoulder; more go down its right side, clear of the next town.
+	var base := RealmMap.position(town_id) + (Vector2(20, -30) if rows == 1 else Vector2(26, 6 + rows * (ArmyFlag.POLE + 5)))
+	var plate := Rect2(base + Vector2(-6, -ArmyFlag.POLE - 8), Vector2(mini(here.size(), FLAGS_PER_ROW) * FLAG_STEP + 8, ArmyFlag.POLE + 12))
+	plate = plate.grow_individual(0, (rows - 1) * (ArmyFlag.POLE + 5), 0, 0)
 	if _plate == null:
 		_plate = StyleBoxFlat.new()
 		_plate.bg_color = Color(0.98, 0.95, 0.85, 0.92)
@@ -769,7 +811,7 @@ func _draw_forces(town_id: int) -> void:
 	draw_style_box(_plate, plate)
 	for i in here.size():
 		var force: Realm.Force = here[i]
-		var foot := base + Vector2(i * FLAG_STEP, 0.0)
+		var foot := base + Vector2(i % FLAGS_PER_ROW * FLAG_STEP, (i / FLAGS_PER_ROW - rows + 1) * (ArmyFlag.POLE + 5))
 		if force == selected_force:
 			var pulse := 0.35 + 0.3 * absf(sin(_time * PI / ORDER_BLINK))
 			draw_rect(Rect2(foot + Vector2(-4, -ArmyFlag.POLE - 5), Vector2(FLAG_STEP, ArmyFlag.POLE + 7)),

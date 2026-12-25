@@ -14,7 +14,7 @@ const CASTLE_PEOPLE_PER_LEVEL := 60
 ## finished kind on the board, Housing.biggest); ROOMY_GROWTH times as many while the homes are less
 ## than ROOMY_SHARE full.
 const GROWTH := 10.0
-const GROWTH_SHARE: Dictionary[StringName, float] = {Housing.HOUSE: 0.04, Housing.BLOCK: 0.06, Housing.QUARTER: 0.08}
+const GROWTH_SHARE: Dictionary[StringName, float] = {Housing.HOUSE: 0.04, Housing.BLOCK: 0.06}
 const ROOMY_SHARE := 0.5
 const ROOMY_GROWTH := 1.5
 ## M29a (GDD §55): while that empty, each house (a merged one counts for all it is made of) also

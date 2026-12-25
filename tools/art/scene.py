@@ -74,8 +74,8 @@ def shade(art: Image.Image, amount: float, tint) -> Image.Image:
 def man(name: str, team=RED, state: str = "stand", frame: int = 0) -> Image.Image:
     """One frame of a unit or officer sheet, tinted like GameArt.draw_unit."""
     base = image("units", name)
-    officer = name.startswith(("advisor", "general"))
-    size = (base.width // 4, base.height // (5 if officer else 6))
+    rows = 7 if name.startswith("general") else 5 if name.startswith("advisor") else 6
+    size = (base.width // 4, base.height // rows)
     box = (frame * size[0], STATES.index(state) * size[1])
     region = box + (box[0] + size[0], box[1] + size[1])
     out = base.crop(region)
@@ -92,7 +92,8 @@ def man(name: str, team=RED, state: str = "stand", frame: int = 0) -> Image.Imag
 
 def house(name: str, frames: int = 1) -> Image.Image:
     art = image("buildings", name)
-    return art.crop((0, 0, art.width // frames, art.height))
+    # Down to its foot: the picture keeps empty room under it (BuildingCanvas).
+    return art.crop((0, 0, art.width // frames, art.getbbox()[3]))
 
 
 def walker(name: str, frame: int = 0) -> Image.Image:

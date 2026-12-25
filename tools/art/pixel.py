@@ -131,6 +131,43 @@ class RoomyCanvas(Canvas):
         return self
 
 
+class BuildingCanvas(Canvas):
+    """A building drawn in `width`×`height` coordinates with `room` more pixels on every side, so roof
+    tips, poles, smoke and the outline are never cut off (M30f). Loops over the picture use cells()."""
+
+    def __init__(self, width: int, height: int, room: int = 2):
+        self.room = room
+        super().__init__(width + 2 * self.room, height + 2 * self.room)
+
+    def px(self, x: int, y: int, color) -> None:
+        super().px(x + self.room, y + self.room, color)
+
+    def get(self, x: int, y: int):
+        if 0 <= x + self.room < self.width and 0 <= y + self.room < self.height:
+            return super().get(x + self.room, y + self.room)
+        return CLEAR
+
+    def paste(self, other: Canvas, x: int, y: int) -> None:
+        super().paste(other, x + self.room, y + self.room)
+
+    def cells(self):
+        for y in range(-self.room, self.height - self.room):
+            for x in range(-self.room, self.width - self.room):
+                yield x, y
+
+    def ellipse(self, cx: float, cy: float, rx: float, ry: float, color) -> None:
+        for x, y in self.cells():
+            if ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1.0:
+                self.px(x, y, color)
+
+    def outline(self, color=None) -> None:
+        color = color or P["outline"]
+        solid = {cell for cell in self.cells() if self.get(*cell)[3] > 0}
+        for x, y in self.cells():
+            if (x, y) not in solid and any((x + dx, y + dy) in solid for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                self.px(x, y, color)
+
+
 def speckle(canvas: Canvas, rng: random.Random, colors: list, count: int) -> None:
     for _ in range(count):
         canvas.px(rng.randrange(canvas.width), rng.randrange(canvas.height), rng.choice(colors))

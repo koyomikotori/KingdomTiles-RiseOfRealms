@@ -3,10 +3,27 @@ extends "res://tests/test_suite.gd"
 var terrains := TerrainLibrary.load_all()
 
 
+## Read once: the odds tests build thousands of kingdoms. Read-only data, never changed by a game.
+var _shapes := PieceShapeLibrary.load_all()
+var _buildings := BuildingData.load_all()
+var _units := UnitData.load_all()
+## Held so that Godot keeps the files every new kingdom loads in its cache.
+var _held := _load_data()
+
+
+func _load_data() -> Array[Resource]:
+	var held: Array[Resource] = []
+	for folder in DirAccess.get_directories_at("res://data"):
+		for file in DirAccess.get_files_at("res://data/" + folder):
+			if file.ends_with(".tres"):
+				held.append(load("res://data/%s/%s" % [folder, file]))
+	return held
+
+
 func _state() -> KingdomState:
-	var gen := PieceGenerator.new(PieceShapeLibrary.load_all(), terrains, 1)
+	var gen := PieceGenerator.new(_shapes, terrains, 1)
 	var state := KingdomState.new(BoardData.create_starting_board(12), PieceHand.new(gen), terrains,
-			BuildingData.load_all(), UnitData.load_all(), 3)
+			_buildings, _units, 3)
 	state.start()
 	state.turn = 5
 	return state

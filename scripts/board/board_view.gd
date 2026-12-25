@@ -39,7 +39,11 @@ const TERRITORY_BORDER_COLOR := Color(1.0, 0.88, 0.4)
 ## M20b: the edge and name of a Region (Economy.regions), inset a little inside the cells.
 const REGION_COLOR := Color(1.0, 0.97, 0.8, 0.9)
 const REGION_INSET := 4.0
-const REGION_FONT_SIZE := 14
+## Region names keep this size on screen however far the map is zoomed out (M30f).
+const REGION_FONT_SIZE := 15
+const REGION_PLATE_COLOR := Color(0.16, 0.1, 0.05, 0.82)
+## Star cells rest at this strength; they shine while land or a building is held, or pointed at.
+const KEY_REST_ALPHA := 0.38
 const TERRITORY_SHADOW_COLOR := Color(0.17, 0.11, 0.07, 0.8)
 const HOVER_COLOR := Color(1, 1, 1, 0.9)
 ## Land outside the kingdom is darkened (wild land already has its own dull tile).
@@ -79,6 +83,12 @@ var waiting: Dictionary[Vector2i, bool] = {}:
 			waiting = value
 			_glow.queue_redraw()
 
+## Land or a building is picked to be placed (set by the kingdom scene): star cells shine.
+var holding := false:
+	set(value):
+		if holding != value:
+			holding = value
+			queue_redraw()
 ## The cell whose information is shown (clicked with nothing selected), or OFF_BOARD.
 var selected_cell := OFF_BOARD:
 	set(value):
@@ -142,6 +152,10 @@ var _pops: Dictionary[Vector2i, float] = {}
 ## it only redraws when the land changes, not with every building animation frame, and draws each
 ## kind of tile together so a phone gets a few draw calls instead of two per cell.
 var _ground := Node2D.new()
+## Region names [middle of the top edge, name] on their own layer over the buildings, and the zoom they are drawn for.
+var _names := Node2D.new()
+var _region_names: Array[Array] = []
+var _names_zoom := 1.0
 
 
 func _ready() -> void:
@@ -149,6 +163,8 @@ func _ready() -> void:
 	_ground.show_behind_parent = true
 	_ground.draw.connect(_draw_ground)
 	add_child(_ground)
+	_names.draw.connect(_draw_region_names)
+	_badges.add_child(_names)
 	var outline := ShaderMaterial.new()
 	outline.shader = Shader.new()
 	outline.shader.code = WAITING_SHADER
@@ -222,7 +238,23 @@ func _draw_spotlight() -> void:
 	_badges.draw_rect(area.grow(grow), Color(1.0, 0.92, 0.45, fade), false, 3.0)
 
 
+## Nothing is pointed at any more (the mouse went over a panel).
+func clear_hover() -> void:
+	if _hovered != OFF_BOARD:
+		_hovered = OFF_BOARD
+		cell_hovered.emit(OFF_BOARD)
+		queue_redraw()
+
+
 func _process(delta: float) -> void:
+	# The mouse went over a panel: nothing on the map is pointed at (a held piece stays where it was).
+	if _hovered != OFF_BOARD and not Touch.active and _ghost_piece == null and _ghost_building == null \
+			and get_viewport().gui_get_hovered_control() != null:
+		clear_hover()
+	var zoom := maxf(0.1, get_global_transform_with_canvas().get_scale().x)
+	if not is_equal_approx(zoom, _names_zoom):
+		_names_zoom = zoom
+		_names.queue_redraw()
 	if _spot_left > 0.0:
 		_spot_left -= delta
 		_badges.queue_redraw()
@@ -374,8 +406,9 @@ func _update_hover(screen_position: Vector2) -> void:
 func _draw() -> void:
 	if _board == null:
 		return
+	_draw_key_cells(true)
 	_draw_buildings()
-	_draw_key_frames()
+	_draw_key_cells(false)
 	_badges.queue_redraw()
 	if show_coords:
 		_draw_coords()
@@ -395,20 +428,17 @@ func _draw_ground() -> void:
 		return
 	_draw_scenery()
 	var groups: Dictionary = {}
-	var keys: Array[Rect2] = []
 	for cell in _board.get_all_cells():
 		var rect := _cell_rect(cell.coord)
 		var tint := Color.WHITE if cell.owned or not cell.has_terrain() else UNOWNED_TINT
 		var falling := cell.coord in _falling
-		var texture := GameArt.terrain(&"" if falling else cell.terrain_id)
+		var texture := GameArt.terrain_at(&"" if falling else cell.terrain_id, cell.coord)
 		if texture == null:
 			_ground.draw_rect(rect, EMPTY_COLOR if not cell.has_terrain() else _terrain_color(cell.terrain_id) * tint)
 		else:
 			if not groups.has(texture):
 				groups[texture] = []
 			groups[texture].append([rect, tint])
-		if cell.is_key and not falling:
-			keys.append(rect)
 	for texture: Texture2D in groups:
 		for item: Array in groups[texture]:
 			_ground.draw_texture_rect(texture, item[0], false, item[1])
@@ -421,8 +451,6 @@ func _draw_ground() -> void:
 		grid.append(Vector2(0, y * TILE_SIZE))
 		grid.append(Vector2(size.x, y * TILE_SIZE))
 	_ground.draw_multiline(grid, GRID_COLOR, 1.0)
-	for rect in keys:
-		draw_key_marker(_ground, rect)
 	_ground.draw_rect(Rect2(Vector2.ZERO, size).grow(1), BOARD_EDGE_COLOR, false, 2.0)
 	_draw_regions()
 	var border := _territory_edges()
@@ -505,31 +533,37 @@ static func draw_terrain(canvas: CanvasItem, rect: Rect2, terrain_id: StringName
 	return true
 
 
-## Key cells (×2) keep a gold frame on top of their building, so they stay easy to spot.
-func _draw_key_frames() -> void:
+## Star cells (×2): the gold star under their building (`under`), a gold frame over it. Faint until
+## they matter (M30f), so a rich field does not glitter all over.
+func _draw_key_cells(under: bool) -> void:
 	for cell in _board.get_all_cells():
-		if cell.is_key and not cell.coord in _falling:
-			_draw_key_frame(_cell_rect(cell.coord))
+		if not cell.is_key or cell.coord in _falling:
+			continue
+		var tint := Color(1, 1, 1, 1.0 if holding or cell.coord == _hovered or cell.coord == selected_cell else KEY_REST_ALPHA)
+		if under:
+			draw_key_marker(self, _cell_rect(cell.coord), tint)
+		else:
+			_draw_key_frame(_cell_rect(cell.coord), tint)
 
 
-func _draw_key_frame(rect: Rect2) -> void:
+func _draw_key_frame(rect: Rect2, tint: Color = Color.WHITE) -> void:
 	var frame := GameArt.key_frame()
 	if frame != null:
-		draw_texture_rect(frame, rect, false)
+		draw_texture_rect(frame, rect, false, tint)
 	else:
-		draw_rect(rect.grow(-1), KEY_MARKER_COLOR, false, 2.0)
+		draw_rect(rect.grow(-1), KEY_MARKER_COLOR * tint, false, 2.0)
 
 
 ## Gold diamond over a key cell. Static so piece cards can share it.
-static func draw_key_marker(canvas: CanvasItem, rect: Rect2) -> void:
+static func draw_key_marker(canvas: CanvasItem, rect: Rect2, tint: Color = Color.WHITE) -> void:
 	var texture := GameArt.key_marker()
 	if texture != null:
-		canvas.draw_texture_rect(texture, rect, false)
+		canvas.draw_texture_rect(texture, rect, false, tint)
 		return
 	var c := rect.get_center()
 	var r := rect.size.x * 0.22
 	var points := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)])
-	canvas.draw_colored_polygon(points, KEY_MARKER_COLOR)
+	canvas.draw_colored_polygon(points, KEY_MARKER_COLOR * tint)
 
 
 func _terrain_color(terrain_id: StringName) -> Color:
@@ -540,7 +574,7 @@ func _terrain_color(terrain_id: StringName) -> Color:
 ## Draws an edge wherever an owned cell touches a non-owned cell or the board edge.
 ## The kingdom's outline: pairs of points for draw_multiline.
 func _draw_regions() -> void:
-	var font := ThemeDB.fallback_font
+	_region_names.clear()
 	for region in Economy.regions(_board):
 		var cells := {}
 		for coord: Vector2i in region.cells:
@@ -568,10 +602,23 @@ func _draw_regions() -> void:
 				top = rect.position
 		_ground.draw_multiline(lines, REGION_COLOR, 2.0)
 		var name: String = Economy.REGION_NAMES[region.terrain]
-		_ground.draw_string_outline(font, top + Vector2(REGION_INSET + 2, REGION_INSET + REGION_FONT_SIZE), name,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, REGION_FONT_SIZE, 4, Color(0, 0, 0, 0.8))
-		_ground.draw_string(font, top + Vector2(REGION_INSET + 2, REGION_INSET + REGION_FONT_SIZE), name,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, REGION_FONT_SIZE, REGION_COLOR)
+		# The name sits on the middle of the region's top edge.
+		var edge := top + Vector2(TILE_SIZE * 0.5, REGION_INSET)
+		while cells.has(local_to_cell(edge + Vector2(TILE_SIZE, 0))):
+			edge.x += TILE_SIZE
+		_region_names.append([Vector2((top.x + edge.x + TILE_SIZE * 0.5) * 0.5, edge.y), name])
+	_names.queue_redraw()
+
+
+## The region names on small dark plates, the same size on screen at every zoom.
+func _draw_region_names() -> void:
+	var font := ThemeDB.fallback_font
+	for entry: Array in _region_names:
+		_names.draw_set_transform(entry[0], 0.0, Vector2.ONE / _names_zoom)
+		var width := font.get_string_size(entry[1], HORIZONTAL_ALIGNMENT_LEFT, -1, REGION_FONT_SIZE).x
+		_names.draw_rect(Rect2(-width * 0.5 - 7, -11, width + 14, 22), REGION_PLATE_COLOR)
+		_names.draw_string(font, Vector2(-width * 0.5, 5), entry[1], HORIZONTAL_ALIGNMENT_LEFT, -1, REGION_FONT_SIZE, REGION_COLOR)
+	_names.draw_set_transform(Vector2.ZERO)
 
 
 func _territory_edges() -> PackedVector2Array:

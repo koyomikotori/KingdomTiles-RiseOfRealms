@@ -5,7 +5,7 @@ Item types match Item.type_key() in scripts/equipment/item.gd; legendary ids mat
 data/legendary_items/.
 """
 
-from pixel import CLEAR, P, Canvas, hex_color
+from pixel import CLEAR, P, BuildingCanvas, Canvas, hex_color
 
 K = {
     "steel": hex_color("dde3ea"), "steel_dark": hex_color("9aa4b2"), "edge": hex_color("ffffff"),
@@ -344,7 +344,7 @@ def item_frames() -> list:
 
 def forge(frame: int = 0) -> Canvas:
     """A smithy: dark tile roof, stone chimney with a glow and smoke, an anvil by the open front."""
-    c = Canvas(16, 16)
+    c = BuildingCanvas(16, 16)
     c.rect(2, 8, 11, 6, P["wall"])
     c.hline(2, 12, 13, P["wall_shade"])
     for row in range(4):
@@ -377,7 +377,8 @@ def draw_all() -> None:
     for rarity, canvas in enumerate(frames[1:]):
         canvas.save(f"items/frame_{rarity}.png")
     forge().save("buildings/forge.png")
-    strip = Canvas(16 * 4, 16)
+    size = forge().width
+    strip = Canvas(size * 4, size)
     for f in range(4):
-        strip.paste(forge(f), f * 16, 0)
+        strip.paste(forge(f), f * size, 0)
     strip.save("buildings/forge_anim.png")

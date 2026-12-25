@@ -973,7 +973,7 @@ def camp() -> tuple:
             c.px(x0 + w // 2 + half, 40 - h + row, TEAM_DARK)
         c.vline(x0 + w // 2, 40 - h, 39, TEAM)
         c.rect(x0 + w // 2 - 1, 34, 3, 6, P["door"])
-    for x in (20, 60, 90):
+    for x in (20, 60, 87):
         c.vline(x, 8, 39, P["wood_dark"])
         c.rect(x + 1, 8, 6, 5, TEAM)
         c.px(x + 6, 12, TEAM_DARK)
