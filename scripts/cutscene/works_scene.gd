@@ -4,6 +4,7 @@ extends Cutscene
 ## in dust for a moment, then the people run up cheering under fireworks.
 
 const FOOT := 262.0
+const CASTLE_ROOM := 3.0
 const GROUND := 215.0
 ## The landscape behind each wonder, after the land it is built on.
 const LANDS: Dictionary[StringName, StringName] = {&"great_dike": &"lake", &"great_wall": &"hill",
@@ -111,7 +112,9 @@ func _paint_set(c: CanvasItem) -> void:
 	if _wonder == null:
 		var shake := roundf(sin(time * 55.0) * 3.0) if time < _swap_at else 0.0
 		var texture := GameArt.castle(_level - 1 if time < _swap_at else _level, _state.player_color)
-		put(c, texture, Vector2(shake, FOOT), 4.0 if time < _swap_at else 5.5, _landing())
+		var art_scale := 4.0 if time < _swap_at else 5.5
+		# The castle's picture keeps CASTLE_ROOM empty pixels under its wall.
+		put(c, texture, Vector2(shake, FOOT + CASTLE_ROOM * art_scale), art_scale, _landing())
 	elif time < _swap_at:
 		_paint_site(c)
 	else:

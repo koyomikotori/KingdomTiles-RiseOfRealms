@@ -30,6 +30,8 @@ static func pieces() -> Array[Dictionary]:
 		var at := Vector2(rng.randf_range(10.0, RealmMap.MAP_SIZE.x - 10.0), rng.randf_range(20.0, RealmMap.MAP_SIZE.y))
 		var piece := PIECES[rng.randi() % PIECES.size()]
 		if _is_open(at):
+			if piece == &"mountain" and _pieces.size() % 2 == 1:
+				piece = &"mountain_2"
 			_pieces.append({"piece": piece, "pos": at})
 	_pieces.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.pos.y < b.pos.y)
 	return _pieces

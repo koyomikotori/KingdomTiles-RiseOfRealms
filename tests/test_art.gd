@@ -18,7 +18,7 @@ func test_every_building_has_a_picture() -> void:
 		check(GameArt.building(building_id) != null, "Picture for %s" % building_id)
 	for level in range(1, 7):
 		var castle := GameArt.castle(level)
-		check(castle != null and castle.get_size() == Vector2(32, 32), "Castle level %d is 32×32" % level)
+		check(castle != null and castle.get_size() == Vector2(38, 38), "Castle level %d is 32×32 with 3 px of room" % level)
 		check(GameArt.level_badge(level) != null, "Level badge %d" % level)
 	check(GameArt.castle(9) == GameArt.castle(6), "Levels past the art use the top castle")
 

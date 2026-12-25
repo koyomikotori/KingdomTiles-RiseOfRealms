@@ -27,20 +27,20 @@ func test_merged_homes_grow_faster() -> void:
 	var state := _state()
 	var board := state.board
 	state.castle_level = 4
-	var shares: Array[float] = [0.04, 0.06, 0.08]
-	for i in 3:
+	var shares: Array[float] = [0.04, 0.06]
+	for i in 2:
 		if i > 0:
 			var side := i + 1
 			var corner := Vector2i(0, (i - 1) * 3)
 			for y in side:
 				for x in side:
 					board.set_land(corner + Vector2i(x, y), &"grass", false)
-			check(board.place_building([Housing.BLOCK, Housing.QUARTER][i - 1], corner, Vector2i.ONE * side), "Placed")
+			check(board.place_building(Housing.BLOCK, corner, Vector2i.ONE * side), "Placed")
 		state.population.people = roundi(Population.room(state) * 0.7)
 		check_eq(state.population.growth(state), roundi(10 + state.population.people * shares[i]), "10 + %d%%" % roundi(shares[i] * 100))
-	for cell in board.get_building_cells(Vector2i(0, 3)):
+	for cell in board.get_building_cells(Vector2i(0, 0)):
 		cell.building_turns = 1
-	check_eq(Housing.biggest(board), Housing.BLOCK, "One still being built does not count")
+	check_eq(Housing.biggest(board), Housing.HOUSE, "One still being built does not count")
 
 
 func test_the_starting_board_has_little_water_and_rock() -> void:

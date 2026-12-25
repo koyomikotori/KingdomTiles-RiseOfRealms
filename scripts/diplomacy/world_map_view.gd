@@ -53,7 +53,6 @@ const WHEEL_ZOOM := 1.15
 const TIER_COLORS: Array[Color] = [Color(0.9, 0.2, 0.2), Color(0.95, 0.55, 0.25), Color(0.75, 0.75, 0.75),
 		Color(0.45, 0.85, 0.45), Color(0.3, 1.0, 0.6)]
 const LABEL_FONT_SIZE := 13
-const HINT_FONT_SIZE := 13
 ## Clans out of reach are drawn with this alpha.
 const FAR_ALPHA := 0.45
 const FAR_BANNER := Color(0.55, 0.52, 0.48)
@@ -277,9 +276,9 @@ func _place_decorations(rng: RandomNumberGenerator) -> void:
 		var region := region_value(at)
 		var piece: StringName
 		if region > 0.45:
-			piece = &"mountain_range" if rng.randf() < 0.5 else &"mountain"
+			piece = &"mountain_range" if rng.randf() < 0.4 else (&"mountain" if rng.randf() < 0.5 else &"mountain_2")
 		elif region > 0.25:
-			piece = &"mountain" if rng.randf() < 0.6 else &"hills"
+			piece = (&"mountain" if rng.randf() < 0.5 else &"mountain_2") if rng.randf() < 0.6 else &"hills"
 		elif region < -0.45:
 			piece = &"pines" if rng.randf() < 0.6 else &"trees"
 		elif region < -0.25:
@@ -381,11 +380,6 @@ func _draw() -> void:
 	_draw_clan_wars()
 	draw_set_transform(Vector2.ZERO)
 	_draw_edges()
-	var font := ThemeDB.fallback_font
-	var hint := "Kéo để di chuyển, chụm hai ngón để phóng to / thu nhỏ" if Touch.active else "Kéo chuột để di chuyển, cuộn chuột để phóng to / thu nhỏ"
-	var at := Vector2(14, size.y - 14)
-	draw_string_outline(font, at, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, HINT_FONT_SIZE, 5, LABEL_OUTLINE)
-	draw_string(font, at, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, HINT_FONT_SIZE, UiPalette.MUTED)
 
 
 ## M19a: crossed swords halfway between the nearest squares of every two clans at war.

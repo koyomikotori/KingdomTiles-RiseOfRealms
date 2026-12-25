@@ -119,7 +119,7 @@ def logistics() -> Canvas:
     for x, y in ((9, 21), (24, 20)):
         put(c, house("granary"), x, y)
     cart = image("map", "cart")
-    stand(c, cart.crop((0, 0, 15, 10)), 45, 27, half=7)
+    stand(c, cart.crop((0, 0, 15, cart.height)), 45, 27, half=7)
     for x, y in ((10, 24), (18, 24), (6, 28), (14, 28), (22, 28)):  # sacks of rice
         c.ellipse(x, y - 1, 4.2, 3.4, INK)
         c.ellipse(x, y - 1, 3.2, 2.4, P["paper"])

@@ -9,7 +9,7 @@ scales it ×2 with nearest filtering; icons and UI frames are written already sc
 
 import random
 
-from pixel import ASSETS, CLEAR, P, UI_SCALE, Canvas, hex_color, speckle, speckle_area
+from pixel import ASSETS, CLEAR, P, UI_SCALE, BuildingCanvas, Canvas, hex_color, speckle, speckle_area
 import battle_art
 import foot_art
 import general_art
@@ -176,8 +176,6 @@ def smoke_puffs(c: Canvas, x: int, y: int, frame: int) -> None:
     for i in range(2):
         k = (frame + 2 * i) % ANIM_FRAMES
         yy = y - k
-        if yy < 0:
-            continue
         c.px(x + k // 2, yy, SMOKE if k < 3 else SMOKE_DARK)
         if k >= 2:
             c.px(x + k // 2 + 1, yy, SMOKE_DARK)
@@ -230,7 +228,7 @@ def castle(level: int, frame: int = 0) -> Canvas:
     four corner towers and a gate around a courtyard, and a keep in the middle that gains roof
     tiers, banners and gold trim with the castle level."""
     rng = random.Random(level)
-    c = Canvas(32, 32)
+    c = BuildingCanvas(32, 32, 3)
     # Courtyard.
     c.rect(3, 8, 26, 17, P["courtyard"])
     speckle_area(c, rng, 4, 9, 27, 23, P["courtyard_dark"], 30)
@@ -288,16 +286,15 @@ def castle(level: int, frame: int = 0) -> Canvas:
                 c.px(left + 1, 14, CLEAR)
                 c.px(left + 1, 16, P["red"])
     if level >= 6:  # gold trim on every roof ridge
-        for y in range(c.height):
-            for x in range(c.width):
-                if c.get(x, y) == P["roof_light"]:
-                    c.px(x, y, P["gold"])
+        for x, y in c.cells():
+            if c.get(x, y) == P["roof_light"]:
+                c.px(x, y, P["gold"])
     c.outline()
     return c
 
 
 def hall(roof: str, roof_dark: str, wall_w: int = 12) -> Canvas:
-    c = Canvas(16, 16)
+    c = BuildingCanvas(16, 16)
     left = (16 - wall_w) // 2
     c.rect(left, 8, wall_w, 6, P["wall"])
     c.hline(left, left + wall_w - 1, 13, P["wall_shade"])
@@ -326,7 +323,7 @@ def barracks(frame: int = 0) -> Canvas:
 
 
 def watchtower(frame: int = 0) -> Canvas:
-    c = Canvas(16, 16)
+    c = BuildingCanvas(16, 16)
     for x in (5, 10):
         c.vline(x, 6, 14, P["wood_dark"])
     for y in (9, 12):
@@ -345,7 +342,7 @@ def watchtower(frame: int = 0) -> Canvas:
 
 
 def farm(frame: int = 0) -> Canvas:
-    c = Canvas(16, 16)
+    c = BuildingCanvas(16, 16)
     c.rect(2, 9, 9, 5, P["wall"])
     c.rect(5, 10, 2, 4, P["door"])
     for row in range(5):
@@ -379,12 +376,11 @@ def lumber_mill(frame: int = 0) -> Canvas:
 
 
 def mine(frame: int = 0) -> Canvas:
-    c = Canvas(16, 16)
+    c = BuildingCanvas(16, 16)
     c.ellipse(8, 11, 7.2, 5.6, P["rock"])
-    for y in range(c.height):
-        for x in range(c.width):
-            if c.get(x, y)[3] and y >= 12:
-                c.px(x, y, P["rock_dark"])
+    for x, y in c.cells():
+        if c.get(x, y)[3] and y >= 12:  # flat on the ground
+            c.px(x, y, P["rock_dark"] if y < 15 else CLEAR)
     c.rect(5, 9, 6, 6, P["door"])  # tunnel with timber frame
     c.vline(5, 9, 14, P["wood"])
     c.vline(10, 9, 14, P["wood"])
@@ -405,7 +401,7 @@ def mine(frame: int = 0) -> Canvas:
 
 def war_stable(frame: int = 0) -> Canvas:
     """A long thatched stable with a horse looking out of its stall and a hay bale by the door."""
-    c = Canvas(16, 16)
+    c = BuildingCanvas(16, 16)
     c.rect(1, 8, 13, 6, P["wood"])
     c.hline(1, 13, 13, P["wood_dark"])
     for x in (1, 7, 13):
@@ -428,7 +424,7 @@ def war_stable(frame: int = 0) -> Canvas:
 
 def archery_range(frame: int = 0) -> Canvas:
     """A small roofed shed and a straw target with red and white rings on a stand, an arrow in it."""
-    c = Canvas(16, 16)
+    c = BuildingCanvas(16, 16)
     c.rect(1, 9, 6, 5, P["wall"])
     c.hline(1, 6, 13, P["wall_shade"])
     for row in range(3):
@@ -475,7 +471,7 @@ def martial_hall(frame: int = 0) -> Canvas:
 
 def military_academy(frame: int = 0) -> Canvas:
     """A two-tier blue-roofed academy with gold ridge tips and a small cannon on the yard."""
-    c = Canvas(16, 16)
+    c = BuildingCanvas(16, 16)
     c.rect(2, 8, 12, 5, P["wall"])
     c.hline(2, 13, 12, P["wall_shade"])
     curved_roof(c, 1, 5, 14, 3)
@@ -505,7 +501,7 @@ def military_academy(frame: int = 0) -> Canvas:
 
 def market(frame: int = 0) -> Canvas:
     """A market stall under a red and white striped awning, crates and a basket of fruit, a lantern."""
-    c = Canvas(16, 16)
+    c = BuildingCanvas(16, 16)
     c.vline(2, 6, 13, P["wood_dark"])  # stall posts
     c.vline(13, 6, 13, P["wood_dark"])
     for x in range(1, 15):  # striped awning
@@ -530,7 +526,7 @@ def market(frame: int = 0) -> Canvas:
 def temple(frame: int = 0) -> Canvas:
     """A two-tiered temple (Chùa, M16f): red pillars on a stone base, a lower roof, a small upper hall
     under a golden roof with a finial, and a bronze incense burner smoking by the steps."""
-    c = Canvas(16, 16)
+    c = BuildingCanvas(16, 16)
     c.rect(1, 13, 14, 2, P["stone"])
     c.hline(1, 14, 14, P["stone_dark"])
     c.rect(3, 9, 10, 4, P["wall"])
@@ -556,7 +552,7 @@ def temple(frame: int = 0) -> Canvas:
 
 def granary(frame: int = 0) -> Canvas:
     """A raised storehouse on stilts with a thick thatched roof, a ladder and rice sacks."""
-    c = Canvas(16, 16)
+    c = BuildingCanvas(16, 16)
     for x in (3, 6, 9, 12):
         c.vline(x, 11, 14, P["wood_dark"])  # stilts
     c.rect(2, 7, 12, 4, P["wood"])
@@ -580,7 +576,7 @@ def granary(frame: int = 0) -> Canvas:
 
 def academy(frame: int = 0) -> Canvas:
     """A scholar's hall with a curved roof, a signboard over the door and a stand of scrolls."""
-    c = Canvas(16, 16)
+    c = BuildingCanvas(16, 16)
     c.rect(2, 8, 12, 5, P["wall"])
     c.hline(2, 13, 12, P["wall_shade"])
     curved_roof(c, 1, 4, 14, 4)
@@ -603,7 +599,7 @@ def academy(frame: int = 0) -> Canvas:
 
 def infirmary(frame: int = 0) -> Canvas:
     """A white-walled clinic with a green roof, herbs drying on a rack and a steaming medicine pot."""
-    c = Canvas(16, 16)
+    c = BuildingCanvas(16, 16)
     c.rect(1, 8, 10, 6, P["white"])
     c.hline(1, 10, 13, P["wall_shade"])
     for row in range(4):
@@ -625,7 +621,7 @@ def infirmary(frame: int = 0) -> Canvas:
 
 def magistrate(frame: int = 0) -> Canvas:
     """The magistrate's hall: a wide red-roofed hall on a stone base, a gold plaque and the court drum."""
-    c = Canvas(16, 16)
+    c = BuildingCanvas(16, 16)
     c.rect(1, 13, 14, 2, P["stone"])
     c.hline(1, 14, 14, P["stone_dark"])
     c.rect(2, 8, 12, 5, P["red"])
@@ -984,7 +980,7 @@ def app_icon() -> Canvas:
     for y in range(48):
         c.hline(0, 47, y, P["roof_light"] if y < 30 else P["grass"])
     c.hline(0, 47, 30, P["grass_dark"] if "grass_dark" in P else P["grass"])
-    c.paste(castle(6), 8, 10)
+    c.paste(castle(6), 5, 7)
     for i in range(48):
         for x, y in ((i, 0), (i, 47), (0, i), (47, i)):
             c.px(x, y, P["outline"])

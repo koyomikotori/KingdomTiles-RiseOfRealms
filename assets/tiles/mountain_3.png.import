@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d2g8rb7hswnnd"
-path="res://.godot/imported/house_quarter_anim.png-712d008a339b806dfc5f68b0c947122f.ctex"
+uid="uid://crablw4tq1lvy"
+path="res://.godot/imported/mountain_3.png-40b6cbe8151d3a9951e04d16043da5b1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/buildings/house_quarter_anim.png"
-dest_files=["res://.godot/imported/house_quarter_anim.png-712d008a339b806dfc5f68b0c947122f.ctex"]
+source_file="res://assets/tiles/mountain_3.png"
+dest_files=["res://.godot/imported/mountain_3.png-40b6cbe8151d3a9951e04d16043da5b1.ctex"]
 
 [params]
 

@@ -1886,9 +1886,9 @@ Duyên phận đã bỏ (người chơi thấy rắc rối).
 | Đạt cấp tối đa | Bác học |
 ### 47g Dân số và lòng dân (M21g) — đã merge (PR #84)
 
-- **Dân số:** thành chứa 100 dân, mỗi cấp thành thêm 60. Mỗi lượt dân tăng 10 người + 4% số dân tới mức tối đa; có khối nhà 2×2 thì 6%, có phường 3×3 thì 8% (tính theo khối lớn nhất đã xây xong). Khi nhà cửa còn trống quá nửa, dân tăng nhanh gấp rưỡi; vượt mức thì 10% số dư bỏ đi mỗi lượt. Cứ 20 dân thì sản lượng +1%, tối đa +20%. Công trình không cần nhân công.
+- **Dân số:** thành chứa 100 dân, mỗi cấp thành thêm 60. Mỗi lượt dân tăng 10 người + 4% số dân tới mức tối đa; có Xóm nhà 2×2 đã xây xong thì 6%. Khi nhà cửa còn trống quá nửa, dân tăng nhanh gấp rưỡi; vượt mức thì 10% số dư bỏ đi mỗi lượt. Cứ 20 dân thì sản lượng +1%, tối đa +20%. Công trình không cần nhân công.
 - **Tuyển lính trừ dân:** mỗi đơn vị lấy 20 dân, thiếu dân thì không tuyển được. Mỗi lính hồi lại (ở nhà và các đạo quân Thiên hạ) tốn 1 dân, hết dân thì quân không hồi. Giải tán thì lính còn lại về làm dân.
-- **Nhà dân:** 1 ô cỏ, 3 cấp chứa 20 / 35 / 50 dân, xây 1 lượt, 10 gỗ + 4 đá, không tốn phí duy trì, tối đa 4 nhà mỗi cấp thành. Các nhà cùng cấp đã xây xong lấp kín 2×2 ô thì gộp thành Xóm nhà (+50% dân), 3×3 ô thành Phường (+100%). Khu đã gộp nâng cấp, di chuyển, phá cả khu một lần; chi phí bằng 4 / 9 nhà nhưng chỉ cần một đội thợ. Giới hạn vẫn đếm từng nhà.
+- **Nhà dân:** 1 ô cỏ, 3 cấp chứa 20 / 35 / 50 dân, xây 1 lượt, 10 gỗ + 4 đá, không tốn phí duy trì, tối đa 4 nhà mỗi cấp thành. Các nhà cùng cấp đã xây xong lấp kín 2×2 ô thì gộp thành Xóm nhà (+50% dân); bỏ Phường 3×3 từ M30f vì khó ghép và chiếm chỗ, bản lưu cũ tự tách thành một Xóm và 5 nhà. Khu đã gộp nâng cấp, di chuyển, phá cả khu một lần; chi phí bằng 4 nhà nhưng chỉ cần một đội thợ. Giới hạn vẫn đếm từng nhà.
 - **Lòng dân 0–100**, mỗi lượt tiến 3 điểm tới mức đích = 50 + các nguyên nhân:
   - Thuế Rất nhẹ / Nhẹ / Vừa / Nặng / Rất nặng: lòng dân +25 / +12 / 0 / −15 / −35, sản lượng −30 / −15 / 0 / +10 / +20% (cả 6 loại tài nguyên của công trình khai thác), tốc độ tăng dân 0 / 0 / 0 / −25 / −50%.
   - Chùa, Y quán, Kho lương: +5 mỗi loại. Trạm lính canh: +2 mỗi trạm, tối đa +10 (xây được tối đa 5 trạm, trạm thứ 5 ở thành cấp 5). Thiếu phí duy trì công trình −15, quân đói bỏ trốn −15.
@@ -2419,7 +2419,7 @@ Bot chơi 14 ván dài bằng luật thật: không ván nào thống nhất đ�
 Không giảm sức địch: thua vẫn đau, nhưng còn đường quay lại.
 
 - **Chừa lại dân:** doanh trại và việc tự bù quân ngừng lấy người khi dân còn **30% chỗ ở**. Người chơi tự tuyển hoặc giao việc Mộ binh thì vẫn lấy được thấp hơn.
-- **Nhà trống thì dân về nhanh:** khi dân dưới 50% chỗ ở, mỗi nhà cộng thêm **1% số dân** mỗi lượt (khu gộp 2×2 tính 4 nhà, 3×3 tính 9; nhà mới đang xây chưa tính). Mức ×1,5 sẵn có không nhân lên phần này. Từ 50% trở lên thì thôi.
+- **Nhà trống thì dân về nhanh:** khi dân dưới 50% chỗ ở, mỗi nhà cộng thêm **1% số dân** mỗi lượt (Xóm nhà tính 4 nhà; nhà mới đang xây chưa tính). Mức ×1,5 sẵn có không nhân lên phần này. Từ 50% trở lên thì thôi.
 - **Mất gần hết quân khi giữ nhà** (cả nước còn từ 25% số lính trước trận trở xuống): cướp và gia tộc không đến đánh trong **8 / 6 / 4 / 2 lượt** (Dễ / Bình thường / Khó / Huyền thoại). Chiến tranh vẫn còn; ta chủ động đánh gia tộc thì hết ngay. Không báo cho người chơi biết. Đội vỡ trận vẫn mất hết, đội chưa vỡ giữ 50% như cũ; mất đất, mất tài nguyên như cũ.
 - **Thiếu lương duy trì:** Nông trại và Bến cá vẫn làm **50%** lương thực, công trình khác ngừng như cũ.
 - **Lương thực nuôi tướng và mưu sĩ** theo sao: 2 / 2 / 3 / 3 / 4 / 5 (trước là 2 / 3 / 4 / 5 / 6 / 8). Quặng từ 4★ giữ nguyên.
@@ -2520,7 +2520,7 @@ Vẫn chia đất và đặt đất như trước; Thiên hạ chỉ bớt chuy�
 - **Bớt lag:** các trận giữa các nước không chung đạo quân hay trấn được mô phỏng cùng lúc trên nhiều nhân.
 - **Kết quả đo:** Dễ lên ngôi ở lượt 28 và 46; Trung bình 56 và 94; Khó và Huyền thoại chưa xong sau 100 lượt.
 
-### 56e. Bớt thao tác (M30d) — đã làm, chờ chơi thử
+### 56e. Bớt thao tác (M30d) — đã làm
 - **Hành quân xa:** chọn đạo quân rồi bấm một trấn bất kỳ tới được qua đất ta và chư hầu. Quân tự đi mỗi lượt một chặng, bản đồ vẽ đường đi và số lượt. Đích là trấn địch thì dừng ở trấn sát bên rồi chờ lệnh, không tự đánh. Đường bị chặn thì dừng lại và báo.
 - **Giữ trấn:** đạo quân ở yên tới khi có lệnh mới, không bị nhắc "đang chờ lệnh", phím Tab bỏ qua.
 - **Giao việc cho mọi tướng đang nghỉ:** nút Luyện quân / Mộ binh / Tuần thành ở đầu bảng Giao quân. Tướng đang có việc, đi xa hoặc bị thương giữ nguyên.
@@ -2528,6 +2528,16 @@ Vẫn chia đất và đặt đất như trước; Thiên hạ chỉ bớt chuy�
 - **Tìm công trình:** bấm một dòng trong tab Xây dựng thì bản đồ chạy tới công trình đó và khoanh sáng, bấm tiếp thì sang cái kế.
 - **Bảng Thiên hạ:** đạo quân hoặc trấn đang chọn nằm trên danh sách các nước, khỏi phải cuộn để ra lệnh.
 - Cheat Ctrl+Shift+M chỉ chạy trong Godot, bản phát hành không có.
+
+### 56f. Giao diện và đồ họa (M30f) — đã làm, chờ chơi thử
+- **Khung thông tin ô** góc trái dưới chỉ hiện khi rê chuột vào một ô hoặc bấm chọn ô. Bấm lại ô đó hoặc Esc thì ẩn.
+- **Chữ không bị cắt:** tên tướng, đạo quân, loại lính tự thu nhỏ vừa chỗ. Tab Quân đội bỏ số đơn vị "×n" ở từng loại lính (chú thích vẫn có).
+- **Tên vùng đất** nằm trên biển nhỏ giữa cạnh trên của vùng, cỡ chữ trên màn hình không đổi khi thu phóng.
+- **Ô sao** mờ khi không cần, sáng rõ khi đang cầm đất / công trình hoặc rê vào.
+- **Núi** trên bản đồ gia tộc và Thiên hạ vẽ lại thành dãy núi đá có nếp gấp, chân tan vào sương. Bỏ dòng hướng dẫn kéo chuột trên bản đồ gia tộc.
+- **Ô núi** của vương quốc cũng là núi đá, ba dáng khác nhau nên dãy núi không lặp lại.
+- **Hình không bị cắt ở mép:** công trình nhỏ và thành chính có khoảng trống quanh hình (`BuildingCanvas`), nên nóc, cờ và viền vẽ đủ; sửa cả dân làng, lính tuần, nai, xe bò, trại địch, chữ Nôm trong đấu tướng.
+- **Bản đồ Thiên hạ:** quân đi có vệt đường màu cờ, mũi tên chỉ đích và bụi phía sau; lệnh hành quân xa có mũi tên từng chặng. Trấn có hơn 3 đạo quân thì cờ xếp nhiều hàng bên phải thành, không che trấn bên cạnh.
 
 ## 57. Đấu tay đôi làm lại (M30e, 25/12/2026)
 Thay cảnh hai tướng lướt qua lướt lại mà vẫn mất máu. Dùng cho cả bốn chỗ: tướng địch thách đấu, thủ lĩnh cướp khiêu chiến, tướng nổi loạn trong thảo phạt, thủ lĩnh trong hầm ngục. Phần thưởng và hậu quả giữ nguyên. Tỉ thí giữ luật riêng (mục 48b).

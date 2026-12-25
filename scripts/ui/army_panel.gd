@@ -179,7 +179,7 @@ func _add_type(group_key: String, unit: UnitData, squads: Array[Army.Squad]) -> 
 	var is_open: bool = _open.get(key, false)
 	var pending := squads.any(func(squad: Army.Squad) -> bool: return UnitTraits.is_pending(squad, unit))
 	var button := _fold_button("%s %s%s" % ["▾" if is_open else "▸", "! " if pending else "", unit.display_name],
-			"×%d · %d/%d" % [squads.size(), soldiers, full], unit.tier_color(false), unit)
+			"%d/%d" % [soldiers, full], unit.tier_color(false), unit)
 	button.pressed.connect(_toggle.bind(key))
 	button.tooltip_text = "%s: %d đơn vị, %d/%d lính. Bấm để %s." % [unit.display_name, squads.size(), soldiers, full,
 			"thu gọn" if is_open else "xem từng đơn vị"]
@@ -257,14 +257,7 @@ func _fold_button(text: String, count: String, color: Color, unit: UnitData, for
 	if force != null:
 		row.add_child(ArmyFlag.of(force, 0.85))
 		button.custom_minimum_size.y = 44
-	var name_label := Label.new()
-	name_label.text = text
-	name_label.clip_text = true
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	name_label.add_theme_font_size_override("font_size", 14 if unit == null else 13)
-	name_label.add_theme_color_override("font_color", color)
-	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var name_label := FitLabel.of(text, 14 if unit == null else 13, color)
 	if two_lines:
 		button.custom_minimum_size.y = 44
 	if force != null or two_lines:
@@ -275,12 +268,7 @@ func _fold_button(text: String, count: String, color: Color, unit: UnitData, for
 		lines.alignment = BoxContainer.ALIGNMENT_CENTER
 		lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lines.add_child(name_label)
-		var info := Label.new()
-		info.text = "%s · %s" % [place, count] if place != "" else count
-		info.clip_text = true
-		info.add_theme_font_size_override("font_size", 12)
-		info.add_theme_color_override("font_color", UiPalette.MUTED)
-		info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var info := FitLabel.of("%s · %s" % [place, count] if place != "" else count, 12, UiPalette.MUTED)
 		lines.add_child(info)
 		row.add_child(lines)
 		button.add_child(row)

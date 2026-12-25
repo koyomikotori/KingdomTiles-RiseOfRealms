@@ -3,12 +3,18 @@ extends RefCounted
 ## Loads every .tres in a folder into a dictionary keyed by one of its properties.
 ## Adding content means adding a .tres file; no code changes needed.
 
+## The sorted file names of each folder read so far: a new kingdom loads a dozen folders, and listing
+## them on the disk was most of its cost. The files themselves stay in Godot's own cache.
+static var _names: Dictionary[String, Array] = {}
+
 
 static func load_folder(folder: String, id_property: StringName) -> Dictionary:
 	var result := {}
-	var file_names := Array(ResourceLoader.list_directory(folder))
-	file_names.sort()
-	for file_name: String in file_names:
+	if not _names.has(folder):
+		var file_names := Array(ResourceLoader.list_directory(folder))
+		file_names.sort()
+		_names[folder] = file_names
+	for file_name: String in _names[folder]:
 		if not file_name.ends_with(".tres"):
 			continue
 		var resource := load(folder + file_name)

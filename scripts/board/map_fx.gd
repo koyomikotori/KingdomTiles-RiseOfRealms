@@ -141,7 +141,7 @@ static func celebrations(board: BoardData, completed: Array) -> Array[Dictionary
 		if cell == null or not cell.has_building():
 			continue
 		var is_castle := cell.building_id == BoardData.CASTLE_ID
-		var merged := cell.building_id in [Housing.BLOCK, Housing.QUARTER]
+		var merged := cell.building_id == Housing.BLOCK
 		var text := "Hoàn thành!"
 		if is_castle:
 			text = "Thành cấp %d!" % entry.level
