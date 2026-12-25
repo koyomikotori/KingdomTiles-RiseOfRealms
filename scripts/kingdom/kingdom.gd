@@ -151,6 +151,9 @@ var _stage_replay_pending := false
 var _economy_refresh_queued := false
 ## The side panel's four tab buttons (_build_tab_buttons), for the tutorial's pointer.
 var _tab_buttons: Array[Button] = []
+## The building _show_building went to last.
+var _shown_building := Vector2i(-1, -1)
+var _key_hints: Array[KeyHint] = []
 
 
 func _ready() -> void:
@@ -304,6 +307,7 @@ func _ready() -> void:
 
 	build_panel.setup(_buildings, _resource_types)
 	build_panel.build_window_requested.connect(_open_build_window)
+	build_panel.building_requested.connect(_show_building)
 	state.castle_changed.connect(_queue_economy_refresh)
 	state.generals.changed.connect(_queue_economy_refresh)
 	state.advisors.changed.connect(_queue_economy_refresh)
@@ -322,6 +326,11 @@ func _ready() -> void:
 	_realm_button.tooltip_text = "Phân Chia Thiên Hạ: bản đồ các quốc gia, đạo quân, trấn."
 	diplomacy_button.add_sibling(_realm_button)
 	_realm_button.pressed.connect(_open_realm)
+	_key_hints.append(KeyHint.add(diplomacy_button, "N"))
+	_key_hints.append(KeyHint.add(_realm_button, "T"))
+	for i in _tab_buttons.size():
+		_key_hints.append(KeyHint.add(_tab_buttons[i], "QWER"[i]))
+	_apply_touch_texts()
 	_apply_unlocks()
 	game_menu_button.pressed.connect(_open_game_menu)
 	if game.is_empty():
@@ -351,13 +360,24 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_battle_report.close()
 			get_viewport().set_input_as_handled()
 		return
-	# Testing cheat: every resource up to KingdomState.CHEAT_RESOURCES.
-	if event.keycode == KEY_M and event.ctrl_pressed and event.shift_pressed:
+	# Testing cheat, never in a build given to players: every resource up to KingdomState.CHEAT_RESOURCES.
+	if event.keycode == KEY_M and event.ctrl_pressed and event.shift_pressed and OS.has_feature("editor"):
 		state.cheat_fill_resources()
 		placement_status.text = "Cheat: mọi tài nguyên lên %d." % KingdomState.CHEAT_RESOURCES
 		get_viewport().set_input_as_handled()
 		return
+	if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:
+		return
 	match event.keycode:
+		KEY_Q, KEY_W, KEY_E, KEY_R:
+			_open_tab([KEY_Q, KEY_W, KEY_E, KEY_R].find(event.keycode))
+		KEY_N:
+			_press(diplomacy_button)
+		KEY_T:
+			_press(_realm_button)
+		KEY_C:
+			camera.glide_to(_building_center(_castle_origin()))
+			board_view.spotlight(_castle_origin())
 		KEY_G:
 			board_view.show_coords = not board_view.show_coords
 		KEY_ESCAPE:
@@ -375,9 +395,46 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_on_end_turn_pressed()
 
 
+func _open_tab(index: int) -> void:
+	if _tab_buttons[index].visible:
+		tabs.current_tab = index
+
+
+## A shortcut does what a click on its button does, when that button can be clicked.
+func _press(button: Button) -> void:
+	if button.is_visible_in_tree() and not button.disabled and _night == null and _reminder == null:
+		get_viewport().set_input_as_handled()
+		button.pressed.emit()
+
+
+func _building_center(origin: Vector2i) -> Vector2:
+	var cells := state.board.get_building_cells(origin)
+	var middle := Vector2.ZERO
+	for cell in cells:
+		middle += board_view.cell_to_local(cell.coord) + Vector2.ONE * BoardView.TILE_SIZE * 0.5
+	return board_view.to_global(middle / maxi(1, cells.size()))
+
+
+## A row of the build tab (M30d): the view goes to a building of that type, each tap to the next one.
+func _show_building(building_id: StringName) -> void:
+	var origins: Array[Vector2i] = []
+	for cell in state.board.get_all_cells():
+		if cell.building_id == building_id and cell.coord == cell.building_origin:
+			origins.append(cell.coord)
+	if origins.is_empty():
+		return
+	var origin := origins[(origins.find(_shown_building) + 1) % origins.size()]
+	_shown_building = origin
+	Sfx.play(&"click")
+	camera.glide_to(_building_center(origin))
+	board_view.spotlight(origin)
+
+
 ## Labels that name keys or the mouse, in their touch wording while playing by finger (M15b).
 func _apply_touch_texts() -> void:
 	end_turn_button.text = Touch.keys(END_TURN_TEXT)
+	for hint in _key_hints:
+		hint.visible = not Touch.active
 
 
 ## The cell info panel: the hovered cell, else the clicked one; collapsed to its first line when

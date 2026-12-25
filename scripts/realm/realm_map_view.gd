@@ -49,6 +49,7 @@ const PICK_RADIUS := 34.0
 const BACKGROUND_COLOR := Color(0.91, 0.84, 0.66)
 const HOME_COLOR := Color(0.78, 0.55, 0.1)
 const INTERCEPT_COLOR := Color(0.55, 0.2, 0.65)
+const HOLD_COLOR := Color(0.45, 0.42, 0.38)
 const ENEMY_ATTACK_COLOR := Color(0.75, 0.05, 0.05)
 const VASSAL_ATTACK_COLOR := Color(0.85, 0.62, 0.1)
 ## Order lines: dash length and gap (map units), crawl speed, blink period (seconds).
@@ -91,6 +92,10 @@ var kingdom_name := ""
 var selected_town := -1
 ## The selected army's town, its reachable neighbors drawn as rings.
 var selected_force: Realm.Force
+## The town picked as the selected army's goal (-1: none); its way is drawn when it is not next door.
+var march_goal := -1
+## [position, text, color] of the turn counts, drawn over everything.
+var _way_labels: Array[Array] = []
 ## The current turn, for the revolt chance under captured towns.
 var turn := 0
 ## What the replay shows (RealmSnapshot.moves / flips) and how far it is (seconds; -1: none).
@@ -154,7 +159,7 @@ func _process(delta: float) -> void:
 		center = center.lerp(_rest_center, share)
 		_clamp_center()
 		queue_redraw()
-	if realm == null or (not realm.forces.any(func(force: Realm.Force) -> bool: return force.has_order())
+	if realm == null or (not _previewing() and not realm.forces.any(func(force: Realm.Force) -> bool: return force.has_order())
 			and not realm.armies.any(func(army: NationArmy) -> bool: return army.has_target())):
 		return
 	_time += delta
@@ -314,6 +319,8 @@ static func order_color(order: StringName) -> Color:
 			return ATTACK_COLOR
 		Realm.HOME:
 			return HOME_COLOR
+		Realm.HOLD:
+			return HOLD_COLOR
 		Realm.INTERCEPT:
 			return INTERCEPT_COLOR
 	return MOVE_COLOR
@@ -458,8 +465,11 @@ func _draw() -> void:
 	# New orders wait until the replay is over.
 	if not is_replaying():
 		_draw_reach()
+		_way_labels.clear()
 		for force in realm.forces:
 			_draw_order(force)
+		if _previewing():
+			_draw_way(realm.march_path(selected_force.town, march_goal), selected_force.town, march_goal, MOVE_COLOR.darkened(0.15), 7.0)
 		for army in realm.armies:
 			_draw_threat(army)
 	for town in realm.towns:
@@ -475,6 +485,8 @@ func _draw() -> void:
 			if army.town < 0 and army.has_target():
 				_badge(ThemeDB.fallback_font, Hordes.entry_point(army.target).lerp(RealmMap.position(army.target), 0.3) + Vector2(0, -14),
 						"Man tộc ⚔ %d" % army.soldiers, ENEMY_ATTACK_COLOR)
+		for label: Array in _way_labels:
+			_badge(ThemeDB.fallback_font, label[0], label[1], label[2].darkened(0.35))
 	if is_replaying():
 		_draw_marches()
 		_draw_capture_flags()
@@ -582,7 +594,11 @@ func _draw_road(from: Vector2, to: Vector2) -> void:
 ## The army's order as a dashed line that crawls toward its goal and blinks: one road for a march
 ## or a siege, the whole way for the road home.
 func _draw_order(force: Realm.Force) -> void:
-	if not force.has_order():
+	# The way being picked for this army takes the place of its order (_draw_preview).
+	if not force.has_order() or force.order == Realm.HOLD or (force == selected_force and _previewing()):
+		return
+	if force.order == Realm.MARCH:
+		_draw_way(realm.march_path(force.town, force.target), force.town, force.target, MOVE_COLOR, 6.0 if force == selected_force else 4.0)
 		return
 	var path: Array[int] = [force.town]
 	if force.order == Realm.HOME:
@@ -596,6 +612,29 @@ func _draw_order(force: Realm.Force) -> void:
 		_dash(RealmMap.position(path[i]), RealmMap.position(path[i + 1]), color, width)
 	var goal := RealmMap.position(path.back())
 	draw_arc(goal, 30.0, 0.0, TAU, 32, color, 3.0)
+
+
+## A march of several turns: crawling dashes from town to town, a dot at each night's rest, the turns it
+## takes at the end; an enemy goal gets a red ring and a thin last stretch the army does not walk.
+func _draw_way(path: Array[int], from: int, goal: int, color: Color, width: float) -> void:
+	if path.is_empty():
+		return
+	var shown := Color(color, 0.55 + 0.45 * absf(sin(_time * PI / ORDER_BLINK)))
+	var last := from
+	for id in path:
+		_dash(RealmMap.position(last), RealmMap.position(id), shown, width)
+		draw_circle(RealmMap.position(id), 7.0, shown)
+		last = id
+	draw_arc(RealmMap.position(last), 30.0, 0.0, TAU, 32, shown, 3.0)
+	if goal != last:
+		_dash(RealmMap.position(last), RealmMap.position(goal), Color(ATTACK_COLOR, 0.45), 2.0)
+		draw_arc(RealmMap.position(goal), 30.0, 0.0, TAU, 32, Color(ATTACK_COLOR, shown.a), 3.0)
+	_way_labels.append([RealmMap.position(last) + Vector2(-34, -34), "%d lượt" % path.size(), color])
+
+
+func _previewing() -> bool:
+	return selected_force != null and march_goal >= 0 and march_goal != selected_force.town \
+			and not RealmMap.are_neighbors(selected_force.town, march_goal)
 
 
 ## An attack an enemy army announced: a red dashed line with an arrowhead at the town. The horde's

@@ -407,7 +407,7 @@ func strike_region(realm: Realm, kind: StringName, region: int, turns: int = 0, 
 	if kind == FLOOD:
 		# Marches and attacks over the roads now under water are off.
 		for force in realm.forces:
-			if force.has_order() and force.order != Realm.HOME and road_cut(force.town, force.target):
+			if force.order in [Realm.MOVE, Realm.SIEGE, Realm.INTERCEPT] and road_cut(force.town, force.target):
 				realm._set_order(force, &"", -1, 0)
 		for army in realm.armies:
 			if army.has_target() and road_cut(army.town, army.target):

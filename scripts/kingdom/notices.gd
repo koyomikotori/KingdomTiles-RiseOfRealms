@@ -75,7 +75,7 @@ static func _realm_items(state: KingdomState, report: Dictionary) -> Array[Dicti
 	if not sieges.is_empty():
 		danger.append("%d trận công thành sắp diễn ra." % sieges.size())
 	for march in realm_report.get("marched", []):
-		marched.append("Đạo quân %s đã tới %s." % [march.general, realm.towns[march.to].name])
+		marched.append(march_line(realm, march))
 	for line in realm_report.get("news", []):
 		news.append(line)
 	for threat in realm_report.get("threats", []):
@@ -306,3 +306,16 @@ static func _sorted(ids: Array) -> Array[StringName]:
 	result.assign(ids)
 	result.sort()
 	return result
+
+
+## One entry of Realm.end_turn's "marched".
+static func march_line(realm: Realm, march: Dictionary) -> String:
+	var here := realm.towns[march.to].name
+	if not march.has("goal") or march.goal == march.to:
+		return "Đạo quân %s đã tới %s." % [march.general, here]
+	var goal := realm.towns[march.goal].name
+	if march.there:
+		return "Đạo quân %s đã tới %s, sát %s." % [march.general, here, goal]
+	if march.left == 0:
+		return "Đạo quân %s dừng ở %s: đường tới %s bị chặn." % [march.general, here, goal]
+	return "Đạo quân %s tới %s, còn %d chặng nữa." % [march.general, here, march.left]

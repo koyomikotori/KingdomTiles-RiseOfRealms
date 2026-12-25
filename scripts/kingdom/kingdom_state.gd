@@ -1614,6 +1614,23 @@ func set_job(general: General, job: StringName) -> void:
 		generals.changed.emit()
 
 
+## Generals at home with no job who could take one (the wounded keep resting).
+func resting_generals() -> Array[General]:
+	return generals.generals.filter(func(general: General) -> bool:
+		return general.job == GeneralJobs.REST and not general.away and general.wounded_turns <= 0)
+
+
+## Gives every resting general the same job (M30d). Returns how many took it.
+func set_job_for_resting(job: StringName) -> int:
+	var resting := resting_generals()
+	if job == GeneralJobs.REST or not GeneralJobs.ALL.has(job) or resting.is_empty():
+		return 0
+	for general in resting:
+		general.job = job
+	generals.changed.emit()
+	return resting.size()
+
+
 # --- Reserve (GDD §50b, M24b) ---------------------------------------------------------------
 
 ## Most reserve soldiers: RESERVE_PER_CASTLE_LEVEL a castle level plus RESERVE_PER_BARRACKS_LEVEL

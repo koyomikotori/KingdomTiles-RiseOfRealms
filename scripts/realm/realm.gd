@@ -26,7 +26,7 @@ extends RefCounted
 ##   to the rebels (REBELS) when the nation is gone.
 
 enum Result { OK, NOT_ACTIVE, NO_GENERAL, GENERAL_BUSY, NO_SQUADS, TOO_MANY_SQUADS, SQUAD_BUSY, NOT_AT_CAPITAL,
-		ALREADY_MOVED, NOT_NEIGHBOR, ENEMY_TOWN, OWN_TOWN, GENERAL_WOUNDED, ALREADY_HOME, NO_ROUTE, NO_ORDER, NO_ENEMY_ARMY, NOT_MARCHING,
+		ALREADY_MOVED, NOT_NEIGHBOR, ENEMY_TOWN, OWN_TOWN, GENERAL_WOUNDED, ALREADY_HOME, ALREADY_THERE, NO_ROUTE, NO_ORDER, NO_ENEMY_ARMY, NOT_MARCHING,
 		NOT_CONQUERED, ALREADY_VASSAL, IS_COMMANDER, NOT_AT_WAR, ADVISOR_BUSY, NO_ADVISOR, ROAD_FLOODED, TRUCE }
 
 ## Army orders (GDD §34, M18g): given during the turn, carried out when it ends (a march, a step of
@@ -37,6 +37,10 @@ const HOME: StringName = &"home"
 ## Attacking an enemy army that announced an attack, in the open (M18f-b1): `target` is its town,
 ## `army` its id; fought at the start of the next turn like a siege.
 const INTERCEPT: StringName = &"intercept"
+## A march of several turns to any town (M30d); toward an enemy town it stops next to it. HOLD: the army stays
+## where it is until told otherwise, and nobody reminds the player of it.
+const MARCH: StringName = &"march"
+const HOLD: StringName = &"hold"
 ## Save format of the realm: 2 = halved garrisons and nation armies (M18f-b1).
 ## 3 = the 3 × 3 map of 45 towns (M19b); older realms are refused by SaveSystem.
 const SAVE_VERSION := 4
@@ -265,7 +269,7 @@ class Force:
 	var advisor: Advisor
 	var squads: Array[Army.Squad] = []
 	var town := HOME_CAPITAL
-	## The standing order: &"" (none), MOVE / SIEGE `target`, or HOME (to the capital).
+	## The standing order: &"" (none), MOVE / SIEGE / MARCH `target`, HOME (to the capital) or HOLD.
 	var order: StringName = &""
 	var target := -1
 	## The turn the order was given (a siege is fought on a later turn's start).
@@ -740,6 +744,46 @@ func order_home(force: Force, turn: int) -> Result:
 	return result
 
 
+## A march to a town farther away: one road a turn through friendly land (M30d).
+func check_march(force: Force, town: int) -> Result:
+	if not active:
+		return Result.NOT_ACTIVE
+	if force.town == town or _beside_enemy(force.town, town):
+		return Result.ALREADY_THERE
+	return Result.OK if not march_path(force.town, town).is_empty() else Result.NO_ROUTE
+
+
+func order_march(force: Force, town: int, turn: int) -> Result:
+	var result := check_march(force, town)
+	if result == Result.OK:
+		_set_order(force, MARCH, town, turn)
+	return result
+
+
+func order_hold(force: Force, turn: int) -> void:
+	_set_order(force, HOLD, force.town, turn)
+
+
+## The towns an army walks from `from` toward `to`: all the way to a friendly town, up to the nearest
+## friendly town next to an enemy one. Empty when it is there already or no way is open.
+func march_path(from: int, to: int) -> Array[int]:
+	if is_friendly(towns[to]):
+		return route(from, to)
+	var best: Array[int] = []
+	if _beside_enemy(from, to):
+		return best
+	for id in events.open_neighbors(to):
+		if is_friendly(towns[id]):
+			var path := route(from, id)
+			if not path.is_empty() and (best.is_empty() or path.size() < best.size()):
+				best = path
+	return best
+
+
+func _beside_enemy(from: int, to: int) -> bool:
+	return not is_friendly(towns[to]) and RealmMap.are_neighbors(from, to)
+
+
 func cancel_order(force: Force) -> Result:
 	if not force.has_order():
 		return Result.NO_ORDER
@@ -774,7 +818,7 @@ func route(from: int, to: int) -> Array[int]:
 	return []
 
 
-## The town the army's order takes it to next (-1 without one): the target, or the next step home.
+## The town the army's order takes it to next (-1 without one): the target, or the next step of a long way.
 func next_town(force: Force) -> int:
 	match force.order:
 		MOVE, SIEGE:
@@ -782,6 +826,9 @@ func next_town(force: Force) -> int:
 		HOME:
 			var path := route(force.town, HOME_CAPITAL)
 			return path[0] if not path.is_empty() else -1
+		MARCH:
+			var way := march_path(force.town, force.target)
+			return way[0] if not way.is_empty() else -1
 	return -1
 
 
@@ -1594,7 +1641,7 @@ func _vassal_losses(town: Town, record: BattleRecord, won: bool) -> void:
 
 ## End of a turn: garrisons regrow, armies on kingdom towns regain soldiers, marches are carried
 ## out, the nations act (RealmWar.run_turn) and captured towns may revolt. Returns {"replenished":
-## soldiers regained, "marched": [{general, from, to}], "news": [String] fights between nations,
+## soldiers regained, "marched": [{general, from, to} (+ {goal, left, there} for MARCH)], "news": [String] fights between nations,
 ## "threats": [{army, town}] attacks on our towns announced for next turn, "attacks": the pending
 ## attacks, "revolted": [{town, to}] towns lost to a revolt with no army there, "revolt": the
 ## pending revolt ({} without one)}.
@@ -1628,7 +1675,16 @@ func end_turn(state: KingdomState) -> Dictionary:
 	var marched: Array[Dictionary] = []
 	for force in forces:
 		var from := force.town
+		var note := {}
 		match force.order:
+			MARCH:
+				var next := next_town(force)
+				if next >= 0:
+					force.town = next
+				note = {"goal": force.target, "left": march_path(force.town, force.target).size(),
+						"there": force.town == force.target or _beside_enemy(force.town, force.target)}
+				if note.there or next < 0:
+					_set_order(force, &"", -1, 0)
 			MOVE:
 				if check_move(force, force.target) == Result.OK:
 					force.town = force.target
@@ -1641,9 +1697,10 @@ func end_turn(state: KingdomState) -> Dictionary:
 					force.town = step
 					if step == HOME_CAPITAL:
 						_set_order(force, &"", -1, 0)
-		if force.town != from:
-			marched.append({"general": force.general.name if force.general != null else "", "from": from,
+		if force.town != from or not note.is_empty():
+			note.merge({"general": force.general.name if force.general != null else "", "from": from,
 					"to": force.town})
+			marched.append(note)
 	var news: Array[String] = []
 	news.append_array(RealmVassals.run_turn(self, state))
 	news.append_array(diplomacy.end_turn(self, state))
@@ -2039,7 +2096,9 @@ static func describe(result: Result) -> String:
 		Result.ALREADY_HOME:
 			return "Đạo quân đang ở kinh đô."
 		Result.NO_ROUTE:
-			return "Không có đường về qua các trấn của ta."
+			return "Không có đường đi qua các trấn của ta và chư hầu."
+		Result.ALREADY_THERE:
+			return "Đạo quân đã ở đó."
 		Result.NO_ORDER:
 			return "Đạo quân chưa có lệnh nào."
 		Result.NOT_NEIGHBOR:
