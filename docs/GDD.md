@@ -2529,7 +2529,7 @@ Vẫn chia đất và đặt đất như trước; Thiên hạ chỉ bớt chuy�
 - **Bảng Thiên hạ:** đạo quân hoặc trấn đang chọn nằm trên danh sách các nước, khỏi phải cuộn để ra lệnh.
 - Cheat Ctrl+Shift+M chỉ chạy trong Godot, bản phát hành không có.
 
-### 56f. Giao diện và đồ họa (M30f) — đã làm, chờ chơi thử
+### 56f. Giao diện và đồ họa (M30f) — đã làm
 - **Khung thông tin ô** góc trái dưới chỉ hiện khi rê chuột vào một ô hoặc bấm chọn ô. Bấm lại ô đó hoặc Esc thì ẩn.
 - **Chữ không bị cắt:** tên tướng, đạo quân, loại lính tự thu nhỏ vừa chỗ. Tab Quân đội bỏ số đơn vị "×n" ở từng loại lính (chú thích vẫn có).
 - **Tên vùng đất** nằm trên biển nhỏ giữa cạnh trên của vùng, cỡ chữ trên màn hình không đổi khi thu phóng.
@@ -2538,6 +2538,12 @@ Vẫn chia đất và đặt đất như trước; Thiên hạ chỉ bớt chuy�
 - **Ô núi** của vương quốc cũng là núi đá, ba dáng khác nhau nên dãy núi không lặp lại.
 - **Hình không bị cắt ở mép:** công trình nhỏ và thành chính có khoảng trống quanh hình (`BuildingCanvas`), nên nóc, cờ và viền vẽ đủ; sửa cả dân làng, lính tuần, nai, xe bò, trại địch, chữ Nôm trong đấu tướng.
 - **Bản đồ Thiên hạ:** quân đi có vệt đường màu cờ, mũi tên chỉ đích và bụi phía sau; lệnh hành quân xa có mũi tên từng chặng. Trấn có hơn 3 đạo quân thì cờ xếp nhiều hàng bên phải thành, không che trấn bên cạnh.
+
+### 56g. Bản Windows v0.3 (M30g) — đã làm
+- Số phiên bản 0.3 ở menu, bảng Giới thiệu và phần thông tin của file .exe. File .exe mang biểu tượng của game.
+- File "Doc truoc.txt" đi kèm viết lại có dấu, thêm bảng phím tắt.
+- Bản lưu của v0.1 và v0.2 không mở được (bản đồ gia tộc đã đổi từ M18e); game từ chối, không hỏng file.
+- Đóng gói: `python tools/release/build_windows.py` → `build/KingdomTiles_v0.3_Windows.zip`.
 
 ## 57. Đấu tay đôi làm lại (M30e, 25/12/2026)
 Thay cảnh hai tướng lướt qua lướt lại mà vẫn mất máu. Dùng cho cả bốn chỗ: tướng địch thách đấu, thủ lĩnh cướp khiêu chiến, tướng nổi loạn trong thảo phạt, thủ lĩnh trong hầm ngục. Phần thưởng và hậu quả giữ nguyên. Tỉ thí giữ luật riêng (mục 48b).
