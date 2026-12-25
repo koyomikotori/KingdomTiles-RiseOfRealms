@@ -35,7 +35,7 @@ func roll_to(amount: int) -> void:
 
 func _show(amount: float) -> void:
 	_shown = amount
-	text = str(roundi(amount))
+	text = UiFormat.short(roundi(amount))
 
 
 func _show_tint(share: float) -> void:

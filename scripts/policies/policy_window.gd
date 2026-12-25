@@ -3,7 +3,12 @@ extends ModalWindow
 ## One national policy (GDD §56a, M30a): its scene, what each stage gives (the one in force lit), the
 ## privilege of the last one, its burden, and the button that enacts or repeals it.
 
-const WIDTH := 0.48
+## Wide enough for the longest stage on one line, and every part keeps its height: all nine policies,
+## enacted or not, open the same window (M30h).
+const WIDTH := 0.6
+const STAGE_HEIGHT := 48.0
+const LAST_STAGE_HEIGHT := 54.0
+const TERMS_HEIGHT := 48.0
 const PICTURE_SCALE := 4.0
 
 var _state: KingdomState
@@ -37,6 +42,7 @@ func open(state: KingdomState, id: StringName) -> void:
 	for stage in Policies.STAGE_NAMES.size():
 		body.add_child(_stage_row(stage, on))
 	var view := RequirementView.new()
+	view.custom_minimum_size.y = TERMS_HEIGHT
 	view.line(&"cross", policies.burden_text(id), UiPalette.WARNING)
 	if not on:
 		view.costs(Policies.cost(state, policy.group), state.stockpile, "Ban hành:")
@@ -58,6 +64,7 @@ func _stage_row(stage: int, on: bool) -> Control:
 	var policies := _state.policies
 	var now := on and policies.stage(_id) == stage
 	var panel := PanelContainer.new()
+	panel.custom_minimum_size.y = LAST_STAGE_HEIGHT if stage == Policies.LAST_STAGE else STAGE_HEIGHT
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(PictureCard.GOLD, 0.35) if now else Color(PictureCard.BORDER, 0.08)
 	box.border_color = PictureCard.GOLD_DARK if now else Color(PictureCard.BORDER, 0.3)
@@ -85,6 +92,7 @@ func _stage_row(stage: int, on: bool) -> Control:
 		head.add_child(note)
 	var view := RequirementView.new()
 	view.add_theme_constant_override("separation", 0)
+	view.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	view.line(&"gain", " · ".join(Policies.gain_lines(_id, stage)), UiPalette.GOOD)
 	if stage == Policies.LAST_STAGE:
 		view.line(&"renown", Policies.LIST[_id].perk_text, UiPalette.HEADER)

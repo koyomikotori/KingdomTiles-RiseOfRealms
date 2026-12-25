@@ -83,6 +83,7 @@ func _on_choice_pressed(index: int) -> void:
 	var choice: EventChoiceData = _state.events.current_event().choices[index]
 	if choice.pick_general:
 		_show_general_picker(index)
+		recenter()
 		return
 	_answer(index, null)
 
@@ -96,28 +97,20 @@ func _show_general_picker(index: int) -> void:
 	_body.add_child(_label("Cử tướng nào ra đấu? Người thua sẽ tử trận.", 16))
 	var rival := _state.clan_officers.staff(ClanOfficers.BANDITS).general
 	if _state.events.current_event().needs_bandit_leader and rival != null:
-		_body.add_child(_compare(_champion, rival, RaidSystem.BANDIT_COLOR))
+		_body.add_child(_compare(_champion, rival, RaidSystem.BANDIT_COLOR, true))
+	var grid := PickCard.grid(2)
+	_body.add_child(grid)
 	for general in ready_generals:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		var portrait := PortraitView.new()
-		portrait.setup(general, 0.5)
-		row.add_child(portrait)
-		var button := _button("%s %s · Võ lực %d · Thống suất %d" % [general.name, general.star_text(),
-				general.total_might(), general.total_command()], func() -> void:
+		grid.add_child(PickCard.of("%s %s" % [general.name, general.star_text()],
+				"Võ lực %d · Thống suất %d" % [general.total_might(), general.total_command()],
+				"✓" if general == _champion else "", general == _champion, func() -> void:
 			_champion = general
-			_show_general_picker(index))
-		button.toggle_mode = true
-		button.button_pressed = general == _champion
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(button)
-		_body.add_child(row)
+			_show_general_picker(index), general))
 	_body.add_child(_button("Cử %s ra đấu" % _champion.name, _answer.bind(index, _champion)))
 	_body.add_child(_button("Quay lại", func() -> void:
 		_clear_body()
-		open_body()))
+		open_body()
+		recenter()))
 
 
 static func _is_duel(event: EventData) -> bool:
@@ -125,9 +118,9 @@ static func _is_duel(event: EventData) -> bool:
 		return choice.outcomes.any(func(outcome: EventOutcomeData) -> bool: return outcome.battle == EventBattles.DUEL))
 
 
-func _compare(ours: General, foe: General, color: Color) -> DuelCompare:
+func _compare(ours: General, foe: General, color: Color, picking: bool = false) -> DuelCompare:
 	var compare := DuelCompare.new()
-	compare.setup(ours, foe, color)
+	compare.setup(ours, foe, color, picking)
 	return compare
 
 
@@ -147,6 +140,7 @@ func _answer(index: int, general: General) -> void:
 		if not reaction.is_empty():
 			_body.add_child(_counsel_box(reaction))
 	add_action("Vào trận" if result.has("battle") else "Bắt đầu" if result.has("request") else "Tiếp tục", close)
+	recenter()
 
 
 func _context(clan_id: StringName, officer_name: String = "") -> Dictionary:

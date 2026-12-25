@@ -40,6 +40,10 @@ var _buildings: Dictionary[StringName, BuildingData] = {}
 var _resource_types: Array[ResourceTypeData] = []
 var _resource_labels: Dictionary[StringName, RollingLabel] = {}
 ## The "(+3)" next to each amount, green when it grows, red when it shrinks.
+## Gap between the parts of the top bar and its letter size, roomiest first (_fit_top_bar).
+const TOP_BAR_FITS: Array[Vector2i] = [Vector2i(24, 16), Vector2i(14, 16), Vector2i(8, 16), Vector2i(8, 14), Vector2i(6, 12), Vector2i(4, 10)]
+var _top_bar_fit := 0
+var _fitting_top_bar := false
 var _change_labels: Dictionary[StringName, Label] = {}
 const CHANGE_UP := RollingLabel.UP
 const CHANGE_DOWN := RollingLabel.DOWN
@@ -2219,6 +2223,40 @@ func _build_people_button() -> void:
 			button.add_theme_stylebox_override(part, StyleBoxEmpty.new())
 
 
+## Picks the roomiest of TOP_BAR_FITS, from number `from` on, that keeps the whole top bar beside the
+## side panel, whatever the numbers say.
+func _fit_top_bar(from: int = _top_bar_fit) -> void:
+	if _fitting_top_bar:
+		return
+	_fitting_top_bar = true
+	var room := get_viewport_rect().size.x - side_panel.size.x
+	for i in range(from, TOP_BAR_FITS.size()):
+		_apply_top_bar_fit(i)
+		if top_bar.get_combined_minimum_size().x <= room:
+			break
+	_fitting_top_bar = false
+
+
+func _apply_top_bar_fit(index: int) -> void:
+	_top_bar_fit = index
+	var fit := TOP_BAR_FITS[index]
+	turn_label.get_parent().add_theme_constant_override("separation", fit.x)
+	resource_bar.add_theme_constant_override("h_separation", fit.x)
+	turn_label.add_theme_font_size_override("font_size", fit.y)
+	for button: Button in [_people_button, _reserve_button]:
+		button.add_theme_font_size_override("font_size", mini(14, fit.y))
+	for button: Button in [diplomacy_button, _realm_button, game_menu_button]:
+		if button != null:
+			button.add_theme_font_size_override("font_size", fit.y)
+	var font := turn_label.get_theme_font("font")
+	for id in _resource_labels:
+		# Columns as wide as the usual numbers need, so they stand still while the numbers roll.
+		_resource_labels[id].add_theme_font_size_override("font_size", fit.y)
+		_resource_labels[id].custom_minimum_size.x = font.get_string_size("88,8k", HORIZONTAL_ALIGNMENT_LEFT, -1, fit.y).x
+		_change_labels[id].add_theme_font_size_override("font_size", fit.y - 1)
+		_change_labels[id].custom_minimum_size.x = font.get_string_size("(+888)", HORIZONTAL_ALIGNMENT_LEFT, -1, fit.y - 1).x
+
+
 func _open_people() -> void:
 	_clear_selection()
 	state.unlocks.introduced(Unlocks.PEOPLE)
@@ -2254,7 +2292,7 @@ func _refresh_economy() -> void:
 		var change: int = net.get(type.resource_id, 0)
 		label.roll_to(amount)
 		var change_label := _change_labels[type.resource_id]
-		change_label.text = "(%+d)" % change
+		change_label.text = "(%s)" % UiFormat.short_signed(change)
 		change_label.add_theme_color_override("font_color",
 				CHANGE_UP if change > 0 else (CHANGE_DOWN if change < 0 else CHANGE_NONE))
 		var lines: Array[String] = ["%s: %d (%+d mỗi lượt)" % [type.display_name, amount, change]]
@@ -2266,6 +2304,7 @@ func _refresh_economy() -> void:
 		change_label.tooltip_text = label.tooltip_text
 		if _resource_popup_id == type.resource_id:
 			_resource_popup_text.text = label.tooltip_text
+	_fit_top_bar(0)
 	army_panel.refresh(state)
 	build_panel.refresh(state)
 	officers_panel.refresh(state)

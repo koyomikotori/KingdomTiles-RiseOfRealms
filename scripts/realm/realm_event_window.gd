@@ -286,6 +286,7 @@ func _tell(result: Dictionary) -> void:
 	_story.text = result.text
 	_story.add_theme_color_override("font_color", UiPalette.TEXT if result.good else UiPalette.WARNING)
 	_done.show()
+	recenter()
 
 
 func _show_crowned() -> void:

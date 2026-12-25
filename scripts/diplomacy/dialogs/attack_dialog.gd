@@ -11,7 +11,7 @@ signal attack_confirmed(clan_id: StringName, party: Array)
 
 ## Picked generals in order, and null for the garrison.
 var _party: Array = []
-var _party_box: HFlowContainer
+var _party_box: GridContainer
 var _forces: Label
 var _preview: Label
 var _attack_button: Button
@@ -24,9 +24,7 @@ func _title() -> String:
 func _build(content: VBoxContainer) -> void:
 	if not state.generals.generals.is_empty():
 		content.add_child(_label("Đem quân:", 15))
-		_party_box = HFlowContainer.new()
-		_party_box.add_theme_constant_override("h_separation", 6)
-		_party_box.add_theme_constant_override("v_separation", 6)
+		_party_box = PickCard.grid(2)
 		content.add_child(_party_box)
 		# To start with: every ready general (the commander first) and the garrison.
 		var ready := state.generals.generals.filter(func(g: General) -> bool: return state.general_free(g))
@@ -88,32 +86,26 @@ func _fill_party() -> void:
 		child.queue_free()
 	var leaders := KingdomState.party_generals(_party)
 	for general in state.generals.generals:
-		var text := "%s %s · %d đơn vị" % [general.name, general.star_text(), _members_squads(general).size()]
-		if not leaders.is_empty() and leaders[0] == general:
-			text = "♛ " + text + " (chủ tướng)"
+		var free := state.general_free(general)
+		var note := "%d đơn vị" % _members_squads(general).size()
+		var mark := ""
+		if not free:
+			note = PickCard.busy_text(general)
+		elif not leaders.is_empty() and leaders[0] == general:
+			note += " · chủ tướng"
+			mark = "♛"
 		elif leaders.has(general):
-			text += " (phó tướng)"
-		var button := _toggle(text, _party.has(general), _flip.bind(general))
-		button.disabled = not state.general_free(general)
-		if button.disabled:
-			button.tooltip_text = general.away_text() if general.away else "Bị thương, còn %d lượt" % general.wounded_turns \
-					if general.wounded_turns > 0 else "Lượt này đã ra trận"
-			if general.is_ready():
-				button.text += " (đã ra trận)"
-		_party_box.add_child(button)
-	_party_box.add_child(_toggle("Quân trấn thủ · %d đơn vị" % state.army.garrison().size(), _party.has(null),
-			_flip.bind(null)))
-
-
-func _toggle(text: String, on: bool, pressed: Callable) -> Button:
-	var button := Button.new()
-	button.text = ("✓ " if on else "") + text
-	button.toggle_mode = true
-	button.button_pressed = on
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(0, 36)
-	button.pressed.connect(pressed)
-	return button
+			note += " · phó tướng"
+			mark = "✓"
+		var card := PickCard.of("%s %s" % [general.name, general.star_text()], note, mark, _party.has(general),
+				_flip.bind(general), general)
+		if not free:
+			card.lock()
+		_party_box.add_child(card)
+	var garrison := PickCard.of("Quân trấn thủ", "%d đơn vị" % state.army.garrison().size(), "✓" if _party.has(null) else "",
+			_party.has(null), _flip.bind(null))
+	garrison.custom_minimum_size.y = PickCard.TALL
+	_party_box.add_child(garrison)
 
 
 func _flip(member: General) -> void:

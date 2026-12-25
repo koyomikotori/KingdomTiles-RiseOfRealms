@@ -43,6 +43,8 @@ var _share := 1.0
 var _edge := 0.0
 ## Eases by itself (set_phase), or is driven from outside.
 var _easing := false
+## The night has its own light on now, so even the phase shown before it must be set anew (M30h).
+var _driven := false
 var _time := 0.0
 
 
@@ -78,8 +80,9 @@ static func glow_texture() -> Texture2D:
 
 ## The time of day (DayCycle.Phase), at once when nothing was shown yet.
 func set_phase(new_phase: int, animate: bool = true) -> void:
-	if new_phase == phase and _edge == 0.0 and (_easing or _share >= 1.0):
+	if new_phase == phase and not _driven:
 		return
+	_driven = false
 	_before = _tint_now()
 	_lamps_before = _lamps_now()
 	_easing = animate and phase >= 0
@@ -113,6 +116,7 @@ func darkness() -> float:
 
 func _drive(from: Color, from_lamps: float, to_phase: int, share: float, edge: float) -> void:
 	_easing = false
+	_driven = true
 	_before = from
 	_lamps_before = from_lamps
 	_after = _tint(to_phase)

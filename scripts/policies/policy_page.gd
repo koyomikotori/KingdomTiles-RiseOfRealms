@@ -37,6 +37,18 @@ func refresh() -> void:
 			if Policies.LIST[id].group == group:
 				row.add_child(_card(id))
 		row.add_child(Control.new())  # room for the scroll bar
+	_level.call_deferred()
+
+
+## Every card as tall as the tallest, so the three rows look alike whatever is enacted (M30h).
+func _level() -> void:
+	var cards := find_children("*", "PictureCard", true, false)
+	var tallest := 0.0
+	for card: PictureCard in cards:
+		card.least_height = 0.0
+		tallest = maxf(tallest, card.custom_minimum_size.y)
+	for card: PictureCard in cards:
+		card.least_height = tallest
 
 
 func _card(id: StringName) -> PictureCard:

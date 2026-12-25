@@ -293,5 +293,6 @@ Từ kết quả bot chơi nhiều ván. Chi tiết ở GDD §55.
 | M30c | Đo và cân bằng Thiên hạ tới lúc lên ngôi | đã merge (PR #116) |
 | M30d | Bớt thao tác: hành quân xa, giữ trấn, giao việc cho mọi tướng, phím tắt, tìm công trình | đã merge (PR #117) |
 | M30f | Giao diện và đồ họa: khung hướng dẫn, chữ bị cắt, núi trên hai bản đồ, ô sao dịu lại, đạo quân di chuyển | đã merge (PR #118) |
-| M30g | Đóng gói Windows v0.3 | đã làm |
+| M30g | Đóng gói Windows v0.3 | đã merge (PR #119) |
+| M30h | Bố cục đứng yên (thanh trên, thẻ chọn người, sự kiện, quốc sách), sửa trời tối sau đêm | đã làm, chờ chơi thử |
 | Sau v0.3 | Thành riêng cho từng nước trên bản đồ Thiên hạ; tranh lâu đài ở thẻ Thông tin của thành chính | |
