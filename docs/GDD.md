@@ -1504,7 +1504,7 @@ Phần còn lại của M18f-b2 chia đôi: **b2b** (phần này: quan hệ, hò
 
 ### Thôn tính
 - Kẻ thắng **nuốt ô** của kẻ thua trên bản đồ 6×6. Một gia tộc nay có thể giữ **nhiều ô**: ô gốc cộng các ô đã nuốt.
-- Mỗi ô nuốt được làm kẻ thắng mạnh thêm **10%**: sức mạnh hiện tại +10% và sức mạnh tối đa ×1,1. Kẻ thua biến mất khỏi bản đồ, tướng và mưu sĩ của họ cũng mất theo.
+- (Đổi ở M29c, §55c) Mỗi ô nuốt được làm kẻ thắng mạnh thêm **10%**: sức mạnh hiện tại +10% và sức mạnh tối đa ×1,1. Kẻ thua biến mất khỏi bản đồ, tướng và mưu sĩ của họ cũng mất theo.
 - Mọi hiệp định của ta với kẻ thua (giao thương, bất tương xâm, liên minh, chiến tranh) chấm dứt.
 - Láng giềng mới có thể xuất hiện ở biên giới của ta.
 - Khoảng cách, giáp ranh, hướng xâm lược tính theo ô gần ta nhất của gia tộc đó.
@@ -2046,9 +2046,9 @@ Người chơi thấy quản lý quân chưa đủ tầm, nhất là về cuối
 - **Bù quân** cuối lượt: mọi đơn vị ở nhà (bộ của tướng và quân trấn thủ) lấy dự bị bù đủ, đơn vị yếu nhất trước; không cần doanh trại, chỉ cần còn dự bị. Lính mới làm giảm kinh nghiệm trung bình như cũ. Sau đó doanh trại mới luyện thêm.
 - **Thiên hạ:** đạo quân đứng ở trấn của ta vẫn hồi theo tỉ lệ cũ (kinh đô nhanh, trấn khác chậm) nhưng lấy lính từ kho dự bị, sau quân ở nhà.
 - **Tuyển mới:** lấy dự bị trước, thiếu thì lấy dân (lòng dân giảm như cũ khi phải lấy dân). Giải tán: lính về kho dự bị (đầy thì về dân).
-- **Nuôi:** cứ 10 lính dự bị tốn 1 lương thực/lượt (làm tròn lên). Thiếu lương thì kho dự bị giải tán về dân trước, rồi mới tới các đơn vị.
+- **Nuôi:** ~~cứ 10 lính dự bị tốn 1 lương thực/lượt~~ không tốn lương thực (M29a, §55a).
 - **Hiển thị:** ô dự bị trên thanh trên cùng cạnh dân số ("dự bị/trần", tooltip +N mỗi lượt).
-- Code: `reserve_on` (tắt trong `run_tests.gd`, giữ cách hồi quân cũ cho test cũ), `reserve_cap`, `reserve_training`, `draw_reserve`, `_refill_from_reserve`, `_train_reserve`, `reserve_upkeep`. Test `tests/test_m24b_reserves.gd`.
+- Code: `reserve_on` (tắt trong `run_tests.gd`, giữ cách hồi quân cũ cho test cũ), `reserve_cap`, `reserve_training`, `draw_reserve`, `_refill_from_reserve`, `_train_reserve`. Test `tests/test_m24b_reserves.gd`.
 
 ### 50c. Mỗi tướng một việc mỗi lượt (M24c) — đã làm, chờ chơi thử
 
@@ -2345,7 +2345,7 @@ Mỗi năm (12 lượt) hai hội: **Tết Nguyên Đán** ở lượt đầu m�
 Lý do: gỗ và đá không có khoản chi đều nào. Đo trên save thật: lượt 27 dư khoảng 80 gỗ, 74 đá mỗi lượt; lượt 146 dư 337 gỗ, 374 đá mỗi lượt.
 
 ### 54a. Phí duy trì có vật liệu (M28a) — đã làm, đã chơi thử
-- Mỗi cấp từ cấp 3 trở lên tốn thêm 2 gỗ, 2 đá mỗi lượt (cấp 6: 8 gỗ, 8 đá). Nhà dân và thành chính không tốn.
+- Mỗi cấp từ cấp 3 trở lên tốn thêm 3 gỗ, 3 đá mỗi lượt (cấp 6: 12 gỗ, 12 đá; trước M29c là 2). Nhà dân và thành chính không tốn.
 - Công trình quân sự từ cấp 3 tốn thêm: Doanh trại 1 khoáng sản; Xưởng rèn, Võ trường 2 khoáng sản; Trại bắn tên 2 gỗ cứng; Chuồng ngựa chiến 2 ngựa; Học viện quân sự 2 khoáng sản, 1 gỗ cứng.
 - Thiếu lương thực: mọi công trình ngừng như trước. Chỉ thiếu vật liệu: trả hết phần có, công trình từ cấp 3 còn một nửa sản lượng và tác dụng ở lượt sau, tới khi trả đủ (không ngừng hẳn, để không bị kẹt vì hết gỗ).
 
@@ -2408,3 +2408,40 @@ Từ cấp 4 thời gian chờ của Y quán, Chùa và Quan phủ bớt 1 lư�
 - Trong điện (giai đoạn Thiên hạ), Chúa công ngồi giữa ngai nhìn thẳng, thỉnh thoảng chớp mắt: dáng chibi, mỗi Chúa công khởi đầu một hình riêng theo chân dung (tóc, mũ, mắt; hai người mặc Chiến bào có giáp vai), áo theo màu nước (`tools/art/throne_art.py`).
 - Lên tước vị cùng lúc thì dải lụa tước vị chạy trước, cảnh chờ. Tắt ở Cài đặt, mục Hoạt cảnh: ván chơi đi thẳng như trước.
 - Cảnh chỉ là hình ảnh: không đổi luật chơi, không lưu vào save.
+
+## 55. Đợt 13: Cân bằng (M29a–c, 25/12/2026)
+
+Bot chơi 14 ván dài bằng luật thật: không ván nào thống nhất được các gia tộc, 13 ván mất gần hết quân rồi không gượng lại được. Thứ tự sụp: dân cạn (lượt 14–19) → thua giữ nhà liên tiếp (lượt 32–82) → thiếu lương kéo dài (khoảng lượt 100).
+
+### 55a. Gượng dậy sau thua trận (M29a) — đã làm, chờ chơi thử
+Không giảm sức địch: thua vẫn đau, nhưng còn đường quay lại.
+
+- **Chừa lại dân:** doanh trại và việc tự bù quân ngừng lấy người khi dân còn **30% chỗ ở**. Người chơi tự tuyển hoặc giao việc Mộ binh thì vẫn lấy được thấp hơn.
+- **Nhà trống thì dân về nhanh:** khi dân dưới 50% chỗ ở, mỗi nhà cộng thêm **1% số dân** mỗi lượt (khu gộp 2×2 tính 4 nhà, 3×3 tính 9; nhà mới đang xây chưa tính). Mức ×1,5 sẵn có không nhân lên phần này. Từ 50% trở lên thì thôi.
+- **Mất gần hết quân khi giữ nhà** (cả nước còn từ 25% số lính trước trận trở xuống): cướp và gia tộc không đến đánh trong **8 / 6 / 4 / 2 lượt** (Dễ / Bình thường / Khó / Huyền thoại). Chiến tranh vẫn còn; ta chủ động đánh gia tộc thì hết ngay. Không báo cho người chơi biết. Đội vỡ trận vẫn mất hết, đội chưa vỡ giữ 50% như cũ; mất đất, mất tài nguyên như cũ.
+- **Thiếu lương duy trì:** Nông trại và Bến cá vẫn làm **50%** lương thực, công trình khác ngừng như cũ.
+- **Lương thực nuôi tướng và mưu sĩ** theo sao: 2 / 2 / 3 / 3 / 4 / 5 (trước là 2 / 3 / 4 / 5 / 6 / 8). Quặng từ 4★ giữ nguyên.
+- **Quân dự bị** không tốn lương thực, nên thiếu lương cũng không giải tán nữa.
+- Sửa lỗi: thu nhập mỗi lượt của từng tài nguyên không bao giờ dưới 0.
+
+### 55b. Giữa ván (M29b) — chưa bàn chi tiết
+Đất rộng bớt làm gia tộc e dè để liên minh khả thi; mảnh đất có công dụng khi bản đồ đầy.
+
+### 55c. Sức gia tộc và tài nguyên (M29c) — đã làm, chờ chơi thử
+Từ ván chơi thử tới lượt 86 (Bình thường): kho thừa 5000–7000 lương / gỗ / đá nhưng chỉ 33 quặng; một gia tộc 989 lính so với 537 của ta.
+
+**Gia tộc lớn chậm hơn:**
+- Quân tối đa tăng 0,5% quân gốc mỗi lượt, tối đa +60% (trước: 0,7%, +100%).
+- Mỗi ô nuốt được: quân tối đa +6% quân gốc, tối đa +24 / 48 / 60 / 90% theo độ khó; cộng thẳng với mức trên. Không được quân ngay, phải hồi dần. (Thay luật ×1,1 mỗi ô ở §42.) Không giới hạn số ô.
+- Thôn tính xong nghỉ 12 / 10 / 8 / 6 lượt theo độ khó: không khởi chiến với gia tộc khác, cũng không tuyên chiến với ta.
+- Ngưỡng dám đánh: mạnh ≥ 1,2 lần thì đánh như cũ; từ 1,1 đến 1,2 lần thì tung xúc xắc 50/50 (xâm lược ta, và khởi chiến giữa các gia tộc: tỉ lệ khởi chiến còn một nửa). Đầu game vẫn cần 1,5 lần (§45a).
+
+**Tài nguyên cơ bản có chỗ tiêu, quặng bớt bị rút:**
+- Lương / gỗ / đá để tuyển lính tinh nhuệ và hoàng gia: ×3. Lính hoàng gia đang tốn 3 quặng: còn 2.
+- Nâng công trình lên cấp 4 / 5 / 6: phần lương / gỗ / đá ×2 / ×3 / ×4. Quặng thêm từ cấp 3: 1 mỗi cấp (trước 2).
+- Nâng thành lên cấp 2 / 3 / 4 / 5 / 6: 50 / 100 / 200 / 400 / 1000 gỗ và cũng ngần ấy đá; tài nguyên hiếm như cũ, riêng cấp 6 quặng 50 → 40.
+- Gỗ, đá tu bổ từ cấp 3: 3 mỗi cấp (trước 2).
+- Doanh trại, tướng và mưu sĩ không tốn quặng duy trì nữa.
+- Giữ nguyên sản lượng.
+
+Còn lại cho sau: đưa bot vào dự án, sức cướp, kiểm tra Phân chia thiên hạ.

@@ -19,6 +19,6 @@ morale = 10
 range_attack = 0
 reload_time = 5.0
 is_cavalry = true
-recruit_cost = Dictionary[StringName, int]({&"food": 4, &"horses": 4, &"ore": 1})
+recruit_cost = Dictionary[StringName, int]({&"food": 12, &"horses": 4, &"ore": 1})
 upkeep = Dictionary[StringName, int]({&"food": 2})
 required_buildings = Dictionary[StringName, int]({&"war_stable": 2, &"barracks": 3})

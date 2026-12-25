@@ -70,9 +70,9 @@ func test_away_squads_are_not_filled() -> void:
 func test_training_takes_people_up_to_the_cap() -> void:
 	var state := _state(true)
 	_barracks(state, 1)
-	state.population.people = 3
+	state.population.people = state.population.kept(state) + 3
 	state.reserve = 0
-	check_eq(state._train_reserve(), 3, "Only as many as there are people")
+	check_eq(state._train_reserve(), 3, "Only as many as can be spared (M29a)")
 	state.population.people = 100
 	state.reserve = 28
 	check_eq(state._train_reserve(), 2, "Stops at the cap of 30")
@@ -101,10 +101,11 @@ func test_disband_goes_back_to_reserve() -> void:
 	_done()
 
 
-func test_reserve_eats_and_is_saved() -> void:
+func test_reserve_is_free_and_saved() -> void:
 	var state := _state()
+	var upkeep := state.get_army_upkeep()
 	state.reserve = 11
-	check_eq(state.reserve_upkeep().get(&"food", 0), 2, "1 food per 10, rounded up")
+	check_eq(state.get_army_upkeep(), upkeep, "The reserve eats nothing (M29a)")
 	var copy := _state()
 	copy.load_save(state.to_save())
 	check_eq(copy.reserve, 11, "Saved")

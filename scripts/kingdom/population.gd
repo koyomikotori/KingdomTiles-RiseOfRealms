@@ -17,6 +17,11 @@ const GROWTH := 10.0
 const GROWTH_SHARE: Dictionary[StringName, float] = {Housing.HOUSE: 0.04, Housing.BLOCK: 0.06, Housing.QUARTER: 0.08}
 const ROOMY_SHARE := 0.5
 const ROOMY_GROWTH := 1.5
+## M29a (GDD §55): while that empty, each house (a merged one counts for all it is made of) also
+## brings this share of the people; ROOMY_GROWTH does not multiply it.
+const HOUSE_GROWTH := 0.01
+## The barracks and the automatic refill never take people below this share of the homes (M29a).
+const KEEP_SHARE := 0.3
 ## Over the room, this share of the extra people leaves each turn.
 const LEAVE_SHARE := 0.1
 ## Production +1% per PEOPLE_PER_PERCENT people, at most MAX_PEOPLE_SHARE.
@@ -205,6 +210,7 @@ func growth(state: KingdomState) -> int:
 	var gain := (GROWTH + people * GROWTH_SHARE[Housing.biggest(state.board)]) * (1.0 + TAX_GROWTH[tax])
 	if people < room(state) * ROOMY_SHARE:
 		gain *= ROOMY_GROWTH
+		gain += people * HOUSE_GROWTH * Housing.count_standing(state.board) * (1.0 + TAX_GROWTH[tax])
 	if tier() == TIER_NAMES.size() - 1:
 		gain *= 1.0 + HAPPY_GROWTH
 	gain *= 1.0 + state.festivals.growth_bonus(state.turn)
@@ -222,14 +228,19 @@ func take(amount: int) -> void:
 	changed.emit()
 
 
-## People who join the army to fill its ranks: as many of `wanted` as there are. No signal: it
-## runs per squad at the end of a turn.
-func draft(wanted: int) -> int:
+## People who join the army to fill its ranks: as many of `wanted` as there are, leaving
+## `keep` at home. No signal: it runs per squad at the end of a turn.
+func draft(wanted: int, keep: int = 0) -> int:
 	if not KingdomState.population_on:
 		return wanted
-	var joined := mini(wanted, people)
+	var joined := clampi(people - keep, 0, wanted)
 	people -= joined
 	return joined
+
+
+## People the barracks leave at home (KEEP_SHARE).
+func kept(state: KingdomState) -> int:
+	return ceili(room(state) * KEEP_SHARE)
 
 
 ## A disbanded squad's soldiers go home.

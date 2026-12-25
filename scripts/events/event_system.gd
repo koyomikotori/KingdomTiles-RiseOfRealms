@@ -640,7 +640,7 @@ func _apply_war(state: KingdomState, rng: RandomNumberGenerator, outcome: EventO
 			state.board.disable_building(origin, outcome.disable_turns)
 		if count > 0:
 			changes.append("%d công trình sản xuất bị bỏ hoang %d lượt" % [count, outcome.disable_turns])
-	if outcome.force_raid and state.raid != null:
+	if outcome.force_raid and state.raid != null and state.lull == 0:
 		raid_forced = true
 		changes.append("Đạo tặc sẽ kéo đến ở lượt sau")
 	if outcome.force_uprising and state.uprising != null:
@@ -728,7 +728,7 @@ func _apply_battle_effects(state: KingdomState, rng: RandomNumberGenerator, outc
 	if outcome.raid_chance_turns > 0 and outcome.raid_chance_factor != 1.0:
 		state.raid_pressure.add(outcome.raid_chance_factor, outcome.raid_chance_turns)
 		changes.append(RaidPressure.describe(outcome.raid_chance_factor, outcome.raid_chance_turns))
-	if outcome.force_invasion and clan_id != &"":
+	if outcome.force_invasion and clan_id != &"" and state.lull == 0:
 		invasion_forced = clan_id
 		changes.append("%s sẽ kéo quân tấn công ở đầu lượt sau" % _clan_name(state, clan_id))
 

@@ -131,14 +131,16 @@ const PERCENT_EFFECTS: Array[StringName] = [&"trade_price", &"plunder_protection
 
 
 ## Upgrade cost: to level N, N × the build cost; from level 3 also (N − 2) × each UPGRADE_EXTRA.
-const UPGRADE_EXTRA: Dictionary[StringName, int] = {&"ore": 2, &"hardwood": 2}
+## From level 4 the BASIC resources cost (N − 2) times that: they pile up late in the game (M29c).
+const BASIC: Array[StringName] = [&"food", &"wood", &"stone"]
+const UPGRADE_EXTRA: Dictionary[StringName, int] = {&"ore": 1, &"hardwood": 2}
 ## Upkeep grows by this much for each level above 1.
 const UPKEEP_PER_LEVEL: Dictionary[StringName, int] = {&"food": 1}
 ## Materials (M28a, GDD §54a): each level from MATERIAL_FROM on also takes this much. Everything but
 ## food is a material: short of it, buildings of these levels only do WORN_SHARE of their work
 ## (KingdomState.buildings_worn) instead of stopping.
 const MATERIAL_FROM := 3
-const MATERIAL_PER_LEVEL: Dictionary[StringName, int] = {&"wood": 2, &"stone": 2}
+const MATERIAL_PER_LEVEL: Dictionary[StringName, int] = {&"wood": 3, &"stone": 3}
 const WORN_SHARE := 0.5
 
 
@@ -271,7 +273,7 @@ func upkeep_at(level: int) -> Dictionary[StringName, int]:
 func upgrade_cost(level: int) -> Dictionary[StringName, int]:
 	var result: Dictionary[StringName, int] = {}
 	for resource_id in cost:
-		result[resource_id] = cost[resource_id] * level
+		result[resource_id] = cost[resource_id] * level * (maxi(1, level - 2) if BASIC.has(resource_id) else 1)
 	if level >= 3:
 		for resource_id in UPGRADE_EXTRA:
 			result[resource_id] = result.get(resource_id, 0) + UPGRADE_EXTRA[resource_id] * (level - 2)

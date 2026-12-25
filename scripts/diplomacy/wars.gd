@@ -36,8 +36,8 @@ const STRENGTH_REGEN_SHARE := 0.1
 ## M19a: regrowth is multiplied by this while the clan fights another clan.
 const CLAN_WAR_REGEN := 0.5
 ## Every clan's maximum grows by this share of its starting strength per turn, up to MAX_GROWTH more.
-const GROWTH_PER_TURN := 0.007
-const MAX_GROWTH := 1.0
+const GROWTH_PER_TURN := 0.005
+const MAX_GROWTH := 0.6
 const INVASION_CHANCE := 0.25
 const INVASION_COOLDOWN := 3
 ## Share of its current soldiers a clan sends to invade (M20a: all of them; was 60%).
@@ -45,6 +45,10 @@ const INVASION_SHARE := 1.0
 ## M20a (GDD §45a): a clan only invades when its side's power (BattleSide.power) is at least this
 ## many times the kingdom's defenders' (they fight at home and only need to hold out).
 const INVADE_MARGIN := 1.2
+## M29c: from this ratio up to INVADE_MARGIN the clan hesitates and comes with HESITANT_CHANCE (on the
+## kingdom, and between clans: ClanWars).
+const HESITANT_MARGIN := 1.1
+const HESITANT_CHANCE := 0.5
 ## Early in the game (turn ≤ EARLY_INVASION_TURNS by difficulty: Dễ 40, Bình thường 30, Khó 20,
 ## Huyền thoại 10 turns to get ready) a clan comes only at EARLY_INVADE_MARGIN and
 ## brings no more than EARLY_POWER_CAP times the defenders' power (M20a: the neighbours were
@@ -69,8 +73,13 @@ const ANNEX_EXPANSION := 2
 const CLANS_PER_EXPANSION := 2
 const EXPANSION_ORDER: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const EXPANSION_LIMIT := 12
-## M19a (GDD §42): every square a clan absorbs makes it this much stronger (maximum ×, current +share).
-const SQUARE_GROWTH := 1.1
+## M19a (GDD §42): every square a clan absorbs makes it this much stronger (added to its maximum; its
+## soldiers grow into it).
+const SQUARE_GROWTH := 0.06
+## The most those squares add, and the turns a clan rests after absorbing another before it starts a
+## new war (on a clan or on the kingdom), by Difficulty.Level (M29c, GDD §55c).
+const MAX_SQUARE_GROWTH: Array[float] = [0.24, 0.48, 0.6, 0.9]
+const REST_TURNS: Array[int] = [12, 10, 8, 6]
 const PEACE_BASE_CHANCE := 0.1
 const PEACE_LOSSES_WEIGHT := 0.8
 const PEACE_TRIBUTE_PER_POINT := 100.0
@@ -108,6 +117,8 @@ class Front:
 	## M19b: the ally that lets the kingdom's army through its land, or &"".
 	var passage_ally: StringName = &""
 	var passage_cooldown := 0
+	## Turns before it may start a war again after absorbing a clan (REST_TURNS).
+	var rest_turns := 0
 	## M26b: the relation when the war began; the leader is likelier to serve us if it was good.
 	var war_relation := 0
 
@@ -124,6 +135,8 @@ var last_expansions: Array[Vector2i] = []
 var lost_paths: Array[StringName] = []
 ## Soldiers per clan unit and in each clan's army against the standard squad (Difficulty, M14h).
 var enemy_scale := 1.0
+## Difficulty.Level, set by KingdomState together with enemy_scale.
+var difficulty := 1
 
 ## How strong a clan is now (GDD §15 M14h), from its strength without the difficulty's scale:
 ## weak below MEDIUM_FROM, strong from STRONG_FROM. Clan officers follow it (ClanOfficers).
@@ -154,11 +167,13 @@ func is_neighbor(clan_id: StringName) -> bool:
 
 
 ## The clan's maximum strength on `turn`: its starting strength, GROWTH_PER_TURN more every turn,
-## ×SQUARE_GROWTH for every square it took from another clan (M19a).
+## and SQUARE_GROWTH more for every square it took from another clan, up to MAX_SQUARE_GROWTH; the
+## two add up (M29c).
 func max_strength_at(clan_id: StringName, turn: int) -> int:
 	var clan := _diplomacy.clans[clan_id]
-	var base := clan.data.military_strength * enemy_scale * pow(SQUARE_GROWTH, clan.extra_squares.size())
-	return roundi(base * (1.0 + minf(MAX_GROWTH, GROWTH_PER_TURN * maxi(0, turn - 1))))
+	var grown := minf(MAX_GROWTH, GROWTH_PER_TURN * maxi(0, turn - 1))
+	var conquered := minf(MAX_SQUARE_GROWTH[difficulty], SQUARE_GROWTH * clan.extra_squares.size())
+	return roundi(clan.data.military_strength * enemy_scale * (1.0 + grown + conquered))
 
 
 ## Annexed by the kingdom or absorbed by another clan (M19a).
@@ -412,6 +427,7 @@ func end_turn(rng: RandomNumberGenerator, turn: int = 1) -> Array[StringName]:
 		front.strength = mini(front.max_strength, front.strength + ceili(front.max_strength * regen))
 		front.truce_turns = maxi(0, front.truce_turns - 1)
 		front.passage_cooldown = maxi(0, front.passage_cooldown - 1)
+		front.rest_turns = maxi(0, front.rest_turns - 1)
 		front.turns_since_invasion += 1
 		front.attacked_this_turn = false
 		front.peace_offered_this_turn = false
@@ -430,7 +446,7 @@ func end_turn(rng: RandomNumberGenerator, turn: int = 1) -> Array[StringName]:
 ## Chance this turn that the clan declares war on its own (0 unless Tense or Hostile, and never
 ## during a non-aggression pact).
 func _declare_chance(clan_id: StringName) -> float:
-	if _diplomacy.clans[clan_id].has_pact() or _diplomacy.keeps_peace(clan_id):
+	if _diplomacy.clans[clan_id].has_pact() or _diplomacy.keeps_peace(clan_id) or fronts[clan_id].rest_turns > 0:
 		return 0.0
 	var personality := _diplomacy.clans[clan_id].data.personality
 	match _diplomacy.get_tier(clan_id):
@@ -460,16 +476,21 @@ func invasion_size(clan_id: StringName) -> int:
 	return roundi(fronts[clan_id].strength * INVASION_SHARE)
 
 
-## Whether a clan with these invaders dares to attack these defenders (M20a): otherwise it stays
-## home and regrows.
 ## Whether `turn` is still in the early part of the game at `difficulty` (Difficulty.Level).
 static func is_early(turn: int, difficulty: int) -> bool:
 	return turn <= EARLY_INVASION_TURNS[clampi(difficulty, 0, EARLY_INVASION_TURNS.size() - 1)]
 
 
-static func dares_invade(invaders: BattleSide, defenders: BattleSide, early: bool = false) -> bool:
-	var margin := EARLY_INVADE_MARGIN if early else INVADE_MARGIN
-	return invaders.power() >= defenders.power() * margin
+## Whether a clan with these invaders dares to attack these defenders (M20a): otherwise it stays
+## home and regrows. `rng` rolls for one that hesitates (HESITANT_MARGIN); without it, it stays.
+static func dares_invade(invaders: BattleSide, defenders: BattleSide, early: bool = false,
+		rng: RandomNumberGenerator = null) -> bool:
+	var power := invaders.power()
+	if early:
+		return power >= defenders.power() * EARLY_INVADE_MARGIN
+	if power >= defenders.power() * INVADE_MARGIN:
+		return true
+	return rng != null and power >= defenders.power() * HESITANT_MARGIN and rng.randf() < HESITANT_CHANCE
 
 
 ## Soldiers to send so that the invaders' power stays under EARLY_POWER_CAP × `defenders`' early in
@@ -734,7 +755,7 @@ static func describe_peace(result: PeaceResult) -> String:
 ## Front fields written as they are (ints and bools). max_strength comes from the clan data and
 ## the turn (max_strength_at) so rebalancing applies to old saves.
 const SAVED_FRONT_FIELDS: Array[StringName] = [&"at_war", &"annexed", &"strength", &"truce_turns",
-		&"turns_since_invasion", &"attacked_this_turn", &"peace_offered_this_turn", &"passage_cooldown", &"war_relation"]
+		&"turns_since_invasion", &"attacked_this_turn", &"peace_offered_this_turn", &"passage_cooldown", &"war_relation", &"rest_turns"]
 ## Clan ids, &"" = none (M19b).
 const SAVED_FRONT_ALLIES: Array[StringName] = [&"joined_ally", &"passage_ally"]
 

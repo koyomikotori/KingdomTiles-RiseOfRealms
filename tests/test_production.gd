@@ -80,8 +80,8 @@ func test_buildings_level_up_with_the_castle() -> void:
 	check_eq(state.get_building_upkeep(), {&"food": 2} as Dictionary[StringName, int], "Upkeep +1 food per level")
 	check_eq(state.upgrade_building(origin), KingdomState.UpgradeResult.CASTLE_TOO_LOW, "Never above the castle")
 	state.upgrade_castle()
-	check_eq(state.building_upgrade_cost(origin), {&"wood": 24, &"stone": 12, &"ore": 2, &"hardwood": 2} as Dictionary[StringName, int],
-			"Level 3: 3 × cost + 2 ore + 2 hardwood")
+	check_eq(state.building_upgrade_cost(origin), {&"wood": 24, &"stone": 12, &"ore": 1, &"hardwood": 2} as Dictionary[StringName, int],
+			"Level 3: 3 × cost + 1 ore + 2 hardwood")
 	check_eq(state.upgrade_building(origin), KingdomState.UpgradeResult.OK, "Level 3")
 	state.board.set_building_level(origin, 6)
 	check_eq(state.check_building_upgrade(origin), KingdomState.UpgradeResult.MAX_LEVEL, "Six levels")
@@ -130,11 +130,12 @@ func test_castle_upgrades_cost_and_add_squad_room() -> void:
 	check_eq(state.upgrade_castle(), KingdomState.CastleResult.CANNOT_AFFORD, "Nothing happens")
 	check_eq(state.castle_level, 1, "Still level 1")
 	var capacity := state.get_squad_capacity()
-	state.stockpile.add({&"wood": 20, &"stone": 20})
+	state.stockpile.add({&"wood": 50, &"stone": 50})
 	check_eq(state.upgrade_castle(), KingdomState.CastleResult.OK, "Level 2")
-	check_eq([state.stockpile.get_amount(&"wood"), state.stockpile.get_amount(&"stone")], [0, 0], "Paid 20 + 20")
+	check_eq([state.stockpile.get_amount(&"wood"), state.stockpile.get_amount(&"stone")], [0, 0], "Paid 50 + 50")
 	check_eq(state.get_squad_capacity(), capacity + 1, "+1 squad")
 	_rich(state)
+	state.stockpile.add({&"wood": 2000, &"stone": 2000})
 	for i in 4:
 		state.upgrade_castle()
 	check_eq(state.castle_level, 6, "Top level")

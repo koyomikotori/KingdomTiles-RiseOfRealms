@@ -126,7 +126,7 @@ static func _building_items(state: KingdomState, report: Dictionary) -> Array[Di
 			idle.append("%s hoạt động trở lại" % data.name_at(state.board.get_building_level(origin), state.board.get_building_path(origin)))
 	var unpaid: Array[String] = []
 	if not state.buildings_supplied:
-		unpaid.append("Không đủ phí duy trì: công trình tạm ngưng tác dụng lượt này")
+		unpaid.append("Không đủ phí duy trì: công trình ngưng tác dụng, Nông trại và Bến cá còn một nửa")
 	elif state.buildings_worn:
 		unpaid.append("Thiếu vật liệu tu bổ: công trình từ cấp %d chỉ còn nửa tác dụng" % BuildingData.MATERIAL_FROM)
 	if not state.policies.supplied:

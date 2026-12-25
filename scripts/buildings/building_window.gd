@@ -283,6 +283,10 @@ func _fill_building_effects(view: RequirementView, cell: CellData, level: int, n
 		Economy.add_into(produced, Economy.field_yield(_state.board, _building, _origin))
 	else:
 		produced = Economy.production(_state.board, _building, cell)
+	# Unpaid, the food buildings go on at half (M29a); the others show what they would make.
+	var half := stopped and not _state.working_production(cell).is_empty()
+	if half:
+		produced = _state.working_production(cell)
 	var effects := _building.effect_lines(level)
 	# New units only in the upgrade preview; the army tab lists what can be recruited now.
 	# Units that still need another building are only counted.
@@ -337,7 +341,7 @@ func _fill_building_effects(view: RequirementView, cell: CellData, level: int, n
 	if waiting > 0:
 		view.note("+%d loại lính khác khi có thêm công trình quân sự." % waiting)
 	if has_effects and stopped:
-		view.requirement("Đang ngừng vì thiếu phí duy trì", false)
+		view.requirement("Chỉ còn một nửa vì thiếu phí duy trì" if half else "Đang ngừng vì thiếu phí duy trì", false)
 	elif has_effects and not next and _state.buildings_worn and level >= BuildingData.MATERIAL_FROM:
 		view.requirement("Chỉ còn nửa tác dụng vì thiếu vật liệu duy trì", false)
 	var upkeep := _building.upkeep_at(level)

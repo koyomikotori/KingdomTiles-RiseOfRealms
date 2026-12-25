@@ -21,6 +21,17 @@ static func count_houses(board: BoardData) -> int:
 	return count
 
 
+## Houses people live in: no new foundations; one being upgraded counts, a merged one as all it
+## is made of.
+static func count_standing(board: BoardData) -> int:
+	var count := 0
+	for cell in board.get_all_cells():
+		if CELLS.has(cell.building_id) and cell.coord == cell.building_origin \
+				and (cell.building_turns == 0 or cell.building_upgrading):
+			count += CELLS[cell.building_id]
+	return count
+
+
 ## The biggest kind of house standing (one being upgraded counts); HOUSE when nothing is merged.
 static func biggest(board: BoardData) -> StringName:
 	var best := HOUSE
