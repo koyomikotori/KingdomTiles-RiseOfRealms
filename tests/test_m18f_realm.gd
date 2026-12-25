@@ -104,7 +104,7 @@ func test_starting_the_realm() -> void:
 		check_eq(state.realm.count_owned(nation.id), 5, "%s has five towns" % nation.name)
 		var capital := state.realm.towns[nation.capital()]
 		var ring := state.realm.towns[RealmMap.town_id(nation.region, RealmMap.Slot.NORTH)]
-		check_eq(capital.garrison, ring.garrison * 2, "The capital holds twice the soldiers")
+		check_eq(capital.garrison, roundi(ring.garrison * Realm.CAPITAL_GARRISON), "The capital holds many more soldiers")
 	var near := state.realm.nation_in(1)
 	var far := state.realm.nation_in(5)
 	check(state.realm.towns[far.capital()].garrison > state.realm.towns[near.capital()].garrison, "Far nations are stronger")

@@ -70,7 +70,7 @@ static func _realm_items(state: KingdomState, report: Dictionary) -> Array[Dicti
 	for entry in realm_report.get("attacks", []):
 		var group := realm.attack_armies(entry)
 		if not group.is_empty():
-			danger.append("Quân %s đánh trấn %s của ta." % [realm.nations[group[0].nation].name, realm.towns[entry.town].name])
+			danger.append("Quân %s đánh trấn %s của ta." % [RealmWar.names_of(realm, group), realm.towns[entry.town].name])
 	var sieges := realm.due_siege_groups(state.turn)
 	if not sieges.is_empty():
 		danger.append("%d trận công thành sắp diễn ra." % sieges.size())

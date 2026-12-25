@@ -60,12 +60,13 @@ const FLAG_COLORS: Array[Color] = [Color(0.96, 0.78, 0.12), Color(0.12, 0.78, 0.
 		Color(0.5, 0.85, 0.2), Color(0.98, 0.52, 0.1), Color(0.97, 0.97, 0.95), Color(0.28, 0.4, 0.98),
 		Color(0.6, 0.3, 0.9), Color(0.2, 0.2, 0.24), Color(0.85, 0.15, 0.15), Color(0.55, 0.35, 0.15),
 		Color(0.55, 0.9, 0.75)]
-## Garrison soldiers of a town by its region's distance from the kingdom (1 … 3; farther = 3).
-const GARRISON_BY_DISTANCE: Array[int] = [0, 110, 160, 220]
+## Garrison soldiers of a town by its region's distance from the kingdom (1 … 3; farther = 3; 0: a town
+## of our own land in enemy hands).
+const GARRISON_BY_DISTANCE: Array[int] = [110, 110, 160, 220]
 ## How much of the difficulty's enemy scale the garrisons feel (M30b: the difficulty is in the number of
 ## armies and their soldiers' experience).
 const GARRISON_SCALE := 0.3
-const CAPITAL_GARRISON := 2.0
+const CAPITAL_GARRISON := 2.5
 const GARRISON_REGEN := 0.1
 ## The walls: defenders' defense multiplier and morale (capitals more).
 const WALL_DEFENSE := 0.15
@@ -97,6 +98,9 @@ const CAPITAL_LOOT := 3
 ## A captured town's own defenders: MILITIA_BASE peasants; a town of the united clans has
 ## HOME_MILITIA (M18f-b1: the nations' armies can attack it).
 const MILITIA_BASE := 40
+## A captured town's militia grows by MILITIA_GROWTH a turn we hold it, up to MILITIA_MAX (M30c).
+const MILITIA_GROWTH := 10
+const MILITIA_MAX := 120
 const HOME_MILITIA := 300
 const MILITIA_UNITS: Dictionary[StringName, float] = {&"spearman": 1.0, &"archer": 1.0}
 ## The fewest rebels that rise in a town.
@@ -135,6 +139,11 @@ const SUBMIT_POWER_SHARE := 0.5
 const SUBMIT_CHANCE := 0.2
 const SUBMIT_PER_DIPLOMACY := 0.02
 const SUBMIT_REFUSE_WAIT := 5
+## The same with the tide on our side: TIDE_TOWNS towns, ours and our vassals'.
+const TIDE_TOWNS := 23
+const TIDE_MAX_TOWNS := 5
+const TIDE_POWER_SHARE := 1.0
+const TIDE_CHANCE := 0.2
 ## A submitted nation's king: the stars of its nation's generals + this.
 const SUBMIT_KING_STARS := 0
 ## Loyalty of a vassal (0..LOYALTY_MAX; a nation that bowed to us starts at LOYALTY_START,
@@ -308,6 +317,10 @@ var diplomacy := RealmDiplomacy.new()
 var pending_submission: StringName = &""
 ## The strong nation a pending submission asks protection from (M27d), &"" for none; saved.
 var pending_protection: StringName = &""
+## The player has been told about the tide (has_tide).
+var tide_known := false
+## The turn, for what grows with time (militia_soldiers).
+var now := 0
 ## The vassals' council (M27d, GDD §53d).
 var council := VassalCouncil.new()
 ## Disasters, contested thrones and the tournament (M27e, GDD §53e).
@@ -317,6 +330,8 @@ var events := RealmEvents.new()
 ## Starts the phase: the nations take shuffled regions, every town gets its name and garrison.
 func start(state: KingdomState) -> void:
 	active = true
+	now = state.turn
+	tide_known = false
 	towns.clear()
 	nations.clear()
 	forces.clear()
@@ -668,7 +683,21 @@ func check_move(force: Force, town: int) -> Result:
 	var basic := _check_step(force, town)
 	if basic != Result.OK:
 		return basic
-	return Result.OK if towns[town].owner == PLAYER else Result.ENEMY_TOWN
+	return Result.OK if is_friendly(towns[town]) else Result.ENEMY_TOWN
+
+
+## Ours, or a submitted vassal's: our armies march through it and rest there (M30c), so a vassal's land
+## never shuts us in.
+func is_friendly(town: Town) -> bool:
+	return town.owner == PLAYER or (nations.has(town.owner) and nations[town.owner].submitted)
+
+
+## Our armies in a town that is friendly no more fall back.
+func _leave_lost_towns() -> void:
+	for force in forces:
+		if not is_friendly(towns[force.town]):
+			force.town = _fallback(force.town)
+			_set_order(force, &"", -1, 0)
 
 
 func _check_step(force: Force, town: int) -> Result:
@@ -739,7 +768,7 @@ func route(from: int, to: int) -> Array[int]:
 				town = came_from[town]
 			return path
 		for next in events.open_neighbors(town):
-			if not came_from.has(next) and towns[next].owner == PLAYER:
+			if not came_from.has(next) and is_friendly(towns[next]):
 				came_from[next] = town
 				queue.append(next)
 	return []
@@ -787,6 +816,8 @@ func besiegers(town: int) -> Array[Force]:
 static func leader_of(group: Array) -> Force:
 	var best: Force = null
 	for force: Force in group:
+		if force.general == null:
+			continue
 		if best == null or force.general.stars > best.general.stars \
 				or (force.general.stars == best.general.stars and force.soldiers() > best.soldiers()):
 			best = force
@@ -947,8 +978,10 @@ func finish_siege(state: KingdomState, group: Array, town_id: int, record: Battl
 	state.record_battle(record, BattleRecord.ATTACKER)
 	var result := BattleOutcome.apply_to_army(state.army, record, BattleRecord.ATTACKER, false,
 			state.building_effect(&"retreat_keep"))
-	var general := _general_after(state, leader_of(group), record, BattleRecord.ATTACKER)
-	var advisor := _advisor_after(state, leader_of(group), record, BattleRecord.ATTACKER)
+	# Once: a general killed here leaves the army, which would change the leader.
+	var leader := leader_of(group)
+	var general := _general_after(state, leader, record, BattleRecord.ATTACKER)
+	var advisor := _advisor_after(state, leader, record, BattleRecord.ATTACKER)
 	var enemy_general := _enemy_general_after(state, RealmWar.leader_of(armies_at(town_id)), record,
 			BattleRecord.DEFENDER)
 	var enemy_lost := BattleOutcome.soldiers_lost(record, BattleRecord.DEFENDER)
@@ -1015,6 +1048,7 @@ static func _drop_lost_squads(state: KingdomState, force: Force) -> void:
 
 ## The town becomes the kingdom's: its garrison is gone and its loot taken. Returns the loot.
 func capture(state: KingdomState, town: Town) -> Dictionary[StringName, int]:
+	now = state.turn
 	town.owner = PLAYER
 	town.garrison = 0
 	town.max_garrison = 0
@@ -1098,14 +1132,16 @@ func replenish_bonus() -> float:
 
 
 func militia_soldiers(town: Town) -> int:
-	return MILITIA_BASE if town.is_captured() else HOME_MILITIA
+	if not town.is_captured():
+		return HOME_MILITIA
+	return mini(MILITIA_MAX, MILITIA_BASE + MILITIA_GROWTH * maxi(0, now - town.captured_turn))
 
 
 ## The share of a squad's full size an army standing in `town_id` regains a turn, from the
 ## kingdom's own share `home_share` (0 on an enemy town).
 func replenish_share(town_id: int, home_share: float) -> float:
 	var town := towns[town_id]
-	if town.owner != PLAYER or home_share <= 0.0 or not events.recovers(town_id):
+	if not is_friendly(town) or home_share <= 0.0 or not events.recovers(town_id):
 		return 0.0
 	if town.is_capital():
 		return minf(home_share, CAPITAL_REPLENISH_CAP)
@@ -1355,16 +1391,23 @@ func borders_us(nation_id: StringName) -> bool:
 	return submitted_nations().any(func(vassal: Nation) -> bool: return RealmDiplomacy.borders(self, nation_id, vassal.id))
 
 
+## The tide (Đại thế, M30c): we and our vassals hold more than half the map, and weak nations give in sooner.
+func has_tide() -> bool:
+	return towns.filter(is_friendly).size() >= TIDE_TOWNS
+
+
 func can_submit(state: KingdomState, nation: Nation, turn: int) -> bool:
 	if nation.destroyed or nation.submitted or is_outsider(nation.id) or turn < nation.submit_after or events.in_crisis(nation.id):
 		return false
-	if count_owned(nation.id) > SUBMIT_MAX_TOWNS or not RealmDiplomacy.borders(self, nation.id, PLAYER):
+	var tide := has_tide()
+	if count_owned(nation.id) > (TIDE_MAX_TOWNS if tide else SUBMIT_MAX_TOWNS) or not borders_us(nation.id):
 		return false
-	return RealmDiplomacy.power(self, state, nation.id) <= RealmDiplomacy.power(self, state, PLAYER) * SUBMIT_POWER_SHARE
+	return RealmDiplomacy.power(self, state, nation.id) <= RealmDiplomacy.power(self, state, PLAYER) * (TIDE_POWER_SHARE if tide else SUBMIT_POWER_SHARE)
 
 
 static func submission_chance(state: KingdomState) -> float:
-	return SUBMIT_CHANCE + SUBMIT_PER_DIPLOMACY * state.advisors.post_stat(&"diplomacy") + state.realm.events.seal.submission_bonus()
+	return SUBMIT_CHANCE + SUBMIT_PER_DIPLOMACY * state.advisors.post_stat(&"diplomacy") + state.realm.events.seal.submission_bonus() \
+			+ (TIDE_CHANCE if state.realm.has_tide() else 0.0)
 
 
 ## The stars of the king a submitting nation would have.
@@ -1483,7 +1526,7 @@ func _submission_turn(state: KingdomState) -> Dictionary:
 			news.append("Chư hầu %s phụng sự đủ %d lượt, lên bậc %s." % [nation.name, nation.service, RANK_NAMES[nation.rank()]])
 		nation.relief_turns = maxi(0, nation.relief_turns - 1)
 		nation.watched = maxi(0, nation.watched - 1)
-		if RealmDiplomacy.power(self, state, nation.id) >= ours:
+		if RealmDiplomacy.power(self, state, nation.id) >= ours and not has_tide():
 			nation.loyalty = maxi(0, nation.loyalty + LOYALTY_STRONGER)
 			news.append("Chư hầu %s thấy mình không kém ta, lòng trung thành giảm (còn %d)." % [nation.name, nation.loyalty])
 		elif nation.loyalty <= LOYALTY_LOW:
@@ -1505,6 +1548,10 @@ func _submission_turn(state: KingdomState) -> Dictionary:
 			news.append("Có tin chư hầu %s ngầm qua lại với nhau." % pair_names)
 	pending_submission = &""
 	pending_protection = &""
+	if has_tide() != tide_known:
+		tide_known = not tide_known
+		if tide_known:
+			news.append("Đại thế đã về ta: quá nửa thiên hạ theo cờ của ta, các nước yếu dao động.")
 	var chance := submission_chance(state)
 	for nation in RealmWar.live_nations(self):
 		if can_submit(state, nation, state.turn + 1) and rng.randf() < chance:
@@ -1519,6 +1566,7 @@ func _submission_turn(state: KingdomState) -> Dictionary:
 				pending_protection = enemy.id
 				break
 	council.end_turn(self, state)
+	now = state.turn + 1
 	return {"news": news, "broke_away": broke}
 
 
@@ -1635,6 +1683,7 @@ func end_turn(state: KingdomState) -> Dictionary:
 	var submission := _submission_turn(state)
 	news.append_array(submission.news)
 	news.append_array(events.end_turn(self, state))
+	_leave_lost_towns()
 	return {"replenished": regained, "marched": marched, "news": news, "threats": war.threats,
 			"attacks": pending_attacks.duplicate(true), "revolted": revolted, "revolt": pending_revolt,
 			"broke_away": submission.broke_away, "submission": pending_submission}
@@ -1669,7 +1718,8 @@ func create_enemy_attack(state: KingdomState) -> BattleSimulator:
 				army.target = -1
 			pending_attacks.pop_front()
 			continue
-		var attackers := RealmWar.army_side(self, state, group, "Quân %s" % nations[group[0].nation].name)
+		var title := "Quân %s" if RealmWar.nations_of(group).size() == 1 else "Liên quân %s"
+		var attackers := RealmWar.army_side(self, state, group, title % RealmWar.names_of(self, group))
 		return state.place_battle(BattleSimulator.new(attackers, town_defenders(state, town), rng.randi()),
 				town_terrain(town.id))
 	return null
@@ -1682,7 +1732,7 @@ func finish_enemy_attack(state: KingdomState, record: BattleRecord) -> Dictionar
 	var entry: Dictionary = pending_attacks.pop_front()
 	var group := attack_armies(entry)
 	var town := towns[entry.town]
-	var nation: StringName = group[0].nation if not group.is_empty() else town.nation
+	var nation: StringName = RealmWar.nations_of(group)[0] if not group.is_empty() else town.nation
 	var enemy_lost := BattleOutcome.soldiers_lost(record, BattleRecord.ATTACKER)
 	var enemy_general := _enemy_general_after(state, RealmWar.leader_of(group), record, BattleRecord.ATTACKER)
 	var result := _finish_town_battle(state, town, record, enemy_lost, false, nation)
@@ -1698,10 +1748,14 @@ func finish_enemy_attack(state: KingdomState, record: BattleRecord) -> Dictionar
 	else:
 		RealmWar.note_win(self, group)
 	if not result.won:
-		town.garrison = 0
-		for army in group:
-			if armies.has(army):
-				army.town = town.id
+		if nation == HORDE:
+			town.garrison = 0
+			for army in group:
+				if armies.has(army):
+					army.town = town.id
+		else:
+			# Allies who fought along stay where they were.
+			RealmWar.hold(self, state, town, group.filter(func(army: NationArmy) -> bool: return army.nation == nation))
 	if nation == HORDE:
 		# This turn has begun already, so it counts as one of their turns of rest.
 		events.hordes.after_attack(self, group, town, PLAYER, state.turn + Hordes.REST - 1)
@@ -1775,8 +1829,10 @@ func finish_intercept(state: KingdomState, group: Array, army_id: int, record: B
 	state.record_battle(record, BattleRecord.ATTACKER)
 	var result := BattleOutcome.apply_to_army(state.army, record, BattleRecord.ATTACKER, false,
 			state.building_effect(&"retreat_keep"))
-	var general := _general_after(state, leader_of(group), record, BattleRecord.ATTACKER)
-	var advisor := _advisor_after(state, leader_of(group), record, BattleRecord.ATTACKER)
+	# Once: a general killed here leaves the army, which would change the leader.
+	var leader := leader_of(group)
+	var general := _general_after(state, leader, record, BattleRecord.ATTACKER)
+	var advisor := _advisor_after(state, leader, record, BattleRecord.ATTACKER)
 	var enemy_general := _enemy_general_after(state, army, record, BattleRecord.DEFENDER)
 	var enemy_lost := BattleOutcome.soldiers_lost(record, BattleRecord.DEFENDER)
 	var nation: StringName = army.nation if army != null else &""
@@ -1899,10 +1955,9 @@ func _finish_town_battle(state: KingdomState, town: Town, record: BattleRecord, 
 	var here := forces_at(town.id)
 	var result := BattleOutcome.apply_to_army(state.army, record, BattleRecord.DEFENDER, false,
 			state.building_effect(&"retreat_keep"))
-	var general := _general_after(state, leader_of(here) if not here.is_empty() else null, record,
-			BattleRecord.DEFENDER)
-	var advisor := _advisor_after(state, leader_of(here) if not here.is_empty() else null, record,
-			BattleRecord.DEFENDER)
+	var leader := leader_of(here)
+	var general := _general_after(state, leader, record, BattleRecord.DEFENDER)
+	var advisor := _advisor_after(state, leader, record, BattleRecord.DEFENDER)
 	var enemy_lost := BattleOutcome.soldiers_lost(record, BattleRecord.ATTACKER)
 	var retreated_to := -1
 	_vassal_losses(town, record, won)
@@ -2058,7 +2113,7 @@ func to_save(state: KingdomState) -> Dictionary:
 			"revolt": pending_revolt, "armies": armies.map(func(army: NationArmy) -> Dictionary: return army.to_save()),
 			"treasury": treasury_saves, "next_army": next_army_id, "attacks": pending_attacks,
 			"diplomacy": diplomacy.to_save(state), "submission": String(pending_submission),
-			"protection": String(pending_protection), "council": council.to_save(), "events": events.to_save(state)}
+			"tide": tide_known, "protection": String(pending_protection), "council": council.to_save(), "events": events.to_save(state)}
 
 
 static func _officer_from(state: KingdomState, ref: Dictionary) -> Officer:
@@ -2089,6 +2144,8 @@ func load_save(data: Dictionary, state: KingdomState) -> void:
 		return
 	pending_submission = StringName(data.get("submission", ""))
 	pending_protection = StringName(data.get("protection", ""))
+	tide_known = bool(data.get("tide", false))
+	now = state.turn
 	var revolt: Dictionary = data.get("revolt", {})
 	if not revolt.is_empty():
 		pending_revolt = {"town": int(revolt.town), "rebels": int(revolt.rebels)}

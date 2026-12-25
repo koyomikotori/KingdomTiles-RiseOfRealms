@@ -58,6 +58,8 @@ const STRONGER := 2.0
 ## Two nations at war AI_PEACE_AFTER turns without taking a town make peace AI_PEACE_CHANCE a turn.
 const AI_PEACE_AFTER := 10
 const AI_PEACE_CHANCE := 0.1
+## Neutral neighbors fighting no other nation fall out over the border with this chance a turn (M30c).
+const QUARREL_CHANCE := 0.06
 ## Asking for peace.
 const PEACE_BASE := 0.1
 const PEACE_PER_TOWN := 0.15
@@ -580,7 +582,16 @@ func _declarations(realm: Realm, state: KingdomState) -> Array[String]:
 			if rel <= AI_HATE or (rel < BLOC_LEAVE and power(realm, state, by) >= STRONGER * power(realm, state, on)):
 				declare_war(realm, state, by, on)
 				news.append("%s tuyên chiến với %s." % [name_of(realm, by), name_of(realm, on)])
+			elif rel < ALLIANCE_MIN and _fights_nobody(realm, by) and realm.rng.randf() < QUARREL_CHANCE:
+				declare_war(realm, state, by, on)
+				news.append("%s tranh chấp biên giới, tuyên chiến với %s." % [name_of(realm, by), name_of(realm, on)])
 	return news
+
+
+## Whether `nation_id` is at war with no other nation (the kingdom does not count).
+func _fights_nobody(realm: Realm, nation_id: StringName) -> bool:
+	return parties(realm).all(func(id: StringName) -> bool:
+		return id == Realm.PLAYER or id == nation_id or not at_war(id, nation_id))
 
 
 ## Long quiet wars between nations may end in peace.

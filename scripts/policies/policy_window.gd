@@ -37,7 +37,7 @@ func open(state: KingdomState, id: StringName) -> void:
 	for stage in Policies.STAGE_NAMES.size():
 		body.add_child(_stage_row(stage, on))
 	var view := RequirementView.new()
-	view.line(&"cross", policy.burden_text, UiPalette.WARNING)
+	view.line(&"cross", policies.burden_text(id), UiPalette.WARNING)
 	if not on:
 		view.costs(Policies.cost(state, policy.group), state.stockpile, "Ban hành:")
 	body.add_child(view)

@@ -260,3 +260,32 @@ func test_double_click_picks_the_whole_type() -> void:
 	panel.pick_type(0)
 	check_eq(panel.dragged_with(0).size(), 1, "a second double click drops the pick")
 	panel.free()
+
+
+func test_the_columns_sort_their_units_by_kind() -> void:
+	var army := Army.new()
+	army.add_squad(&"spearman", 20)
+	army.add_squad(&"swordsman", 30)
+	army.add_squad(&"royal_swordguard", 10)
+	army.add_squad(&"spearman", 30)
+	army.add_squad(&"swordsman", 40)
+	army.add_squad(&"archer", 20)
+	var side := _formation_side(army)
+	var panel := FormationPanel.new()
+	panel.setup(side)
+	check_eq(panel.groups_in(UnitData.Row.FRONT), [[2, 4, 1], [3, 0]], "Swords then spears, the best and fullest first")
+	check_eq(panel.groups_in(UnitData.Row.BACK), [[5]], "The archers behind")
+	check_eq(panel.find_children("*", "Button", true, false).filter(func(b: Node) -> bool: return b is FormationPanel.Tile).size(),
+			6, "Every unit shown once")
+	panel.free()
+
+
+func test_icons_shrink_until_a_full_column_shows_whole() -> void:
+	var room := Vector2(200, 390)
+	var few := [[range(3)], [], [range(4)]]
+	var many := [[range(12), range(12)], [], [range(5)]]
+	check_eq(FormationPanel.tile_step(few, room), 0, "Roomy for a small army")
+	var step := FormationPanel.tile_step(many, room)
+	check(step > 0, "Smaller for a big one")
+	check(FormationPanel.column_height(many[0], step, room.x) <= room.y, "and nothing hidden")
+	check_eq(FormationPanel.tile_step([[range(200)]], room), FormationPanel.TILE_SIZES.size() - 1, "The smallest at worst")

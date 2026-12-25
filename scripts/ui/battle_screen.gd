@@ -51,6 +51,8 @@ var _stratagem_timer := 0.0
 const CLASH_INTERVAL := 0.28
 var _clash_timer := 0.0
 ## M20c orders.
+## The side panels and bars around the battlefield the formation panel stays clear of.
+const FORMATION_AROUND := Vector2(272, 110)
 var _formation: FormationPanel
 var _order_buttons: Array[Button] = []
 var _flank_button: Button
@@ -98,9 +100,8 @@ func _begin_formation(side: BattleSide) -> void:
 		return
 	_playback.paused = true
 	_formation = FormationPanel.new()
-	_formation.setup(side)
+	_formation.setup(side, get_viewport_rect().size - FORMATION_AROUND if is_inside_tree() else FormationPanel.MAX_SIZE)
 	_formation.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_formation.custom_minimum_size = Vector2(900, 0)
 	_formation.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_formation.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_formation.changed.connect(func() -> void: _view.relayout())

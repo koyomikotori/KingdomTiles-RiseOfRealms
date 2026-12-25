@@ -1644,7 +1644,7 @@ Mục tiêu: làm sâu vòng chơi chính (đặt đất và trận đánh), kh�
 
 **Đã chốt khi làm (M20c):**
 - Hàng Tiền (hàng thấp nhất còn quân) đánh hàng Tiền địch; hàng sau không đánh cận chiến, cung / nỏ / súng vẫn bắn như cũ. Không chỉnh lại sát thương cận chiến (trận dài hơn, cân bằng sau khi chơi thử).
-- **Bước Xếp trận:** trận mở ra đang dừng với bảng Xếp trận (khi ta có từ 2 đơn vị). Trên cùng là biểu tượng mọi đơn vị, gom theo loại binh; dưới là 3 cột Hậu / Trung / Tiền, mỗi cột xếp 3 biểu tượng một dòng. Giữ (hoặc kéo nhẹ) để kéo thả sang cột khác, khi kéo vẫn thấy biểu tượng đơn vị (kèm ×N nếu kéo nhiều); bấm đúp (hoặc nút "Chọn mọi …" ở khung thông số) để chọn cả loại binh, Ctrl / Shift + bấm để chọn thêm; bấm nhanh để xem thông số bên phải (quân hiện tại / tối đa, nhuệ khí, cận chiến, phòng thủ, giáp, xung kích, bắn xa, đặc tính). Hàng Tiền trống thì hàng Trung tự lên (hàng Hậu không lên). "Mặc định"; "Bắt đầu trận" (Space). Bảng có kích thước cố định (danh sách và các cột tự cuộn), không co giãn khi chuyển quân. Hàng đã xếp được nhớ theo từng đội (lưu cùng đội quân) và dùng cho trận sau, cả trận bỏ qua.
+- **Bước Xếp trận:** trận mở ra đang dừng với bảng Xếp trận (khi ta có từ 2 đơn vị). Có 3 cột Hậu / Trung / Tiền, mỗi đơn vị chỉ hiện một lần (sửa cùng đợt M30c, bỏ dãy biểu tượng phía trên). Trong cột, lính gom theo binh chủng có tiêu đề nhỏ (Kiếm · 6), bậc cao và đông quân đứng trước. Trận đông thì mọi biểu tượng cùng nhỏ lại (3 cỡ) để cột đông nhất hiện hết, quá đông mới cuộn. Giữ (hoặc kéo nhẹ) để kéo thả sang cột khác, khi kéo vẫn thấy biểu tượng đơn vị (kèm ×N nếu kéo nhiều); bấm đúp (hoặc nút "Chọn mọi …" ở khung thông số) để chọn cả loại binh, Ctrl / Shift + bấm để chọn thêm; bấm nhanh để xem thông số bên phải (quân hiện tại / tối đa, nhuệ khí, cận chiến, phòng thủ, giáp, xung kích, bắn xa, đặc tính). Hàng Tiền trống thì hàng Trung tự lên (hàng Hậu không lên). "Mặc định"; "Bắt đầu trận" (Space). Bảng có kích thước cố định (danh sách và các cột tự cuộn), không co giãn khi chuyển quân. Hàng đã xếp được nhớ theo từng đội (lưu cùng đội quân) và dùng cho trận sau, cả trận bỏ qua.
 - **Hoán đổi:** hai lệnh Tiền ↔ Trung (Q) và Trung ↔ Hậu (W), chung hồi 15 giây; đang di chuyển 2 giây thì đánh còn 50%. Đơn vị bước lên hàng Tiền được xung kích lại.
 - **Hồi nhuệ khí:** đơn vị không đánh cận chiến 3 giây (bị bắn vẫn hồi) hồi 0,5 nhuệ khí mỗi giây, tới mức đầu trận; đơn vị đã vỡ thì không.
 - **Đánh vòng (E):** mọi kỵ binh cận chiến ở hàng Trung / Hậu chưa đánh vòng đi cùng lúc, mỗi đơn vị một lần mỗi trận; tới nơi sau 5 giây (tính từ lúc giáp trận nếu ra lệnh sớm), xung kích hàng sau cùng của địch rồi đánh ở đó tới cùng. Hàng đó đánh trả, cung / nỏ của hàng đó thôi bắn; `charge_resist` (thương) giảm xung kích. Kỵ đánh vòng không còn tính là hàng của ta.
@@ -2505,6 +2505,20 @@ Vẫn chia đất và đặt đất như trước; Thiên hạ chỉ bớt chuy�
 - **Tướng các nước cũng lập công:** thắng trận lên danh hiệu, thêm đơn vị, thêm nhuệ khí. Bị ta đánh bại thì mất danh hiệu. Danh hiệu hiện trong bảng trấn.
 - **Chư hầu** cũng theo cỡ bộ của tướng, nhân theo bậc phụng sự. Mỗi đạo Man tộc mạnh gấp 1,8 lần đạo mạnh nhất của các nước.
 - Save cũ: quân các nước rút về cỡ mới và được thêm đạo cho đủ số.
+
+### 56d. Cân bằng Thiên hạ tới lúc lên ngôi (M30c) — đã làm, chờ chơi thử
+Đo bằng "người chơi máy" chơi từ save lượt 86 tới lên ngôi, 2 ván mỗi độ khó, tối đa 100 lượt. Mục tiêu: 60–80 lượt ở Trung bình.
+
+- **Trấn vừa chiếm có quân giữ ngay:** một nước chiếm trấn thì có nửa quân thủ, đạo chiếm trấn nghỉ 2 lượt. Trấn nhà của ta rơi vào tay địch có 110 quân thủ (trước là 0).
+- **Các nước không đóng băng:** chiến tranh 4 lượt không ai mất trấn thì tỉ lệ sức cần để đánh giảm 0,05 mỗi lượt (1,7 → 1,2). Hai nước giáp ranh, trung lập và không đánh nước nào có 6% mỗi lượt tranh chấp biên giới.
+- **Đồng minh đánh ta chung:** đạo quân các nước cùng phe đánh một trấn của ta trong một trận, tối đa 4 đạo; nước góp đông nhất lấy trấn. Ly gián thì họ thôi đánh chung.
+- **Kinh đô các nước:** quân thủ gấp 2,5 lần trấn thường (trước 2).
+- **Dân binh trấn chiếm được:** 40, thêm 10 mỗi lượt giữ, tối đa 120.
+- **Đi qua đất chư hầu:** đạo quân của ta đi qua và nghỉ được ở trấn chư hầu quy phục. Trước đây đất chư hầu bao kín ta thì không đánh tới được nước cuối cùng.
+- **Đại thế:** ta và chư hầu giữ từ 23/45 trấn thì nước còn tối đa 5 trấn (thường là 2) và không mạnh hơn ta sẽ xin quy phục, khả năng thêm 20%. Nước giáp chư hầu quy phục cũng xin được. Chư hầu không còn thấy mình ngang ta.
+- **Quốc sách Thông thương** trong Thiên hạ: lương thực nuôi quân +10%, thay cho đạo tặc, nổi loạn +30%.
+- **Bớt lag:** các trận giữa các nước không chung đạo quân hay trấn được mô phỏng cùng lúc trên nhiều nhân.
+- **Kết quả đo:** Dễ lên ngôi ở lượt 28 và 46; Trung bình 56 và 94; Khó và Huyền thoại chưa xong sau 100 lượt.
 
 ## 57. Đấu tay đôi làm lại (M30e, 25/12/2026)
 Thay cảnh hai tướng lướt qua lướt lại mà vẫn mất máu. Dùng cho cả bốn chỗ: tướng địch thách đấu, thủ lĩnh cướp khiêu chiến, tướng nổi loạn trong thảo phạt, thủ lĩnh trong hầm ngục. Phần thưởng và hậu quả giữ nguyên. Tỉ thí giữ luật riêng (mục 48b).

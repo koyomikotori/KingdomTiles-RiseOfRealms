@@ -265,6 +265,7 @@ func origin() -> StringName:
 ## Hands the background's advantages to the parts that use them; called again whenever the
 ## officers change (new ones gain XP faster too).
 func _apply_origin() -> void:
+	policies.in_realm = realm != null and realm.active
 	var emperor := origin() == RulerOrigin.EMPEROR
 	var training := modifier(&"training")
 	army.xp_rate = 1.0 + (RulerOrigin.SQUAD_XP if origin() == RulerOrigin.WARLORD else 0.0) + training
