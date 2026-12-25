@@ -1811,7 +1811,7 @@ Người chơi chọn cả bốn mảng: nội chính, mục tiêu ngắn hạn,
 - **Danh vọng:** chiếu chỉ 4–12; thắng trận +2; lên cấp thành, dẹp xong vùng nổi loạn, chiếm trấn +10; gia tộc liên minh hoặc sáp nhập +10 mỗi ô (mỗi gia tộc một lần); một nước chịu làm chư hầu +20; diệt một nước +30. Không bao giờ giảm.
 - **Tước vị:** Trấn chủ 0, Huyện lệnh 60, Thái thú 160, Thứ sử 320, Châu mục 560, Vương 900; lên ngôi thì là Hoàng đế. Hiện trước tên Chúa công ở cửa sổ thành chính, kèm số Danh vọng.
 - Ván cũ: Danh vọng được tính lại từ số trận thắng, cấp thành, gia tộc và trấn đã có.
-### 47d Quốc sách (M21d) — đã merge (PR #81)
+### 47d Quốc sách (M21d) — đã merge (PR #81), được thay bằng §56a (M30a)
 - **Chốt với người chơi:** mỗi chính sách có một cái lợi và một cái hại **cố định** (bản đầu hại ngẫu nhiên, bỏ vì khó cân bằng); lợi khoảng gấp đôi hại; số ô theo tước vị 0 / 1 / 1 / 2 / 2 / 3; ban hành tốn tài nguyên, giữ ít nhất 10 lượt, và mỗi chính sách đang dùng tốn gỗ, đá, quặng, gỗ cứng mỗi lượt; 12 chính sách, 3 nhóm; tab Quốc sách trong thành chính.
 - **Nội chính** (60 gỗ, 60 đá): Trọng nông (lương thực +20% / gỗ, đá, quặng, ngựa −10%), Khuyến công (gỗ, đá, quặng, ngựa +20% / lương thực −10%), Hưng công (xây và nâng cấp −20% / tuyển lính +15%), Cần kiệm (phí duy trì công trình −30% / xây và nâng cấp +10%).
 - **Quân sự** (80 lương thực, 20 quặng): Trưng binh (tuyển lính −30% / kinh nghiệm −15%), Đồn điền (nuôi quân −20% / sĩ khí quân ta −4), Luyện binh (kinh nghiệm +30% / nuôi quân +10%), Thượng võ (sĩ khí quân ta +8 / quan hệ −6).
@@ -2460,3 +2460,34 @@ Từ ván chơi thử tới lượt 86 (Bình thường): kho thừa 5000–7000
 - Giữ nguyên sản lượng.
 
 Còn lại cho sau: đưa bot vào dự án, sức cướp, kiểm tra Phân chia thiên hạ.
+
+## 56. Đợt 14: Hoàn thiện ván dài (M30a–d, 25/12/2026)
+
+### 56a. Quốc sách làm lại (M30a) — đã làm
+Đo trên save lượt 86: phí duy trì và cái hại ăn gần hết phần lợi, nên người chơi bỏ trống cả hai ô. Phần này thay §47d.
+
+- **Trả một lần khi ban hành, không còn phí duy trì.** Mỗi loại tài nguyên chính 80 / 160 / 400 / 800 theo giai đoạn (thành cấp 1–2 / 3–4 / 5–6 / Thiên hạ); quân sự 100 lương + 25 quặng, ngoại giao 80 lương + 25 gỗ cứng, cùng hệ số ×1 / 2 / 5 / 10.
+- **Ba bậc:** bậc I khi ban hành, bậc II sau 12 lượt (1 năm), bậc III thêm 24 lượt (2 năm) và mở đặc quyền. Cái hại không đổi. Bãi bỏ được sau 5 lượt; ban hành lại từ bậc I.
+- Số ô theo tước vị giữ nguyên: 0 / 1 / 1 / 2 / 2 / 3.
+
+| Quốc sách | Lợi bậc I / II / III | Đặc quyền bậc III | Hại |
+|---|---|---|---|
+| Trọng nông | Lương thực +20 / 30 / 40% | Dân số tăng nhanh gấp rưỡi | Gỗ, đá, quặng, ngựa −10% |
+| Khuyến công | Gỗ, đá, quặng, ngựa +20 / 30 / 40% | Rèn rẻ hơn 25% | Lương thực −15% |
+| Hưng công (gộp Cần kiệm) | Xây, nâng cấp −20 / 30 / 40%; duy trì công trình −10 / 20 / 30% | Xây, nâng cấp nhanh hơn 1 lượt | Tuyển lính +20% |
+| Trưng binh (gộp Đồn điền) | Tuyển lính −30 / 40 / 50%; nuôi quân −10 / 15 / 20% | Luyện dự bị nhanh gấp đôi | Kinh nghiệm −15% |
+| Luyện binh | Kinh nghiệm +30 / 50 / 70% | Bộ của mỗi tướng thêm 1 đơn vị | Nuôi quân +15% |
+| Thượng võ | Sĩ khí +6 / 9 / 12 | Tấn công toàn quân +10% | Quan hệ −8 |
+| Hòa hiếu (gộp Khiêm nhường) | Quan hệ +10 / 15 / 20; e dè −20 / 30 / 40% | Chỉ kẻ Thù địch mới tuyên chiến với ta | Địch hồi quân +30% |
+| Thông thương | Giao thương, chợ đen lợi 15 / 20 / 25% | Chợ đen ghé sớm hơn 2 lượt | Đạo tặc, nổi loạn +30% |
+| Trọng sứ thần | Đàm phán +10 / 15 / 20% | Quà và chuyến thăm tăng quan hệ gấp rưỡi | Duy trì công trình +15% |
+
+- Kỹ thuật Trị quốc: quốc sách lên bậc nhanh hơn 1/3 (8 và 24 lượt).
+- Save cũ: quốc sách bị gộp thành cái mới, trùng thì trả ô; số lượt đã giữ vẫn được tính.
+- **Giao diện:** 9 thẻ tranh xếp 3×3, bấm thẻ mở bảng riêng (tranh lớn, ba bậc, cái hại, chi phí, nút). Ban hành và lên bậc III có cuộn chiếu kèm tranh; bậc II báo nhỏ.
+
+### 56b. Cây nghiên cứu có hình (M30a) — đã làm
+Mỗi nhánh một hàng, đi từ trái sang phải; 15 thẻ tranh nối bằng đường sáng dần theo kỹ thuật đã học. Bấm thẻ để nghiên cứu. Hiệu quả các kỹ thuật giữ nguyên (trừ Trị quốc).
+
+### 56c. Thiên hạ thuần chinh phạt (M30b) — chưa bàn chi tiết
+Kinh tế tự chạy, bộ của tướng lớn dần theo danh hiệu, đạo quân AI theo cùng luật cỡ bộ, sửa chữ "tối đa 20".

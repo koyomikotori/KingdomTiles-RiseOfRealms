@@ -81,8 +81,8 @@ func triumph(title: String, line: String, side: BattleSide) -> void:
 
 
 ## A decree of the ruler (GDD §51c): `word` in capitals under `line`, with the ruler's seal.
-func decree(line: String, word: String) -> void:
-	_add({"decree": word, "line": line})
+func decree(line: String, word: String, picture: Texture2D = null) -> void:
+	_add({"decree": word, "line": line, "picture": picture})
 
 
 func is_playing() -> bool:
@@ -117,7 +117,7 @@ func _begin() -> void:
 		_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_scroll.height_share = 0.42
 		add_child(_scroll)
-		_scroll.setup(entry.line, entry.decree, &"royal", DECREE_TIME)
+		_scroll.setup(entry.line, entry.decree, &"royal", DECREE_TIME, entry.picture)
 	Sfx.play(&"reveal" if entry.has("officer") else &"horn" if entry.has("decree") else &"rank_up", 0.0, 0.0)
 	queue_redraw()
 

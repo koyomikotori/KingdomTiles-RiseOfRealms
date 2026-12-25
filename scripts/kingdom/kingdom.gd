@@ -247,6 +247,15 @@ func _ready() -> void:
 				"Danh vọng +%d" % int(edict.renown)))
 	state.renown.promoted.connect(func(rank: int) -> void:
 		_fanfare.rank_reached(Renown.RANK_NAMES[rank], "Ô Quốc sách: %d" % Policies.SLOTS[rank]))
+	state.policies.enacted.connect(func(id: StringName) -> void:
+		_fanfare.decree("Ban hành quốc sách", String(Policies.LIST[id].name).to_upper(), GameArt.policy(id)))
+	state.policies.advanced.connect(func(id: StringName, stage: int) -> void:
+		if stage == Policies.LAST_STAGE:
+			_fanfare.decree("Quốc sách đạt bậc %s" % Policies.STAGE_NAMES[stage], String(Policies.LIST[id].name).to_upper(),
+					GameArt.policy(id))
+		else:
+			_achievement_toast.show_note(&"scroll", "Quốc sách lên bậc %s" % Policies.STAGE_NAMES[stage], Policies.LIST[id].name,
+					"\n".join(Policies.gain_lines(id, stage))))
 	state.wars.war_declared.connect(func(clan_id: StringName) -> void:
 		_fanfare.decree("Chiếu chỉ: %s" % state.diplomacy.clans[clan_id].data.display_name, "TUYÊN CHIẾN"))
 	state.wars.peace_made.connect(func(clan_id: StringName) -> void:
@@ -542,7 +551,7 @@ func _build_selected(coord: Vector2i) -> void:
 		return
 	ConfirmWindow.ask($UI, "Xây dựng", "Xây %s ở đây?" % building.display_name, func(view: RequirementView) -> void:
 		view.costs(state.building_cost(building), state.stockpile, "Chi phí:")
-		view.line(&"time", "Xong sau %d lượt" % building.build_turns)
+		view.line(&"time", "Xong sau %d lượt" % state.build_turns(building))
 		view.amounts("Phí duy trì mỗi lượt:", building.upkeep_at(1)),
 		"Xây", _build_now.bind(building, origin, coord))
 
@@ -556,7 +565,7 @@ func _build_now(building: BuildingData, origin: Vector2i, coord: Vector2i) -> vo
 	Sfx.play(&"build")
 	_toggle_building(NO_BUILDING)
 	_refresh_economy()
-	placement_status.text = "Đã đặt nền móng %s, xây xong sau %d lượt." % [building.display_name, building.build_turns]
+	placement_status.text = "Đã đặt nền móng %s, xây xong sau %d lượt." % [building.display_name, state.build_turns(building)]
 	_on_cell_hovered(coord)
 
 
@@ -2214,8 +2223,6 @@ func _income_source_text(entry: Dictionary) -> String:
 			return "Xuất thân Mưu sĩ (thêm sản lượng)"
 		&"origin_upkeep":
 			return "Xuất thân Mưu sĩ (giảm lương thực nuôi quân)"
-		&"policies":
-			return "Quốc sách ×%d (duy trì)" % entry.count
 		&"research_yield":
 			return "Kỹ thuật (sản lượng)"
 		&"research_upkeep":

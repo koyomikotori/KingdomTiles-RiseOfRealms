@@ -62,7 +62,7 @@ const CORPS_COMMAND_STEP := 5
 
 static func corps_size(general: General) -> int:
 	return CORPS_BY_STARS[clampi(general.stars, 0, CORPS_BY_STARS.size() - 1)] \
-			+ general.total_command() / CORPS_COMMAND_STEP
+			+ general.total_command() / CORPS_COMMAND_STEP + general.corps_bonus
 
 
 func corps_of(general: General) -> Array[Squad]:

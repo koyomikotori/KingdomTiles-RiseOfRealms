@@ -221,10 +221,15 @@ func dismantle(item: Item, stockpile: Stockpile) -> Dictionary[StringName, int]:
 
 # --- Forge ----------------------------------------------------------------------------------
 
-static func forge_cost(forge_level: int) -> Dictionary[StringName, int]:
+## Change of the forge's price as a share (the policy Khuyến công, M30a); set by KingdomState.
+var forge_change := 0.0
+
+
+func forge_cost(forge_level: int) -> Dictionary[StringName, int]:
 	var result: Dictionary[StringName, int] = {}
 	for resource_id in FORGE_COST:
-		result[resource_id] = FORGE_COST[resource_id] + FORGE_COST_PER_LEVEL[resource_id] * (forge_level - 1)
+		result[resource_id] = roundi((FORGE_COST[resource_id] + FORGE_COST_PER_LEVEL[resource_id] * (forge_level - 1))
+				* (1.0 + forge_change))
 	return result
 
 

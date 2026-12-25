@@ -270,8 +270,10 @@ func _apply_origin() -> void:
 	army.xp_rate = 1.0 + (RulerOrigin.SQUAD_XP if origin() == RulerOrigin.WARLORD else 0.0) + training
 	# Bác học (M20f): every officer learns faster.
 	var officer_rate := 1.0 + (RulerOrigin.OFFICER_XP if emperor else 0.0) + advisors.passive_amount(AdvisorPassive.SCHOLAR) + training
+	var corps_bonus := int(policies.value(&"corps_size"))
 	for general in generals.generals:
 		general.xp_rate = officer_rate
+		general.corps_bonus = corps_bonus
 	for advisor in advisors.advisors:
 		advisor.xp_rate = officer_rate
 	_sync_advisors()
@@ -283,7 +285,7 @@ func _apply_origin() -> void:
 func _sync_advisors() -> void:
 	var emperor := origin() == RulerOrigin.EMPEROR
 	diplomacy.envoy = advisors.post_stat(&"diplomacy")
-	diplomacy.gift_bonus = advisors.post_effect(&"diplomacy", &"relation_gain")
+	diplomacy.gift_bonus = advisors.post_effect(&"diplomacy", &"relation_gain") + policies.value(&"gift")
 	diplomacy.origin_chance = (RulerOrigin.DIPLOMACY_CHANCE if emperor else 0.0) + advisors.diplomacy_chance() \
 			+ modifier(&"envoy")
 	diplomacy.origin_price = (RulerOrigin.TRADE_PRICE if emperor else 0.0) + advisors.trade_price() \
@@ -293,7 +295,9 @@ func _sync_advisors() -> void:
 	diplomacy.set_policy_relation(roundi(policies.value(&"relation")), roundi(building_effect(&"relation")))
 	black_market.discount = advisors.passive_amount(AdvisorPassive.MERCHANT) + modifier(&"trade") \
 			+ minf(BlackMarket.MAX_NIGHT_DISCOUNT, building_effect(&"market_discount"))
-	black_market.visit_cut = roundi(building_effect(&"market_visits"))
+	black_market.visit_cut = roundi(modifier(&"market_visits"))
+	equipment.forge_change = policies.value(&"forge_cost")
+	wars.peaceful = policies.value(&"peace") > 0.0
 	wars.regen_bonus = policies.value(&"enemy_regen")
 	realm.enemy_regen = policies.value(&"enemy_regen")
 	_sync_unrest()
@@ -386,7 +390,6 @@ func place_battle(simulator: BattleSimulator, terrain: int = -1) -> BattleSimula
 	if simulator == null:
 		return simulator
 	var enemy := _enemy_side(simulator)
-	policies.strengthen(enemy)
 	# The wonder Trường thành (M21e): our squads hold harder when attacked.
 	if enemy == simulator.record.sides[BattleRecord.ATTACKER]:
 		var guard := building_effect(&"guard")
@@ -639,6 +642,7 @@ func load_save(data: Dictionary) -> void:
 	edicts.load_save(data.get("edicts", {}))
 	policies.load_save(data.get("policies", {}))
 	research.load_save(data.get("research", {}))
+	policies.sync(turn, research.value(&"policy_pace") > 0.0, false)
 	population.load_save(data.get("population", {}), self)
 	reserve = int(data.get("reserve", 0))
 	_apply_origin()
@@ -714,6 +718,15 @@ func check_build(building_id: StringName, origin: Vector2i) -> BuildRules.Result
 	return BuildRules.check(board, stockpile, building, origin, castle_level, building_cost(building), has_free_builder())
 
 
+## Turns building and upgrading are shorter by: Đốc công (M20f), Hưng công (M30a).
+func build_turn_cut() -> int:
+	return advisors.build_turn_cut() + int(policies.value(&"build_turns"))
+
+
+func build_turns(building: BuildingData) -> int:
+	return maxi(1, building.build_turns - build_turn_cut())
+
+
 func build(building_id: StringName, origin: Vector2i) -> BuildRules.Result:
 	var building := buildings[building_id]
 	if not knows_techs(building):
@@ -722,10 +735,8 @@ func build(building_id: StringName, origin: Vector2i) -> BuildRules.Result:
 			has_free_builder())
 	if result == BuildRules.Result.OK:
 		game_stats.add("buildings_built")
-		# Đốc công (M20f): fewer turns.
-		var cell := board.get_cell(origin)
-		if advisors.build_turn_cut() > 0 and cell.building_turns > 1:
-			board.set_construction(origin, maxi(1, cell.building_turns - advisors.build_turn_cut()), false)
+		if build_turn_cut() > 0:
+			board.set_construction(origin, build_turns(building), false)
 	if result == BuildRules.Result.OK and instant_construction:
 		finish_construction(origin)
 	return result
@@ -982,7 +993,7 @@ func check_building_upgrade(origin: Vector2i) -> UpgradeResult:
 
 ## Turns the next upgrade of the building at `origin` takes.
 func building_upgrade_turns(origin: Vector2i) -> int:
-	return maxi(1, BuildingData.upgrade_turns(board.get_building_level(origin) + 1) - advisors.build_turn_cut())
+	return maxi(1, BuildingData.upgrade_turns(board.get_building_level(origin) + 1) - build_turn_cut())
 
 
 ## Pays and starts the upgrade; the building stops working and reaches the next level after
@@ -1142,7 +1153,7 @@ func check_castle_upgrade() -> CastleResult:
 
 ## Turns the castle's next upgrade takes: the new level + 1.
 func castle_upgrade_turns() -> int:
-	return maxi(1, castle_level + 2 - advisors.build_turn_cut())
+	return maxi(1, castle_level + 2 - build_turn_cut())
 
 
 ## Pays and starts the castle's upgrade; it keeps the current level's limits until it is finished
@@ -1619,7 +1630,7 @@ func reserve_training() -> int:
 	for level in _barracks_levels():
 		amount += RESERVE_TRAIN_BASE + RESERVE_TRAIN_PER_LEVEL * level
 	amount += roundi(building_effect(&"reserve_training"))
-	return roundi(amount * (1.0 + modifier(&"replenish")))
+	return roundi(amount * (1.0 + modifier(&"replenish")) * (1.0 + policies.value(&"reserve_training")))
 
 
 func _barracks_levels() -> Array[int]:
@@ -1706,7 +1717,6 @@ func building_type_upkeep(building_id: StringName) -> Dictionary[StringName, int
 func get_upkeep() -> Dictionary[StringName, int]:
 	var total := get_army_upkeep()
 	Economy.add_into(total, get_building_upkeep())
-	Economy.add_into(total, policies.upkeep(self))
 	return total
 
 
@@ -1785,10 +1795,6 @@ func get_income_breakdown() -> Dictionary[StringName, Array]:
 	var upkeep_change := policy_building_upkeep()
 	for resource_id in upkeep_change:
 		add.call(resource_id, {"source": &"policy_upkeep", "id": &"", "amount": -upkeep_change[resource_id], "count": 1})
-	var policy_cost := policies.upkeep(self)
-	for resource_id in policy_cost:
-		add.call(resource_id, {"source": &"policies", "id": &"", "amount": -policy_cost[resource_id],
-				"count": policies.active.size()})
 	# Captured towns (M18f).
 	var town_yield := realm.total_yield()
 	for resource_id in town_yield:
@@ -1900,10 +1906,6 @@ func end_turn() -> Dictionary:
 	buildings_supplied = _pay_buildings(building_upkeep, upkeep)
 	if buildings_supplied != were_supplied or buildings_worn != were_worn:
 		_apply_origin()
-	var policy_upkeep := policies.upkeep(self)
-	policies.supplied = stockpile.spend(policy_upkeep)
-	if policies.supplied:
-		Economy.add_into(upkeep, policy_upkeep)
 	var agreements := diplomacy.run_agreements(stockpile)
 	var completed := _advance_construction()
 	var studied := research.end_turn(self)
@@ -1947,6 +1949,7 @@ func end_turn() -> Dictionary:
 	morale_effects.end_turn()
 	raid_pressure.end_turn()
 	turn += 1
+	policies.sync(turn, research.value(&"policy_pace") > 0.0)
 	festivals.start_turn(turn)
 	unlocks.update(self)
 	Loyalty.end_turn(self)

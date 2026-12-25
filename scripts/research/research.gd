@@ -57,7 +57,7 @@ const LIST: Dictionary[StringName, Dictionary] = {
 	&"embassy": {"name": "Sứ lược", "branch": 2, "tier": 3, "needs": [&"architecture"],
 			"effects": {&"envoy": 0.08}, "text": "Đàm phán thành công +8%"},
 	&"statecraft": {"name": "Trị quốc", "branch": 2, "tier": 4, "needs": [&"logistics"],
-			"effects": {&"policy_upkeep": -0.5}, "text": "Phí duy trì Quốc sách −50%"},
+			"effects": {&"policy_pace": 1.0}, "text": "Quốc sách lên bậc nhanh hơn 1/3"},
 }
 
 enum Result { OK, DONE, BUSY, NO_ACADEMY, NEEDS_TECH, CASTLE_TOO_LOW, CANNOT_AFFORD }

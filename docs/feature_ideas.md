@@ -283,3 +283,11 @@ Từ kết quả bot chơi nhiều ván. Chi tiết ở GDD §55.
 | M29a | Gượng dậy sau thua trận: chừa dân, nhà trống hồi nhanh, địch tạm ngưng, nông trại chạy một nửa khi thiếu lương, tướng ăn ít hơn | đã làm |
 | M29b | Liên minh khả thi cuối ván, điểm đất đổi ô sao ở chợ đen, bảng Giao quân hiện nội tại và kỹ năng | đã làm |
 | M29c | Gia tộc lớn chậm hơn và nghỉ sau thôn tính, tài nguyên cơ bản có chỗ tiêu, quặng bớt bị rút | đã làm |
+
+## Đợt 14: Hoàn thiện ván dài (GDD §56)
+| Milestone | Nội dung | Ghi chú |
+|---|---|---|
+| M30a | Quốc sách làm lại (9 cái, 3 bậc, đặc quyền), tranh cho quốc sách và cây nghiên cứu | đã làm |
+| M30b | Thiên hạ thuần chinh phạt: kinh tế tự chạy, bộ lớn theo chiến công, AI theo cùng luật | |
+| M30c | Đo và cân bằng Thiên hạ tới lúc lên ngôi | |
+| M30d | Bớt thao tác lặp cuối ván, đóng gói Windows v0.3 | |

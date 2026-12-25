@@ -214,7 +214,7 @@ func growth(state: KingdomState) -> int:
 	if tier() == TIER_NAMES.size() - 1:
 		gain *= 1.0 + HAPPY_GROWTH
 	gain *= 1.0 + state.festivals.growth_bonus(state.turn)
-	gain *= 1.0 + state.building_effect(&"growth") + (ItemSet.DRAGON_GROWTH if state.advisors.has_dragon() else 0.0)
+	gain *= 1.0 + state.building_effect(&"growth") + state.policies.value(&"growth") + (ItemSet.DRAGON_GROWTH if state.advisors.has_dragon() else 0.0)
 	return mini(free, roundi(gain))
 
 
