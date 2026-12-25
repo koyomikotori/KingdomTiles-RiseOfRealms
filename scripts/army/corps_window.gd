@@ -6,12 +6,15 @@ extends ModalWindow
 ## finger), or click icons to pick them and click a column to send them there; a double click picks
 ## every squad of that type in its column. A full corps takes what fits. Changes apply at once.
 
-const GARRISON_WIDTH := 300.0
+const GARRISON_WIDTH := 208.0
 const COLUMN_HEIGHT := 470.0
-## A general's row: portrait, then the info column (name, units, formation, jobs), then the tiles.
-const INFO_WIDTH := 250.0
+## A general's row: portrait; the info column (name, stats, jobs); the talents column (passive and
+## battle skill, M29b); then the formation and the tiles.
+const INFO_WIDTH := 214.0
+const TALENTS_WIDTH := 256.0
+const TALENT_ICON := 28
 const ROW_MIN_HEIGHT := 96.0
-const TILE_SIZE := Vector2(68, 72)
+const TILE_SIZE := Vector2(62, 68)
 const ICON_SIZE := 34
 const HOLD_TIME := 0.22
 const DRAG_SLOP := 10.0
@@ -110,7 +113,7 @@ const FORMATION_COLOR := Color(0.62, 0.42, 0.06)
 
 func open(state: KingdomState) -> void:
 	_state = state
-	var body := build_frame("Giao quân", UiPalette.ACCENT, 0.9)
+	var body := build_frame("Giao quân", UiPalette.ACCENT, 0.94)
 	var hint := _label("Kéo biểu tượng sang ô khác, hoặc bấm chọn rồi bấm vào ô muốn chuyển tới. Thả lên đơn vị cùng loại để gộp. Mỗi tướng làm một việc mỗi lượt.", 13)
 	hint.add_theme_color_override("font_color", UiPalette.MUTED)
 	body.add_child(hint)
@@ -309,17 +312,71 @@ func _general_row(general: General) -> Column:
 	count.add_theme_color_override("font_color", FULL_COLOR if not _state.army.has_room(general) else UiPalette.MUTED)
 	count.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info.add_child(count)
-	_add_formation(info, general)
+	var stats := _label("Võ lực %d · Thống suất %d" % [general.total_might(), general.total_command()], 12, false)
+	stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info.add_child(stats)
 	_add_jobs(info, general)
+	row.add_child(_talents(general))
+	var corps := VBoxContainer.new()
+	corps.add_theme_constant_override("separation", 4)
+	corps.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	corps.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(corps)
+	_add_formation(corps, general)
 	var tiles := HFlowContainer.new()
 	tiles.add_theme_constant_override("h_separation", 4)
 	tiles.add_theme_constant_override("v_separation", 4)
 	tiles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tiles.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(tiles)
+	corps.add_child(tiles)
 	for squad in _squads_of(general):
 		tiles.add_child(_tile(squad))
 	return column
+
+
+## What the general brings to the battle: the passive and the weapon's skill, each with its icon,
+## name, rank and what it does now, so units can be picked to suit them.
+func _talents(general: General) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	box.custom_minimum_size.x = TALENTS_WIDTH
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var passive_rank := GeneralTree.rank(general, GeneralTree.PASSIVE)
+	box.add_child(_talent(general, GeneralTree.PASSIVE, "Nội tại %s (bậc %d)" % [
+			GeneralPassive.passive_name(general.passive), passive_rank],
+			GeneralPassive.describe(general.passive, passive_rank, GeneralTree.passive_scale(general))))
+	var skill := GeneralSkill.of(general, true)
+	var skill_rank := GeneralTree.rank(general, GeneralTree.SKILL)
+	box.add_child(_talent(general, GeneralTree.SKILL, "Kỹ năng %s (bậc %d)" % [GeneralSkill.skill_name(skill), skill_rank],
+			GeneralSkill.describe(skill, GeneralSkill.power(skill, skill_rank) * ItemSet.skill_scale(general))))
+	return box
+
+
+func _talent(general: General, node: StringName, title: String, text: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var icon := TextureRect.new()
+	icon.texture = GameArt.icon(SkillTreeView.icon_id(general, node, GeneralSkill.of(general, true)))
+	icon.custom_minimum_size = Vector2(TALENT_ICON, TALENT_ICON)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(icon)
+	var lines := VBoxContainer.new()
+	lines.add_theme_constant_override("separation", 0)
+	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(lines)
+	var head := _label(title, 13)
+	head.add_theme_color_override("font_color", UiPalette.ACCENT)
+	var body := _label(text, 12)
+	for line: Label in [head, body]:
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lines.add_child(line)
+	return row
 
 
 ## The garrison's column.

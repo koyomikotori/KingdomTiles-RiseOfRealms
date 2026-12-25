@@ -39,13 +39,15 @@ func set_terrain_scale(scale: Dictionary) -> void:
 	_generator.set_terrain_scale(scale)
 
 
-## Discards any remaining pieces (not the held one): the upcoming pieces become the hand and
+## Discards any remaining pieces (not the held one nor the bought ones): the upcoming pieces become the hand and
 ## the turn after's are drawn.
 func deal_new_hand() -> void:
+	var bought := pieces.filter(func(piece: LandPiece) -> bool: return piece.kept)
 	pieces.clear()
 	if upcoming.size() < hand_size:
 		fill_upcoming()
 	pieces.append_array(upcoming)
+	pieces.append_array(bought)
 	upcoming.clear()
 	fill_upcoming()
 	changed.emit()
@@ -85,6 +87,17 @@ func draw_extra(count: int) -> void:
 	for i in count:
 		pieces.append(_generator.generate())
 	changed.emit()
+
+
+## A bought piece (LandPiece.kept).
+func add(piece: LandPiece) -> void:
+	pieces.append(piece)
+	changed.emit()
+
+
+## The turn's own pieces still in hand (bought ones may wait).
+func count_fresh() -> int:
+	return pieces.filter(func(piece: LandPiece) -> bool: return not piece.kept).size()
 
 
 ## Removes and returns the piece at `index`. Call only after a successful placement.

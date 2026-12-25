@@ -156,7 +156,9 @@ func test_a_won_expedition_clears_the_zone_and_pays() -> void:
 	var food_before := state.stockpile.get_amount(&"food")
 	var reports: Array[Dictionary] = []
 	for i in stages:
-		reports.append(state.end_turn().expedition)
+		var turn_report := state.end_turn()
+		# A rebel general may bar the way (random): refused, and the stage goes on.
+		reports.append(state.answer_challenge(false) if turn_report.challenge else turn_report.expedition)
 	check_eq(reports.size(), stages, "One stage a turn")
 	check(reports[0].won and not reports[0].finished, "First stage won, more to go")
 	check(reports[0].battles.size() >= Expedition.ambushes_for(3), "Every ambush fought")

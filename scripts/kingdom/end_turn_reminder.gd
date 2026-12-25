@@ -18,7 +18,7 @@ const TRAITS := &"traits"
 ## [{key, text, officer (POINTS only)}], in the order shown.
 static func items(state: KingdomState) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	var pieces := state.hand.pieces.size()
+	var pieces := state.hand.count_fresh()
 	if pieces > 0:
 		result.append({"key": PIECES, "text": "Còn %d mảnh đất chưa đặt." % pieces})
 	var free := state.builder_limit() - state.builders_busy()

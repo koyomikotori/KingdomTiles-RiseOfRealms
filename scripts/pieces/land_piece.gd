@@ -11,6 +11,8 @@ var offsets: Array[Vector2i] = []
 var terrains: Array[StringName] = []
 ## Index into `offsets` of the key cell, or NO_KEY.
 var key_index: int = NO_KEY
+## Bought (BlackMarket.buy_land, M29b): stays in the hand until it is placed.
+var kept := false
 
 
 func _init(p_shape_id: StringName, p_offsets: Array[Vector2i], p_terrains: Array[StringName], p_key_index: int = NO_KEY) -> void:
@@ -52,7 +54,7 @@ func to_save() -> Dictionary:
 	var terrain_names: Array = []
 	for terrain_id in terrains:
 		terrain_names.append(String(terrain_id))
-	return {"shape": String(shape_id), "offsets": cells, "terrains": terrain_names, "key": key_index}
+	return {"shape": String(shape_id), "offsets": cells, "terrains": terrain_names, "key": key_index, "kept": kept}
 
 
 static func from_save(data: Dictionary) -> LandPiece:
@@ -62,4 +64,6 @@ static func from_save(data: Dictionary) -> LandPiece:
 	var terrain_ids: Array[StringName] = []
 	for terrain_name: String in data.terrains:
 		terrain_ids.append(TerrainData.saved_id(StringName(terrain_name), terrain_ids.size() == int(data.key)))
-	return LandPiece.new(StringName(data.shape), cells, terrain_ids, int(data.key))
+	var piece := LandPiece.new(StringName(data.shape), cells, terrain_ids, int(data.key))
+	piece.kept = bool(data.get("kept", false))
+	return piece

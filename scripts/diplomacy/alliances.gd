@@ -14,11 +14,13 @@ const ALLIANCE_MIN_TIER := Diplomacy.Tier.CLOSE
 ## The alliance falls apart when the relation drops below this tier.
 const ALLIANCE_KEEP_TIER := Diplomacy.Tier.FRIENDLY
 ## Acceptance chance = BASE + (relation - 60) / RELATION_SCALE + personality - threat / THREAT_SCALE
-## (at most MAX_THREAT_PENALTY, M16a) + envoy.
+## (at most MAX_THREAT_PENALTY, M16a) + fear of a neighbor + envoy.
 const ALLIANCE_BASE_CHANCE := 0.3
 const ALLIANCE_RELATION_SCALE := 80.0
 const ALLIANCE_THREAT_SCALE := 200.0
-const ALLIANCE_MAX_THREAT_PENALTY := 0.25
+const ALLIANCE_MAX_THREAT_PENALTY := 0.1
+## M29b: for a clan next to one it fears (Diplomacy.feared_neighbor).
+const FEAR_CHANCE := 0.15
 const ALLIANCE_MAX_CHANCE := 0.95
 const ALLIANCE_RETRY_TURNS := 3
 const ALLIANCE_CANCEL_PENALTY := 30
@@ -63,6 +65,7 @@ func alliance_chance(clan_id: StringName) -> float:
 	var chance := ALLIANCE_BASE_CHANCE + (clan.relation - Diplomacy.TIER_THRESHOLDS[Diplomacy.Tier.CLOSE - 1]) \
 			/ ALLIANCE_RELATION_SCALE + Diplomacy.AGREEMENT_PERSONALITY[clan.data.personality] \
 			- minf(ALLIANCE_MAX_THREAT_PENALTY, _diplomacy.threat / ALLIANCE_THREAT_SCALE) \
+			+ (FEAR_CHANCE if _diplomacy.feared_neighbor(clan_id) != &"" else 0.0) \
 			+ _diplomacy.envoy * Diplomacy.ENVOY_CHANCE + _diplomacy.origin_chance
 	return clampf(chance, 0.0, ALLIANCE_MAX_CHANCE)
 

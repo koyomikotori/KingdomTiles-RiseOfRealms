@@ -51,22 +51,18 @@ layout_mode = 2
 theme_override_constants/separation = 8
 metadata/_tab_index = 0
 
-[node name="Hint" type="Label" parent="UI/SidePanel/Margin/VBox/Tabs/PiecesTab"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 12
-text = "Chọn một mảnh (hoặc phím 1–3) rồi bấm lên bản đồ. Mảnh không xoay được. Đặt đè lên đất cũ sẽ thay địa hình ô đó."
-autowrap_mode = 3
-
 [node name="PieceScroll" type="ScrollContainer" parent="UI/SidePanel/Margin/VBox/Tabs/PiecesTab"]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="PieceList" type="VBoxContainer" parent="UI/SidePanel/Margin/VBox/Tabs/PiecesTab/PieceScroll"]
+[node name="PieceList" type="GridContainer" parent="UI/SidePanel/Margin/VBox/Tabs/PiecesTab/PieceScroll"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 8
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+columns = 2
 
 [node name="BuildTab" type="ScrollContainer" parent="UI/SidePanel/Margin/VBox/Tabs"]
 visible = false

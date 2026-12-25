@@ -11,8 +11,6 @@ const ACHIEVEMENT_LAYER := 70
 ## Fanfare: over the windows and the tutorial, under the achievement notes.
 const FANFARE_LAYER := 65
 const END_TURN_TEXT := "Kết thúc lượt (Enter)"
-const HAND_HINT := "Chọn một mảnh (hoặc phím 1–3) rồi bấm lên bản đồ. Mảnh không xoay được. Đặt đè lên đất cũ sẽ thay địa hình ô đó."
-const HAND_HINT_TOUCH := "Chọn một mảnh rồi chạm lên bản đồ và bấm Đặt. Mảnh không xoay được. Đặt đè lên đất cũ sẽ thay địa hình ô đó."
 ## The hold slot and the next turn's pieces under the hand (M20a, GDD §45a): smaller tiles.
 const HOLD_CELL := 14
 const UPCOMING_CELL := 12
@@ -371,7 +369,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 ## Labels that name keys or the mouse, in their touch wording while playing by finger (M15b).
 func _apply_touch_texts() -> void:
 	end_turn_button.text = Touch.keys(END_TURN_TEXT)
-	$UI/SidePanel/Margin/VBox/Tabs/PiecesTab/Hint.text = HAND_HINT_TOUCH if Touch.active else HAND_HINT
 
 
 ## The cell info panel: the hovered cell, else the clicked one; collapsed to its first line when
@@ -721,7 +718,7 @@ func _end_turn_now() -> void:
 		_season_overlay.show_season(Seasons.of(state.turn), true, false))
 	_night.finished.connect(func() -> void:
 		_night = null
-		_day.set_phase(DayCycle.phase_of(state.hand.pieces.size(), state.hand.hand_size), false)
+		_day.set_phase(DayCycle.phase_of(state.hand.count_fresh(), state.hand.hand_size), false)
 		_fanfare.waiting = false
 		begin[0].call())
 	_night.start(_day, _map_area(), func() -> Dictionary:
@@ -758,7 +755,7 @@ func _night_news() -> Dictionary:
 ## The time of day follows the pieces in hand; the night has its own light.
 func _update_daylight() -> void:
 	if _night == null:
-		_day.set_phase(DayCycle.phase_of(state.hand.pieces.size(), state.hand.hand_size))
+		_day.set_phase(DayCycle.phase_of(state.hand.count_fresh(), state.hand.hand_size))
 
 
 ## Ends the turn; returns what starts the new one (its battles, scenes and reports).
@@ -1790,7 +1787,7 @@ func _rebuild_piece_cards() -> void:
 	_rebuild_hold_section()
 	_leftover_view.clear()
 	# Only the resources the unplaced pieces turn into: the player learns the rest by playing.
-	_leftover_view.amounts("", state.leftover_yield(), true)
+	_leftover_view.leftovers(state.leftover_yield(), state.land_points, state.leftover_points())
 	for child in piece_list.get_children():
 		piece_list.remove_child(child)
 		child.queue_free()
@@ -1799,6 +1796,7 @@ func _rebuild_piece_cards() -> void:
 		var card := PieceCard.new()
 		var shape := _shapes.get(piece.shape_id) as PieceShapeData
 		card.setup(piece, _terrains, shape.display_name if shape != null else String(piece.shape_id))
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.pressed.connect(_toggle_selection.bind(i))
 		piece_list.add_child(card)
 	_select(_selected if _selected < state.hand.pieces.size() else NO_SELECTION)
