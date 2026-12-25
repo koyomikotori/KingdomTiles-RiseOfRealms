@@ -7,8 +7,13 @@ extends Camera2D
 @export var max_zoom := 4.0
 @export var zoom_step := 1.15
 
+const GLIDE_TIME := 0.35
+
 var _dragging := false
 var _bounds := Rect2()
+## Screen pixels from the middle of the free area to the middle of the screen.
+var _free_shift := Vector2.ZERO
+var _glide: Tween
 
 
 ## Centers the camera on `rect` and picks a zoom that fits it.
@@ -20,7 +25,26 @@ func focus_on(rect: Rect2, reserved_right: float = 0.0, reserved_top: float = 0.
 	var fit := minf(view_size.x / rect.size.x, view_size.y / rect.size.y) * 0.9
 	var z := clampf(fit, min_zoom, max_zoom)
 	zoom = Vector2(z, z)
-	position = rect.get_center() + Vector2((reserved_right - reserved_left) * 0.5, -reserved_top * 0.5) / z
+	_free_shift = Vector2((reserved_right - reserved_left) * 0.5, -reserved_top * 0.5)
+	_stop_glide()
+	position = rect.get_center() + _free_shift / z
+
+
+## Glides to the world point `at`, shown in the middle of the area `focus_on` left free of UI (M30d).
+func glide_to(at: Vector2) -> void:
+	var goal := at + _free_shift / zoom.x
+	if _bounds.has_area():
+		goal = goal.clamp(_bounds.position, _bounds.end)
+	if _glide != null:
+		_glide.kill()
+	_glide = create_tween()
+	_glide.tween_property(self, "position", goal, GLIDE_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func _stop_glide() -> void:
+	if _glide != null:
+		_glide.kill()
+		_glide = null
 
 
 func _ready() -> void:
@@ -34,6 +58,7 @@ func _ready() -> void:
 
 ## Moves the view by a drag of `screen_relative` pixels (the map follows the mouse).
 func pan(screen_relative: Vector2) -> void:
+	_stop_glide()
 	position -= screen_relative / zoom.x
 	_clamp_to_bounds()
 
@@ -57,12 +82,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE:
 				_dragging = event.pressed
 	elif event is InputEventMouseMotion and _dragging:
+		_stop_glide()
 		position -= event.relative / zoom.x
 		_clamp_to_bounds()
 
 
 ## Keeps the world point under the cursor fixed while zooming.
 func _zoom_at(screen_pos: Vector2, factor: float) -> void:
+	_stop_glide()
 	var new_zoom := clampf(zoom.x * factor, min_zoom, max_zoom)
 	var offset_from_center := screen_pos - get_viewport_rect().size * 0.5
 	var world_under_cursor := position + offset_from_center / zoom.x

@@ -130,6 +130,10 @@ var _badges := Node2D.new()
 ## Outlines of `waiting`, just behind the buildings; pulses through its shader, without redrawing.
 var _glow := Node2D.new()
 var _glow_time := 0.0
+## The building spotlight() rings, and the seconds left of it.
+const SPOT_TIME := 2.0
+var _spot := Vector2i.ZERO
+var _spot_left := 0.0
 ## Land still dropping into place (MapFxView, M22a): drawn bare until it lands.
 var _falling: Array[Vector2i] = []
 ## Buildings hopping for joy: origin -> seconds so far.
@@ -154,6 +158,7 @@ func _ready() -> void:
 	add_child(_glow)
 	_badges.z_index = 1
 	_badges.draw.connect(_draw_level_badges)
+	_badges.draw.connect(_draw_spotlight)
 	add_child(_badges)
 
 
@@ -193,7 +198,34 @@ static func popped_rect(rect: Rect2, time: float) -> Rect2:
 	return Rect2(Vector2(rect.get_center().x - size.x * 0.5, rect.end.y - size.y), size)
 
 
+## Rings the building at `origin` for a moment, so the eye finds it (M30d).
+func spotlight(origin: Vector2i) -> void:
+	_spot = origin
+	_spot_left = SPOT_TIME
+	_badges.queue_redraw()
+
+
+func _draw_spotlight() -> void:
+	if _spot_left <= 0.0 or _board == null or not _board.is_in_bounds(_spot):
+		return
+	var cells := _board.get_building_cells(_spot)
+	if cells.is_empty():
+		return
+	var area := _cell_rect(_spot)
+	for covered in cells:
+		area = area.merge(_cell_rect(covered.coord))
+	# Closes in on the building, then blinks out.
+	var age := SPOT_TIME - _spot_left
+	var grow := lerpf(26.0, 4.0, ease(clampf(age / 0.3, 0.0, 1.0), 0.4)) + 2.0 * sin(age * 8.0)
+	var fade := minf(1.0, _spot_left / 0.4)
+	_badges.draw_rect(area.grow(grow), Color(0.15, 0.08, 0.02, 0.8 * fade), false, 7.0)
+	_badges.draw_rect(area.grow(grow), Color(1.0, 0.92, 0.45, fade), false, 3.0)
+
+
 func _process(delta: float) -> void:
+	if _spot_left > 0.0:
+		_spot_left -= delta
+		_badges.queue_redraw()
 	if not _pops.is_empty():
 		for origin: Vector2i in _pops.keys():
 			_pops[origin] += delta

@@ -290,5 +290,8 @@ Từ kết quả bot chơi nhiều ván. Chi tiết ở GDD §55.
 | M30a | Quốc sách làm lại (9 cái, 3 bậc, đặc quyền), tranh cho quốc sách và cây nghiên cứu | đã làm |
 | M30e | Đấu tay đôi làm lại: màn riêng, Công / Nhử / Thủ, tuyệt chiêu, ngã ngựa, cảnh kết mực tàu | đã làm |
 | M30b | Thiên hạ thuần chinh phạt: bỏ sự kiện tài nguyên và cướp phá, bộ lớn theo chiến công, AI theo cùng luật | đã làm |
-| M30c | Đo và cân bằng Thiên hạ tới lúc lên ngôi | đã làm, chờ chơi thử |
-| M30d | Bớt thao tác lặp cuối ván, đóng gói Windows v0.3 | |
+| M30c | Đo và cân bằng Thiên hạ tới lúc lên ngôi | đã merge (PR #116) |
+| M30d | Bớt thao tác: hành quân xa, giữ trấn, giao việc cho mọi tướng, phím tắt, tìm công trình | đã làm, chờ chơi thử |
+| M30f | Giao diện và đồ họa: khung hướng dẫn, chữ bị cắt, núi trên hai bản đồ, ô sao dịu lại, đạo quân di chuyển | |
+| M30g | Đóng gói Windows v0.3 | |
+| Sau v0.3 | Thành riêng cho từng nước trên bản đồ Thiên hạ; tranh lâu đài ở thẻ Thông tin của thành chính | |

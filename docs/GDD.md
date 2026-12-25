@@ -2506,7 +2506,7 @@ Vẫn chia đất và đặt đất như trước; Thiên hạ chỉ bớt chuy�
 - **Chư hầu** cũng theo cỡ bộ của tướng, nhân theo bậc phụng sự. Mỗi đạo Man tộc mạnh gấp 1,8 lần đạo mạnh nhất của các nước.
 - Save cũ: quân các nước rút về cỡ mới và được thêm đạo cho đủ số.
 
-### 56d. Cân bằng Thiên hạ tới lúc lên ngôi (M30c) — đã làm, chờ chơi thử
+### 56d. Cân bằng Thiên hạ tới lúc lên ngôi (M30c) — đã làm
 Đo bằng "người chơi máy" chơi từ save lượt 86 tới lên ngôi, 2 ván mỗi độ khó, tối đa 100 lượt. Mục tiêu: 60–80 lượt ở Trung bình.
 
 - **Trấn vừa chiếm có quân giữ ngay:** một nước chiếm trấn thì có nửa quân thủ, đạo chiếm trấn nghỉ 2 lượt. Trấn nhà của ta rơi vào tay địch có 110 quân thủ (trước là 0).
@@ -2519,6 +2519,15 @@ Vẫn chia đất và đặt đất như trước; Thiên hạ chỉ bớt chuy�
 - **Quốc sách Thông thương** trong Thiên hạ: lương thực nuôi quân +10%, thay cho đạo tặc, nổi loạn +30%.
 - **Bớt lag:** các trận giữa các nước không chung đạo quân hay trấn được mô phỏng cùng lúc trên nhiều nhân.
 - **Kết quả đo:** Dễ lên ngôi ở lượt 28 và 46; Trung bình 56 và 94; Khó và Huyền thoại chưa xong sau 100 lượt.
+
+### 56e. Bớt thao tác (M30d) — đã làm, chờ chơi thử
+- **Hành quân xa:** chọn đạo quân rồi bấm một trấn bất kỳ tới được qua đất ta và chư hầu. Quân tự đi mỗi lượt một chặng, bản đồ vẽ đường đi và số lượt. Đích là trấn địch thì dừng ở trấn sát bên rồi chờ lệnh, không tự đánh. Đường bị chặn thì dừng lại và báo.
+- **Giữ trấn:** đạo quân ở yên tới khi có lệnh mới, không bị nhắc "đang chờ lệnh", phím Tab bỏ qua.
+- **Giao việc cho mọi tướng đang nghỉ:** nút Luyện quân / Mộ binh / Tuần thành ở đầu bảng Giao quân. Tướng đang có việc, đi xa hoặc bị thương giữ nguyên.
+- **Phím tắt:** Q W E R chuyển tab bên phải, N Ngoại giao, T Thiên hạ, C về thành chính. Phím hiện nhỏ ở góc nút, ẩn khi chơi cảm ứng.
+- **Tìm công trình:** bấm một dòng trong tab Xây dựng thì bản đồ chạy tới công trình đó và khoanh sáng, bấm tiếp thì sang cái kế.
+- **Bảng Thiên hạ:** đạo quân hoặc trấn đang chọn nằm trên danh sách các nước, khỏi phải cuộn để ra lệnh.
+- Cheat Ctrl+Shift+M chỉ chạy trong Godot, bản phát hành không có.
 
 ## 57. Đấu tay đôi làm lại (M30e, 25/12/2026)
 Thay cảnh hai tướng lướt qua lướt lại mà vẫn mất máu. Dùng cho cả bốn chỗ: tướng địch thách đấu, thủ lĩnh cướp khiêu chiến, tướng nổi loạn trong thảo phạt, thủ lĩnh trong hầm ngục. Phần thưởng và hậu quả giữ nguyên. Tỉ thí giữ luật riêng (mục 48b).

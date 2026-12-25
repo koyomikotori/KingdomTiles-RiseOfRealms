@@ -22,6 +22,7 @@ const CHIP_ICON := 30
 
 var _state: KingdomState
 var _map: RealmMapView
+var _scroll: ScrollContainer
 var _panel: VBoxContainer
 var _title: Label
 var _town := Realm.HOME_CAPITAL
@@ -71,6 +72,7 @@ func open(state: KingdomState, since: RealmSnapshot = null) -> void:
 	paper.custom_minimum_size.x = PANEL_WIDTH
 	row.add_child(paper)
 	var scroll := ScrollContainer.new()
+	_scroll = scroll
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	paper.add_child(scroll)
 	_panel = VBoxContainer.new()
@@ -124,8 +126,9 @@ func select_town(town: int) -> void:
 
 func _on_town_clicked(town: int) -> void:
 	_status_text = ""
-	# A neighbor of the selected army: show it with a march / siege button (never moves on a click).
-	if _force != null and _state.realm.forces.has(_force) and RealmMap.are_neighbors(_force.town, town):
+	# A town the selected army can go to: show it with a march / siege button (never moves on a click).
+	if _force != null and _state.realm.forces.has(_force) and (RealmMap.are_neighbors(_force.town, town)
+			or _state.realm.check_march(_force, town) == Realm.Result.OK):
 		_town = town
 		_siege_target = town
 		_refresh()
@@ -153,6 +156,7 @@ func _refresh() -> void:
 	_title.text = "Thiên hạ — Phân Chia Thiên Hạ (lượt %d)" % _state.turn
 	_map.selected_town = _town
 	_map.selected_force = _force
+	_map.march_goal = _siege_target
 	_map.turn = _state.turn
 	_map.queue_redraw()
 	# Removed at once: children freed later would still take room for a frame and jolt the layout.
@@ -169,6 +173,9 @@ func _refresh() -> void:
 		_fill_town(realm.towns[_town])
 	if _status_text != "":
 		_panel.add_child(_line(_status_text, 14, UiPalette.GOOD if _status_good else UiPalette.WARNING))
+	# Last, so the orders of the chosen army need no scrolling (M30d).
+	_panel.add_child(HSeparator.new())
+	_fill_nations()
 
 
 ## The kingdom's towns, then every army as a row: the general's portrait and a button with its
@@ -222,7 +229,6 @@ func _fill_roster() -> void:
 			_refresh()))
 	if not buttons.is_empty():
 		_panel.add_child(_buttons_row(buttons))
-	_fill_nations()
 
 
 func _open_horde() -> void:
@@ -257,6 +263,7 @@ func _fill_nations() -> void:
 					_force = null
 					_siege_target = -1
 					_town = nation.capital()
+					_scroll.scroll_vertical = 0
 					_refresh())
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.add_theme_font_size_override("font_size", 13)
@@ -302,6 +309,12 @@ func _order_text(force: Realm.Force, short: bool) -> String:
 		Realm.HOME:
 			var steps := realm.route(force.town, Realm.HOME_CAPITAL).size()
 			return "⌂ về kinh đô" if short else "Lệnh: về kinh đô, còn %d chặng (mỗi lượt một chặng)." % steps
+		Realm.MARCH:
+			var left := realm.march_path(force.town, force.target).size()
+			return ("→ %s (%d)" if short else "Lệnh: hành quân tới %s, còn %d chặng (mỗi lượt một chặng).") % [
+					realm.towns[force.target].name, left]
+		Realm.HOLD:
+			return "giữ trấn" if short else "Lệnh: giữ trấn, ở yên tới khi có lệnh mới."
 	return "chờ lệnh" if short else "Chưa có lệnh."
 
 
@@ -623,8 +636,14 @@ func _fill_force(force: Realm.Force) -> void:
 	_panel.add_child(_unit_chips(force))
 	_panel.add_child(_line(_order_text(force, false), 15,
 			RealmMapView.order_color(force.order) if force.has_order() else UiPalette.TEXT))
-	var buttons: Array[Button] = [_button("Xem chi tiết đạo quân", _open_detail.bind(force))]
-	if force.has_order():
+	var buttons: Array[Button] = [_button("Chi tiết", _open_detail.bind(force))]
+	if not force.has_order():
+		buttons.append(_button("Giữ trấn", func() -> void:
+			realm.order_hold(force, _state.turn)
+			Sfx.play(&"place_land")
+			_after_order(force.town)
+			_refresh()))
+	else:
 		buttons.append(_button("Hủy lệnh", func() -> void:
 			realm.cancel_order(force)
 			Sfx.play(&"click")
@@ -683,11 +702,40 @@ func _unit_chips(force: Realm.Force) -> HFlowContainer:
 	return flow
 
 
+## A town several marches away picked for the selected army (M30d): the way is drawn on the map.
+func _fill_march(town: Realm.Town) -> void:
+	var realm := _state.realm
+	var force := _force
+	var path := realm.march_path(force.town, town.id)
+	_panel.add_child(_line("→ Hành quân tới %s" % town.name, 18))
+	_panel.add_child(_line("Đạo quân %s · %d lính" % [force.general.name, force.soldiers()], 14))
+	_panel.add_child(_line("%d chặng, mỗi lượt một chặng." % path.size(), 14))
+	if not realm.is_friendly(town):
+		_panel.add_child(_line("Trấn của địch: dừng ở %s, sát bên, rồi chờ lệnh." % realm.towns[path.back()].name, 14, UiPalette.WARNING))
+	_panel.add_child(_button("Ra lệnh hành quân", _give_order.bind([force], town.id)))
+	var mates := realm.forces_at(force.town).filter(func(other: Realm.Force) -> bool:
+		return other != force and not other.has_order())
+	if not mates.is_empty():
+		_panel.add_child(_button("Cả %d đạo ở đây cùng đi" % (mates.size() + 1), _give_order.bind([force] + mates, town.id)))
+	_panel.add_child(_buttons_row([_button("Xem trấn này", func() -> void:
+			_force = null
+			_siege_target = -1
+			_town = town.id
+			_refresh()),
+			_button("Quay lại đạo quân", func() -> void:
+				_siege_target = -1
+				_town = force.town
+				_refresh())]))
+
+
 ## A neighboring town picked for the selected army: march there (a town of ours) or besiege it,
 ## alone or with the other armies standing with it; the odds count every army ordered there.
 func _fill_target(town: Realm.Town) -> void:
 	var realm := _state.realm
 	var force := _force
+	if not RealmMap.are_neighbors(force.town, town.id):
+		_fill_march(town)
+		return
 	var ours := realm.is_friendly(town)
 	_panel.add_child(_line(("→ Hành quân tới %s" if ours else "⚔ Công thành %s") % town.name, 18,
 			UiPalette.TEXT if ours else UiPalette.WARNING))
@@ -793,7 +841,8 @@ func _give_intercept(group: Array, army: NationArmy) -> void:
 func _give_order(group: Array, town: int) -> void:
 	_status_text = ""
 	for force: Realm.Force in group:
-		var result := _state.realm.order(force, town, _state.turn)
+		var result := _state.realm.order(force, town, _state.turn) if RealmMap.are_neighbors(force.town, town) \
+				else _state.realm.order_march(force, town, _state.turn)
 		if result != Realm.Result.OK:
 			_set_status(Realm.describe(result), false)
 			break

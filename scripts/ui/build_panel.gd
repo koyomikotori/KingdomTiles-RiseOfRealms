@@ -7,6 +7,8 @@ extends VBoxContainer
 ## tapping it on the board.
 
 signal build_window_requested
+## A row tapped: show the next building of that type on the board (M30d).
+signal building_requested(building_id: StringName)
 
 ## The long button on top (the tutorial points at it, M18a).
 var open_button: Button
@@ -15,12 +17,15 @@ const MUTED_COLOR := UiPalette.MUTED
 const WARNING_COLOR := UiPalette.WARNING
 ## Size of the building pictures in the rows.
 const ICON_SIZE := 40
+const HOVER_TINT := Color(1.0, 0.82, 0.55)
+const TAP_SLOP := 8.0
 
 var _buildings: Dictionary[StringName, BuildingData] = {}
 var _resource_types: Array[ResourceTypeData] = []
 var _castle_label: Label
 var _builders_label: Label
 var _rows: VBoxContainer
+var _pressed_at := Vector2.INF
 
 
 func setup(buildings: Dictionary[StringName, BuildingData], resource_types: Array[ResourceTypeData]) -> void:
@@ -38,7 +43,7 @@ func setup(buildings: Dictionary[StringName, BuildingData], resource_types: Arra
 	add_child(_castle_label)
 	_builders_label = _label("", 13)
 	add_child(_builders_label)
-	add_child(_label("Bấm vào công trình trên bản đồ để nâng cấp, di chuyển hoặc phá hủy.", 12))
+	add_child(_label("Bấm một dòng để tới công trình đó. Bấm công trình trên bản đồ để nâng cấp, di chuyển hoặc phá hủy.", 12))
 	add_child(HSeparator.new())
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override("separation", 6)
@@ -65,17 +70,28 @@ func refresh(state: KingdomState) -> void:
 
 ## Picture, name with count / limit, then the foundations still being built and the total upkeep.
 func _row(state: KingdomState, building: BuildingData) -> Control:
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	frame.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	frame.mouse_filter = Control.MOUSE_FILTER_PASS
+	frame.mouse_entered.connect(func() -> void: frame.modulate = HOVER_TINT)
+	frame.mouse_exited.connect(func() -> void: frame.modulate = Color.WHITE)
+	frame.gui_input.connect(_on_row_input.bind(building.building_id))
 	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(row)
 	row.add_theme_constant_override("separation", 8)
 	var picture := TextureRect.new()
 	picture.texture = GameArt.building(building.building_id)
 	picture.custom_minimum_size = Vector2.ONE * ICON_SIZE
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(picture)
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 0)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(column)
 	var total := state.board.count_buildings(building.building_id, true)
 	var most := BuildRules.limit(building, state.castle_level)
@@ -88,7 +104,16 @@ func _row(state: KingdomState, building: BuildingData) -> Control:
 	var upkeep := UiFormat.amounts(state.building_type_upkeep(building.building_id), _resource_types)
 	details.append("Duy trì: %s/lượt" % upkeep if not upkeep.is_empty() else "Không tốn phí duy trì")
 	column.add_child(_label(" · ".join(details), 12))
-	return row
+	return frame
+
+
+## A tap, not the end of a drag that scrolled the tab.
+func _on_row_input(event: InputEvent, building_id: StringName) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_pressed_at = event.global_position
+		elif event.global_position.distance_to(_pressed_at) < TAP_SLOP:
+			building_requested.emit(building_id)
 
 
 func _label(text: String, font_size: int) -> Label:

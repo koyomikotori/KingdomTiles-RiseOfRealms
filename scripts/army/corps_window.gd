@@ -28,6 +28,7 @@ var _picked := {}
 var _columns_box: HBoxContainer
 var _garrison_holder: Control
 var _rows_box: VBoxContainer
+var _resting_row: HBoxContainer
 
 
 ## One squad's icon. Drag (mouse) or hold (finger) to move it; click picks it.
@@ -117,6 +118,9 @@ func open(state: KingdomState) -> void:
 	var hint := _label("Kéo biểu tượng sang ô khác, hoặc bấm chọn rồi bấm vào ô muốn chuyển tới. Thả lên đơn vị cùng loại để gộp. Mỗi tướng làm một việc mỗi lượt.", 13)
 	hint.add_theme_color_override("font_color", UiPalette.MUTED)
 	body.add_child(hint)
+	_resting_row = HBoxContainer.new()
+	_resting_row.add_theme_constant_override("separation", 6)
+	body.add_child(_resting_row)
 	_columns_box = HBoxContainer.new()
 	_columns_box.add_theme_constant_override("separation", 8)
 	body.add_child(_columns_box)
@@ -264,6 +268,7 @@ func _refresh() -> void:
 		for child in holder.get_children():
 			holder.remove_child(child)
 			child.queue_free()
+	_fill_resting()
 	_garrison_holder.add_child(_column(null))
 	var shown := generals_shown()
 	for general in shown:
@@ -458,6 +463,30 @@ func _add_formation(box: VBoxContainer, general: General) -> void:
 	line.add_theme_color_override("font_color", FORMATION_COLOR if formation != CorpsFormation.NONE else UiPalette.MUTED)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(line)
+
+
+## One job for every resting general at once (M30d); gone when nobody rests.
+func _fill_resting() -> void:
+	for child in _resting_row.get_children():
+		_resting_row.remove_child(child)
+		child.queue_free()
+	var count := _state.resting_generals().size()
+	_resting_row.visible = count > 0
+	if count == 0:
+		return
+	_resting_row.add_child(_label("%d tướng đang nghỉ, giao tất cả:" % count, 14, false))
+	for job in GeneralJobs.ALL:
+		if job == GeneralJobs.REST:
+			continue
+		var button := Button.new()
+		button.text = GeneralJobs.NAMES[job]
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = Vector2(110, 30)
+		button.add_theme_font_size_override("font_size", 14)
+		button.pressed.connect(func() -> void:
+			_state.set_job_for_resting(job)
+			_refresh())
+		_resting_row.add_child(button)
 
 
 ## The general's job buttons (GDD §50c, M24c) and one line on what it does now.
