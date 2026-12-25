@@ -566,7 +566,7 @@ func _declarations(realm: Realm, state: KingdomState) -> Array[String]:
 					continue
 				var strong := power(realm, state, nation) >= STRONGER * power(realm, state, Realm.PLAYER) \
 						and borders(realm, nation, Realm.PLAYER)
-				if rel <= HATE or (rel < 0 and strong):
+				if rel <= HATE or (rel < 0 and strong and state.policies.value(&"peace") == 0.0):
 					var joined := declare_war(realm, state, nation, Realm.PLAYER)
 					news.append("%s tuyên chiến với ta!%s" % [name_of(realm, nation),
 							"" if joined.size() <= 1 else " Cả khối liên minh theo họ."])
@@ -847,7 +847,7 @@ func visit(realm: Realm, state: KingdomState, nation_id: StringName, advisor: Ad
 			var nation: Realm.Nation = realm.nations[nation_id]
 			nation.loyalty = mini(Realm.LOYALTY_MAX, nation.loyalty + Realm.LOYALTY_VISIT)
 		else:
-			p.memory += visit_gain(advisor)
+			p.memory += visit_gain(advisor) * (1.0 + state.policies.value(&"gift"))
 		p.visit_turn = state.turn
 		_send(advisor, name_of(realm, nation_id))
 	return result

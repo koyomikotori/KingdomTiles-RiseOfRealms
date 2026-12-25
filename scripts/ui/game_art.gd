@@ -165,6 +165,15 @@ static func turns_badge(turns: int) -> Texture2D:
 
 
 ## Resource icon (24×24 on screen).
+## The scene of a national policy (120×54) and of a technique (60×30), tools/art/policy_art.py, tech_art.py.
+static func policy(id: StringName) -> Texture2D:
+	return _load("res://assets/policies/%s.png" % id)
+
+
+static func tech(id: StringName) -> Texture2D:
+	return _load("res://assets/techs/%s.png" % id)
+
+
 static func icon(resource_id: StringName) -> Texture2D:
 	return _load(ICON_DIR + String(resource_id) + ".png")
 

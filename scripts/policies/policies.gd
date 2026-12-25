@@ -1,68 +1,83 @@
 class_name Policies
 extends RefCounted
-## Quốc sách (GDD §47d, M21d): lasting policies the player picks, one per slot; the ruler's rank
-## gives the slots (SLOTS). Every policy has a gain and a fixed burden worth about half as much; no
-## burden is the opposite of its own policy's gain and no two policies share one. Enacting costs
-## resources and a policy stays MIN_TURNS turns. While in force each one also costs UPKEEP a turn; a
-## turn it cannot be paid, every policy stops (gains and burdens) until it is paid again. Owned by
-## KingdomState, which asks `value(effect)` where the rules apply: the signed sum in force.
+## Quốc sách (GDD §47d, remade in M30a §56a): nine lasting policies the player picks, one per slot; the
+## ruler's rank gives the slots (SLOTS). Enacting is paid once and nothing after that. A policy grows
+## the longer it is kept (STAGE_TURNS): its gains rise with each stage and the last one adds a
+## privilege; its burden never changes. Repealed, it starts over. Owned by KingdomState, which
+## calls `sync` every turn and asks `value(effect)` where the rules apply: the signed sum in force.
 
 signal changed
+signal enacted(id: StringName)
+## A policy reached `stage` (1 or 2, 0-based).
+signal advanced(id: StringName, stage: int)
 
 const GROUPS: Array[String] = ["Nội chính", "Quân sự", "Ngoại giao"]
-## Resources a policy of each group costs, × Edicts.REWARD_SCALE by tier.
-const COSTS: Array[Dictionary] = [{&"wood": 60, &"stone": 60}, {&"food": 80, &"ore": 20}, {&"food": 60, &"hardwood": 20}]
-## What every policy in force costs a turn, by Edicts.tier (castle 1–2, 3–4, 5–6, realm phase).
-const UPKEEP: Array[Dictionary] = [
-	{&"wood": 3, &"stone": 3, &"ore": 1, &"hardwood": 1},
-	{&"wood": 5, &"stone": 5, &"ore": 2, &"hardwood": 2},
-	{&"wood": 8, &"stone": 8, &"ore": 3, &"hardwood": 3},
-	{&"wood": 12, &"stone": 12, &"ore": 4, &"hardwood": 4},
-]
+## Resources a policy of each group costs, × COST_SCALE by Edicts.tier (castle 1–2, 3–4, 5–6, realm).
+const COSTS: Array[Dictionary] = [{&"wood": 80, &"stone": 80}, {&"food": 100, &"ore": 25}, {&"food": 80, &"hardwood": 25}]
+const COST_SCALE: Array[int] = [1, 2, 5, 10]
 ## Slots by rank (Renown.RANK_NAMES).
 const SLOTS: Array[int] = [0, 1, 1, 2, 2, 3]
-const MIN_TURNS := 10
+const MIN_TURNS := 5
+const STAGE_NAMES: Array[String] = ["I", "II", "III"]
+const LAST_STAGE := 2
+## Turns in force each stage starts at (a year, then two more), and with the technique Trị quốc.
+const STAGE_TURNS: Array[int] = [0, 12, 36]
+const FAST_STAGE_TURNS: Array[int] = [0, 8, 24]
 
-## id -> {name, group, effects: {effect: signed value}, gain, burden}. A value is signed the way its
-## effect is used (a cost cut is < 0).
+## id -> {name, group, gains: {effect: value by stage}, gain_text: a line per gain (%d: its amount),
+## burden: {effect: value}, burden_text, perk: {effect: value} at the last stage, perk_text}. A value
+## is signed the way its effect is used (a cost cut is < 0).
 const LIST: Dictionary[StringName, Dictionary] = {
-	&"farming": {"name": "Trọng nông", "group": 0, "effects": {&"farm": 0.2, &"craft": -0.1},
-			"gain": "Sản lượng lương thực +20%", "burden": "Gỗ, đá, quặng, ngựa −10%"},
-	&"crafts": {"name": "Khuyến công", "group": 0, "effects": {&"craft": 0.2, &"farm": -0.1},
-			"gain": "Gỗ, đá, quặng, ngựa +20%", "burden": "Sản lượng lương thực −10%"},
-	&"works": {"name": "Hưng công", "group": 0, "effects": {&"build_cost": -0.2, &"recruit_cost": 0.15},
-			"gain": "Chi phí xây và nâng cấp −20%", "burden": "Chi phí tuyển lính +15%"},
-	&"thrift": {"name": "Cần kiệm", "group": 0, "effects": {&"building_upkeep": -0.3, &"build_cost": 0.1},
-			"gain": "Phí duy trì công trình −30%", "burden": "Chi phí xây và nâng cấp +10%"},
-	&"levy": {"name": "Trưng binh", "group": 1, "effects": {&"recruit_cost": -0.3, &"training": -0.15},
-			"gain": "Chi phí tuyển lính −30%", "burden": "Kinh nghiệm quân tướng −15%"},
-	&"colonies": {"name": "Đồn điền", "group": 1, "effects": {&"army_food": -0.2, &"morale": -4.0},
-			"gain": "Lương thực nuôi quân −20%", "burden": "Sĩ khí quân ta −4"},
-	&"drill": {"name": "Luyện binh", "group": 1, "effects": {&"training": 0.3, &"army_food": 0.1},
-			"gain": "Kinh nghiệm quân tướng +30%", "burden": "Lương thực nuôi quân +10%"},
-	&"valor": {"name": "Thượng võ", "group": 1, "effects": {&"morale": 8.0, &"relation": -6.0},
-			"gain": "Sĩ khí quân ta +8", "burden": "Quan hệ mọi thế lực −6"},
-	&"harmony": {"name": "Hòa hiếu", "group": 2, "effects": {&"relation": 12.0, &"enemy_regen": 0.3},
-			"gain": "Quan hệ mọi thế lực +12", "burden": "Quân địch hồi quân +30%"},
-	&"trade": {"name": "Thông thương", "group": 2, "effects": {&"trade": 0.15, &"unrest": 0.3},
-			"gain": "Giao thương, chợ đen lợi 15%", "burden": "Đạo tặc, nổi loạn +30%"},
-	&"humility": {"name": "Khiêm nhường", "group": 2, "effects": {&"wariness": -0.4, &"enemy_morale": 4.0},
-			"gain": "Các thế lực e dè ta −40%", "burden": "Sĩ khí quân địch +4"},
-	&"envoys": {"name": "Trọng sứ thần", "group": 2, "effects": {&"envoy": 0.1, &"building_upkeep": 0.15},
-			"gain": "Đàm phán thành công +10%", "burden": "Phí duy trì công trình +15%"},
+	&"farming": {"name": "Trọng nông", "group": 0,
+			"gains": {&"farm": [0.2, 0.3, 0.4]}, "gain_text": ["Sản lượng lương thực +%d%%"],
+			"burden": {&"craft": -0.1}, "burden_text": "Gỗ, đá, quặng, ngựa −10%",
+			"perk": {&"growth": 0.5}, "perk_text": "Dân số tăng nhanh gấp rưỡi"},
+	&"crafts": {"name": "Khuyến công", "group": 0,
+			"gains": {&"craft": [0.2, 0.3, 0.4]}, "gain_text": ["Gỗ, đá, quặng, ngựa +%d%%"],
+			"burden": {&"farm": -0.15}, "burden_text": "Sản lượng lương thực −15%",
+			"perk": {&"forge_cost": -0.25}, "perk_text": "Rèn trang bị rẻ hơn 25%"},
+	&"works": {"name": "Hưng công", "group": 0,
+			"gains": {&"build_cost": [-0.2, -0.3, -0.4], &"building_upkeep": [-0.1, -0.2, -0.3]},
+			"gain_text": ["Chi phí xây và nâng cấp −%d%%", "Phí duy trì công trình −%d%%"],
+			"burden": {&"recruit_cost": 0.2}, "burden_text": "Chi phí tuyển lính +20%",
+			"perk": {&"build_turns": 1.0}, "perk_text": "Xây và nâng cấp nhanh hơn 1 lượt"},
+	&"levy": {"name": "Trưng binh", "group": 1,
+			"gains": {&"recruit_cost": [-0.3, -0.4, -0.5], &"army_food": [-0.1, -0.15, -0.2]},
+			"gain_text": ["Chi phí tuyển lính −%d%%", "Lương thực nuôi quân −%d%%"],
+			"burden": {&"training": -0.15}, "burden_text": "Kinh nghiệm quân tướng −15%",
+			"perk": {&"reserve_training": 1.0}, "perk_text": "Luyện quân dự bị nhanh gấp đôi"},
+	&"drill": {"name": "Luyện binh", "group": 1,
+			"gains": {&"training": [0.3, 0.5, 0.7]}, "gain_text": ["Kinh nghiệm quân tướng +%d%%"],
+			"burden": {&"army_food": 0.15}, "burden_text": "Lương thực nuôi quân +15%",
+			"perk": {&"corps_size": 1.0}, "perk_text": "Bộ của mỗi tướng thêm 1 đơn vị"},
+	&"valor": {"name": "Thượng võ", "group": 1,
+			"gains": {&"morale": [6.0, 9.0, 12.0]}, "gain_text": ["Sĩ khí quân ta +%d"],
+			"burden": {&"relation": -8.0}, "burden_text": "Quan hệ mọi thế lực −8",
+			"perk": {&"attack": 0.1}, "perk_text": "Tấn công toàn quân +10%"},
+	&"harmony": {"name": "Hòa hiếu", "group": 2,
+			"gains": {&"relation": [10.0, 15.0, 20.0], &"wariness": [-0.2, -0.3, -0.4]},
+			"gain_text": ["Quan hệ mọi thế lực +%d", "Các thế lực e dè ta −%d%%"],
+			"burden": {&"enemy_regen": 0.3}, "burden_text": "Quân địch hồi quân +30%",
+			"perk": {&"peace": 1.0}, "perk_text": "Chỉ kẻ Thù địch mới tuyên chiến với ta"},
+	&"trade": {"name": "Thông thương", "group": 2,
+			"gains": {&"trade": [0.15, 0.2, 0.25]}, "gain_text": ["Giao thương, chợ đen lợi %d%%"],
+			"burden": {&"unrest": 0.3}, "burden_text": "Đạo tặc, nổi loạn +30%",
+			"perk": {&"market_visits": 2.0}, "perk_text": "Chợ đen ghé sớm hơn 2 lượt"},
+	&"envoys": {"name": "Trọng sứ thần", "group": 2,
+			"gains": {&"envoy": [0.1, 0.15, 0.2]}, "gain_text": ["Đàm phán thành công +%d%%"],
+			"burden": {&"building_upkeep": 0.15}, "burden_text": "Phí duy trì công trình +15%",
+			"perk": {&"gift": 0.5}, "perk_text": "Quà và chuyến thăm tăng quan hệ gấp rưỡi"},
 }
+## Policies of older saves that became part of another one (M30a).
+const MERGED: Dictionary[StringName, StringName] = {&"thrift": &"works", &"colonies": &"levy", &"humility": &"harmony"}
 
 enum Result { OK, NO_SLOT, ALREADY_ACTIVE, NOT_ACTIVE, TOO_SOON, CANNOT_AFFORD }
 
 ## Enacted policies: id -> the turn it was enacted.
 var active: Dictionary[StringName, int] = {}
-## False when their upkeep could not be paid last turn: no policy works until it is.
-var supplied := true:
-	set(now):
-		var flipped := now != supplied
-		supplied = now
-		if flipped:
-			changed.emit()
+## Their stages (0-based), as of the last `sync`.
+var _stages: Dictionary[StringName, int] = {}
+var _stage_turns := STAGE_TURNS
 
 
 static func slots(state: KingdomState) -> int:
@@ -76,7 +91,7 @@ func free_slots(state: KingdomState) -> int:
 static func cost(state: KingdomState, group: int) -> Dictionary[StringName, int]:
 	var result: Dictionary[StringName, int] = {}
 	for resource_id in COSTS[group]:
-		result[resource_id] = roundi(COSTS[group][resource_id] * Edicts.REWARD_SCALE[Edicts.tier(state)])
+		result[resource_id] = COSTS[group][resource_id] * COST_SCALE[Edicts.tier(state)]
 	return result
 
 
@@ -94,8 +109,10 @@ func enact(state: KingdomState, id: StringName) -> Result:
 	var result := check_enact(state, id)
 	if result == Result.OK:
 		active[id] = state.turn
+		_stages[id] = 0
 		state.stockpile.spend(cost(state, LIST[id].group))
 		changed.emit()
+		enacted.emit(id)
 	return result
 
 
@@ -110,34 +127,78 @@ func repeal(state: KingdomState, id: StringName) -> Result:
 	if turns_locked(id, state.turn) > 0:
 		return Result.TOO_SOON
 	active.erase(id)
+	_stages.erase(id)
 	changed.emit()
 	return Result.OK
 
 
-## What one policy costs a turn now (the technique Trị quốc cuts it, M21e).
-static func upkeep_each(state: KingdomState) -> Dictionary[StringName, int]:
-	var result: Dictionary[StringName, int] = {}
-	var base := UPKEEP[Edicts.tier(state)]
-	for resource_id: StringName in base:
-		result[resource_id] = roundi(base[resource_id] * (1.0 + state.research.value(&"policy_upkeep")))
-	return result
+## The stage (0-based) of a policy in force.
+func stage(id: StringName) -> int:
+	return _stages.get(id, 0)
 
 
-## What the policies in force cost a turn together.
-func upkeep(state: KingdomState) -> Dictionary[StringName, int]:
-	var result: Dictionary[StringName, int] = {}
+## Turns until its next stage, 0 at the last one.
+func turns_to_next(id: StringName, turn: int) -> int:
+	var now := stage(id)
+	return maxi(1, active[id] + _stage_turns[now + 1] - turn) if active.has(id) and now < LAST_STAGE else 0
+
+
+## Turns in force `at_stage` starts at.
+func turns_of(at_stage: int) -> int:
+	return _stage_turns[at_stage]
+
+
+## How far it is on the way to its next stage, 0–1 (1 at the last).
+func progress(id: StringName, turn: int) -> float:
+	var now := stage(id)
+	if not active.has(id) or now >= LAST_STAGE:
+		return 1.0
+	var from := _stage_turns[now]
+	return clampf(float(turn - active[id] - from) / (_stage_turns[now + 1] - from), 0.0, 1.0)
+
+
+## Brings the stages up to date with `turn`; `fast`: the technique Trị quốc is known. `tell` announces
+## the ones that rose.
+func sync(turn: int, fast: bool, tell: bool = true) -> void:
+	_stage_turns = FAST_STAGE_TURNS if fast else STAGE_TURNS
+	var risen: Array[StringName] = []
 	for id in active:
-		Economy.add_into(result, upkeep_each(state))
-	return result
+		var now := 0
+		while now < LAST_STAGE and turn - active[id] >= _stage_turns[now + 1]:
+			now += 1
+		if now != stage(id):
+			_stages[id] = now
+			risen.append(id)
+	if risen.is_empty():
+		return
+	changed.emit()
+	if tell:
+		for id in risen:
+			advanced.emit(id, stage(id))
 
 
 ## The gains and burdens on `effect` of every policy in force together, signed.
 func value(effect: StringName) -> float:
 	var total := 0.0
-	if supplied:
-		for id in active:
-			total += LIST[id].effects.get(effect, 0.0)
+	for id in active:
+		var policy := LIST[id]
+		var now := stage(id)
+		if policy.gains.has(effect):
+			total += policy.gains[effect][now]
+		total += policy.burden.get(effect, 0.0)
+		if now == LAST_STAGE:
+			total += policy.perk.get(effect, 0.0)
 	return total
+
+
+## What it gives at `at_stage`, a line per gain (the privilege is LIST's perk_text).
+static func gain_lines(id: StringName, at_stage: int) -> Array[String]:
+	var result: Array[String] = []
+	var gains: Dictionary = LIST[id].gains
+	for i in gains.size():
+		var amount := absf(gains.values()[i][at_stage])
+		result.append(LIST[id].gain_text[i] % roundi(amount if amount >= 1.0 else amount * 100.0))
+	return result
 
 
 ## `amounts` × `share`, rounded, signed; zero amounts are left out.
@@ -150,25 +211,19 @@ static func share_of(amounts: Dictionary[StringName, int], share: float) -> Dict
 	return result
 
 
-## Gives the enemy side of a battle the morale the policies in force cost us.
-func strengthen(side: BattleSide) -> void:
-	var morale := value(&"enemy_morale")
-	for unit in side.units:
-		unit.morale += morale
-
-
 func to_save() -> Dictionary:
-	var enacted := {}
+	var kept := {}
 	for id in active:
-		enacted[String(id)] = active[id]
-	return {"active": enacted, "supplied": supplied}
+		kept[String(id)] = active[id]
+	return {"active": kept}
 
 
-## {} = a save from before M21d: nothing enacted.
+## {} = a save from before M21d: nothing enacted. `sync` follows once the turn is known.
 func load_save(data: Dictionary) -> void:
 	active.clear()
-	for id in data.get("active", {}):
-		if LIST.has(StringName(id)):
-			active[StringName(id)] = int(data.active[id])
-	supplied = bool(data.get("supplied", true))
+	_stages.clear()
+	for key in data.get("active", {}):
+		var id: StringName = MERGED.get(StringName(key), StringName(key))
+		if LIST.has(id):
+			active[id] = mini(active.get(id, int(data.active[key])), int(data.active[key]))
 	changed.emit()

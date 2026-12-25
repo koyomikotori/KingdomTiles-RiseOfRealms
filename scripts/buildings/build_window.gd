@@ -100,7 +100,7 @@ func _fill_requirements(id: StringName, view: RequirementView) -> void:
 			_state.has_free_builder())
 	view.header("Chi phí")
 	view.costs(_state.building_cost(building), _state.stockpile)
-	view.line(&"time", "%d lượt (chưa hoạt động khi đang xây)" % building.build_turns)
+	view.line(&"time", "%d lượt (chưa hoạt động khi đang xây)" % _state.build_turns(building))
 	var produced := building.yields_at(1)
 	var effects := building.effect_lines(1)
 	if not produced.is_empty() or not effects.is_empty():

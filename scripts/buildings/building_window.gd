@@ -24,6 +24,8 @@ const AREA_HEIGHT := 470
 const AREA_RESERVED := 250
 ## One width for every building window, wide enough for the cost and unit chips.
 const WIDTH_SHARE_BUILDING := 0.52
+## The castle and the Học quán: room for the policies' and the techniques' pictures (M30a).
+const WIDTH_SHARE_PICTURES := 0.66
 const CANDIDATE_PORTRAIT_SCALE := 1
 
 enum Action { NONE, UPGRADE, MOVE, DEMOLISH, CUSTOM, CANCEL_UPGRADE }
@@ -56,9 +58,9 @@ var _upgrade_button: Button
 var _recruit_box: VBoxContainer
 var _prison_box: VBoxContainer
 ## The castle's national policies (GDD §47d, M21d).
-var _policy_box: VBoxContainer
+var _policy_page: PolicyPage
 ## The Học quán's techniques (GDD §47e, M21e).
-var _research_box: VBoxContainer
+var _research_page: ResearchPage
 var _job_box: VBoxContainer
 var _path_box: VBoxContainer
 ## The forge's "Rèn" tab (GDD §8 "Trang bị", M12e) and what it is set to make.
@@ -75,7 +77,8 @@ func open(state: KingdomState, origin: Vector2i, start_tab: String = "") -> void
 	var cell := state.board.get_cell(origin)
 	_is_castle = cell.building_id == BoardData.CASTLE_ID
 	_building = state.buildings.get(cell.building_id)
-	var body := build_frame(_title(), ACCENT, WIDTH_SHARE_BUILDING)
+	var body := build_frame(_title(), ACCENT, WIDTH_SHARE_PICTURES if (_is_castle or cell.building_id == Research.ACADEMY_ID) \
+			and _turns_left() == 0 else WIDTH_SHARE_BUILDING)
 	if _turns_left() > 0:
 		_open_construction(body, cell)
 		return
@@ -100,9 +103,10 @@ func open(state: KingdomState, origin: Vector2i, start_tab: String = "") -> void
 		_tabs.current_tab = _tabs.get_tab_count() - 1
 		state.equipment.changed.connect(_refresh)
 	if cell.building_id == Research.ACADEMY_ID:
-		_research_box = _tab_box(RESEARCH_TAB)
+		_research_page = ResearchPage.new()
+		_research_page.setup(state, self)
+		_tab_box(RESEARCH_TAB).add_child(_research_page)
 		_tabs.current_tab = _tabs.get_tab_count() - 1
-		state.research.changed.connect(_refresh)
 	if JOB_TABS.has(cell.building_id):
 		_job_box = _tab_box(JOB_TABS[cell.building_id])
 		if cell.building_id != Research.ACADEMY_ID:
@@ -115,8 +119,9 @@ func open(state: KingdomState, origin: Vector2i, start_tab: String = "") -> void
 		_recruit_box = _tab_box("Chiêu hiền")
 		state.generals.changed.connect(_refresh)
 		state.advisors.changed.connect(_refresh)
-		_policy_box = _tab_box(POLICY_TAB)
-		state.policies.changed.connect(_refresh)
+		_policy_page = PolicyPage.new()
+		_policy_page.setup(state, self)
+		_tab_box(POLICY_TAB).add_child(_policy_page)
 		# Tabs that have not opened yet (Unlocks, M23d).
 		_tabs.set_tab_hidden(_tabs.get_tab_count() - 2, not state.unlocks.is_open(Unlocks.OFFICERS))
 		_tabs.set_tab_hidden(_tabs.get_tab_count() - 1, not state.unlocks.is_open(Unlocks.POLICIES))
@@ -260,15 +265,15 @@ func _refresh() -> void:
 		_refresh_building_upgrade(cell)
 		if _forge_box != null:
 			_refresh_forge()
-		if _research_box != null:
-			_refresh_research()
+		if _research_page != null:
+			_research_page.refresh()
 		if _job_box != null:
 			_refresh_job()
 		if _path_box != null:
 			_refresh_paths()
 		return
 	_refresh_generals()
-	_refresh_policies()
+	_policy_page.refresh()
 	_refresh_prison()
 	_refresh_castle_upgrade()
 
@@ -555,7 +560,7 @@ func _refresh_forge() -> void:
 	_forge_box.add_child(view)
 	view.requirement("Kho đồ còn chỗ (%d/%d món)" % [equipment.items.size() + equipment.forge_jobs.size(),
 			Equipment.MAX_STORAGE], equipment.has_room())
-	view.costs(Equipment.forge_cost(level), _state.stockpile, "Mỗi món rèn mới:")
+	view.costs(_state.equipment.forge_cost(level), _state.stockpile, "Mỗi món rèn mới:")
 	view.gain(_forge_odds_text(level))
 
 
@@ -669,7 +674,7 @@ func _ask_forge(column: int, level: int) -> void:
 		var started := _state.start_forge(pick.kind, pick.slot, column)
 		_forge_started(started),
 		func(view: RequirementView) -> void:
-			view.costs(Equipment.forge_cost(level), _state.stockpile, "Chi phí:")
+			view.costs(_state.equipment.forge_cost(level), _state.stockpile, "Chi phí:")
 			view.line(&"time", "Xong sau %d lượt" % Equipment.FORGE_TURNS)
 			view.gain(_forge_odds_text(level)), "Rèn đồ", "Rèn")
 
@@ -913,173 +918,6 @@ func _officer_job_row(officer: Officer, line: String, cost: Dictionary[StringNam
 	return row
 
 
-# --- Techniques (the Học quán) -------------------------------------------------------------
-
-## Three columns, one per branch, a card per technique from tier 1 down.
-func _refresh_research() -> void:
-	for child in _research_box.get_children():
-		_research_box.remove_child(child)
-		child.queue_free()
-	var grid := GridContainer.new()
-	grid.columns = Research.BRANCHES.size()
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	_research_box.add_child(grid)
-	for branch in Research.BRANCHES:
-		var head := _label(branch, 15)
-		head.add_theme_color_override("font_color", ACCENT)
-		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		grid.add_child(head)
-	for tier in Research.TIERS:
-		for branch in Research.BRANCHES.size():
-			grid.add_child(_tech_card(Research.at(branch, tier)))
-
-
-func _tech_card(id: StringName) -> Control:
-	var research := _state.research
-	var tech := Research.LIST[id]
-	var card := PanelContainer.new()
-	card.theme_type_variation = &"InsetPanel"
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.custom_minimum_size = Vector2(150, 0)
-	var margin := MarginContainer.new()
-	for side in ["left", "top", "right", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 6)
-	card.add_child(margin)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 3)
-	margin.add_child(box)
-	box.add_child(_label(tech.name, 15))
-	box.add_child(_label(tech.text, 13))
-	var missing := research.missing(id)
-	if research.has(id):
-		box.add_child(_colored("Đã nghiên cứu", UiPalette.GOOD))
-	elif research.current == id:
-		box.add_child(_colored("Đang nghiên cứu: còn %d lượt" % research.turns_left, ACCENT))
-	elif not missing.is_empty() or _state.castle_level < Research.castle_level_for(id):
-		var needs: Array[String] = []
-		for need in missing:
-			needs.append(Research.LIST[need].name)
-		if _state.castle_level < Research.castle_level_for(id):
-			needs.append("thành cấp %d" % Research.castle_level_for(id))
-		box.add_child(_colored("Cần %s" % ", ".join(needs), UiPalette.WARNING))
-	else:
-		var button := _button("Nghiên cứu", _ask_research.bind(id))
-		button.custom_minimum_size = Vector2(0, 34)
-		button.disabled = research.current != &""
-		box.add_child(button)
-	return card
-
-
-func _colored(text: String, color: Color) -> Label:
-	var label := _label(text, 13)
-	label.add_theme_color_override("font_color", color)
-	return label
-
-
-func _ask_research(id: StringName) -> void:
-	_ask_custom("Nghiên cứu %s?" % Research.LIST[id].name, func() -> void:
-		var started := _state.research.start(_state, id)
-		if started == Research.Result.OK:
-			set_status("Bắt đầu nghiên cứu %s, xong sau %d lượt." % [Research.LIST[id].name, _state.research.turns_left])
-			Sfx.play(&"build")
-		elif started == Research.Result.CANNOT_AFFORD:
-			set_status("Không đủ tài nguyên.", false),
-		func(view: RequirementView) -> void:
-			view.line(&"gain", Research.LIST[id].text, UiPalette.GOOD)
-			view.costs(Research.cost(id), _state.stockpile, "Chi phí:")
-			view.line(&"time", "Xong sau %d lượt" % Research.turns_for(_state, id)), RESEARCH_TAB, "Nghiên cứu")
-
-
-# --- National policies (castle only) ------------------------------------------------------
-
-## The slots, then every policy by group: two cards a row with its gain, its burden and a button.
-func _refresh_policies() -> void:
-	for child in _policy_box.get_children():
-		_policy_box.remove_child(child)
-		child.queue_free()
-	var policies := _state.policies
-	var slots := Policies.slots(_state)
-	_policy_box.add_child(_label("Ô Quốc sách: %d/%d" % [policies.active.size(), slots] if slots > 0
-			else "Ô Quốc sách đầu tiên mở khi thăng %s." % Renown.RANK_NAMES[1], 15))
-	var upkeep := RequirementView.new()
-	upkeep.amounts("Duy trì mỗi Quốc sách, mỗi lượt:", Policies.upkeep_each(_state))
-	if not policies.supplied:
-		upkeep.requirement("Đang ngừng vì thiếu phí duy trì", false)
-	_policy_box.add_child(upkeep)
-	for group in Policies.GROUPS.size():
-		var head := RequirementView.new()
-		head.header(Policies.GROUPS[group])
-		head.costs(Policies.cost(_state, group), _state.stockpile, "Ban hành:")
-		_policy_box.add_child(head)
-		var grid := GridContainer.new()
-		grid.columns = 2
-		grid.add_theme_constant_override("h_separation", 8)
-		grid.add_theme_constant_override("v_separation", 8)
-		_policy_box.add_child(grid)
-		for id in Policies.LIST:
-			if Policies.LIST[id].group == group:
-				grid.add_child(_policy_card(id))
-
-
-func _policy_card(id: StringName) -> Control:
-	var policies := _state.policies
-	var policy := Policies.LIST[id]
-	var enacted := policies.active.has(id)
-	var card := PanelContainer.new()
-	card.theme_type_variation = &"InsetPanel"
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var margin := MarginContainer.new()
-	for side in ["left", "top", "right", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 6)
-	card.add_child(margin)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	margin.add_child(box)
-	var title := _label(policy.name, 15)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var locked := policies.turns_locked(id, _state.turn)
-	var button := _button("Ban hành", _ask_enact.bind(id))
-	button.disabled = policies.check_enact(_state, id) != Policies.Result.OK
-	if enacted:
-		title.add_theme_color_override("font_color", ACCENT)
-		button = _button("Bãi bỏ" if locked == 0 else "Còn %d lượt" % locked, _ask_repeal.bind(id))
-		button.disabled = locked > 0
-	button.custom_minimum_size = Vector2(104, 34)
-	box.add_child(_row([title, button]))
-	var view := RequirementView.new()
-	_policy_lines(view, id)
-	box.add_child(view)
-	return card
-
-
-func _policy_lines(view: RequirementView, id: StringName) -> void:
-	view.line(&"gain", Policies.LIST[id].gain, UiPalette.GOOD)
-	view.line(&"cross", Policies.LIST[id].burden, UiPalette.WARNING)
-
-
-func _ask_enact(id: StringName) -> void:
-	_ask_custom("Ban hành %s?" % Policies.LIST[id].name, func() -> void:
-		if _state.policies.enact(_state, id) == Policies.Result.OK:
-			set_status("Đã ban hành %s." % Policies.LIST[id].name)
-			Sfx.play(&"level_up"),
-		func(view: RequirementView) -> void:
-			_policy_lines(view, id)
-			view.costs(Policies.cost(_state, Policies.LIST[id].group), _state.stockpile, "Chi phí:")
-			view.amounts("Duy trì mỗi lượt:", Policies.upkeep_each(_state))
-			view.line(&"time", "Giữ ít nhất %d lượt" % Policies.MIN_TURNS), POLICY_TAB, "Ban hành")
-
-
-func _ask_repeal(id: StringName) -> void:
-	_ask_custom("Bãi bỏ %s?" % Policies.LIST[id].name, func() -> void:
-		if _state.policies.repeal(_state, id) == Policies.Result.OK:
-			set_status("Đã bãi bỏ %s." % Policies.LIST[id].name),
-		func(view: RequirementView) -> void:
-			view.note("Không hoàn lại chi phí ban hành."), POLICY_TAB, "Bãi bỏ", true)
-
-
 # --- Prison (castle only, GDD §52a, M26a) ---------------------------------------------------
 
 func _refresh_prison() -> void:
@@ -1321,6 +1159,12 @@ func _candidate_row(officer: Officer, text: String, extra: String, buttons: Arra
 		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(button)
 	return row
+
+
+func _colored(text: String, color: Color) -> Label:
+	var label := _label(text, 13)
+	label.add_theme_color_override("font_color", color)
+	return label
 
 
 func _muted(text: String) -> Label:

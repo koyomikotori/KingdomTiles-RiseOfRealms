@@ -401,7 +401,7 @@ func _start_war(clan_id: StringName) -> void:
 func clan_declares_war(clan_id: StringName) -> bool:
 	var clan := _diplomacy.clans[clan_id]
 	if not is_neighbor(clan_id) or check_declare(clan_id) != DeclareResult.OK or clan.has_pact() \
-			or _diplomacy.keeps_peace(clan_id):
+			or _diplomacy.keeps_peace(clan_id) or (peaceful and _diplomacy.get_tier(clan_id) != Diplomacy.Tier.HOSTILE):
 		return false
 	_start_war(clan_id)
 	return true
@@ -409,6 +409,8 @@ func clan_declares_war(clan_id: StringName) -> bool:
 
 ## No clan declares war on us while the player has not been shown diplomacy yet (Unlocks, M23d).
 var calm := false
+## The policy Hòa hiếu at its last stage (M30a): only Hostile clans declare war. Set by KingdomState.
+var peaceful := false
 
 
 ## End of turn (`turn` is the turn that ends): armies grow stronger and regrow, truces count
@@ -453,7 +455,7 @@ func _declare_chance(clan_id: StringName) -> float:
 		Diplomacy.Tier.HOSTILE:
 			return AI_DECLARE_CHANCE[personality]
 		Diplomacy.Tier.TENSE:
-			return AI_DECLARE_CHANCE_TENSE[personality]
+			return 0.0 if peaceful else AI_DECLARE_CHANCE_TENSE[personality]
 	return 0.0
 
 

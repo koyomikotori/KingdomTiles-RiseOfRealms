@@ -22,6 +22,8 @@ var busy_turn := -100
 var battles_led := 0
 var battles_won := 0
 var kills := 0
+## Squads their corps holds beyond its size (the policy Luyện binh, M30a); set by KingdomState, not saved.
+var corps_bonus := 0
 ## Corps honors (Honors, GDD §53b, M27b): wins with their corps and the title's prefix ("" until
 ## the first level is named).
 var honor_wins := 0

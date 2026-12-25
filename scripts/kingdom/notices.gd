@@ -129,8 +129,6 @@ static func _building_items(state: KingdomState, report: Dictionary) -> Array[Di
 		unpaid.append("Không đủ phí duy trì: công trình ngưng tác dụng, Nông trại và Bến cá còn một nửa")
 	elif state.buildings_worn:
 		unpaid.append("Thiếu vật liệu tu bổ: công trình từ cấp %d chỉ còn nửa tác dụng" % BuildingData.MATERIAL_FROM)
-	if not state.policies.supplied:
-		unpaid.append("Không đủ phí duy trì: Quốc sách tạm ngưng")
 	return [_item(&"constructing", "Đang thực hiện", building), _item(&"completed", "Vừa hoàn thành", finished),
 			_item(&"forge", "Xưởng rèn", forge), _item(&"idle", "Bỏ hoang vì chiến sự", idle, true),
 			_item(&"upkeep", "Thiếu phí duy trì", unpaid, true)]

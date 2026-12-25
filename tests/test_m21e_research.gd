@@ -96,7 +96,9 @@ func test_effects_on_costs_income_and_squads() -> void:
 	check_eq(state.building_cost(building)[&"wood"], wood - roundi(wood * 0.1), "Building 10% cheaper")
 	check(is_equal_approx(state.replenish_fraction(), replenish * 1.2), "Faster replenishment")
 	check(is_equal_approx(state.army.xp_rate, 1.1), "Squads learn faster")
-	check_eq(Policies.upkeep_each(state)[&"wood"] * 2, int(Policies.UPKEEP[Edicts.tier(state)][&"wood"]), "Half the policies' upkeep")
+	state.policies.sync(state.turn + 8, state.research.value(&"policy_pace") > 0.0)
+	check_eq(state.policies.stage(&"farming"), 1, "Policies grow a third faster")
+	state.policies.sync(state.turn, true)
 	var net := state.get_net_income()
 	var breakdown := state.get_income_breakdown()
 	for resource_id in net:

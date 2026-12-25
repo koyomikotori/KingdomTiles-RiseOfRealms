@@ -171,7 +171,8 @@ func _refresh() -> void:
 			if _nation.vassal != null:
 				_preview.line(&"scroll", "Trung thành +%d (hiện %d/%d)" % [Realm.LOYALTY_VISIT, _nation.loyalty, Realm.LOYALTY_MAX])
 			else:
-				_preview.line(&"scroll", "Quan hệ +%d ngay (phai dần như mọi sự kiện)" % roundi(RealmDiplomacy.visit_gain(_advisor)))
+				_preview.line(&"scroll", "Quan hệ +%d ngay (phai dần như mọi sự kiện)" % roundi(RealmDiplomacy.visit_gain(_advisor)
+						* (1.0 + _state.policies.value(&"gift"))))
 		Mode.DEMAND:
 			_preview.line(&"time", "Khả năng khuất phục: %d%%" % roundi(dip.demand_chance(realm, _state, _nation.id, _advisor) * 100.0))
 			for factor in dip.demand_factors(realm, _state, _nation.id, _advisor):
