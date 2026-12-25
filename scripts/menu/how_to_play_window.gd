@@ -130,7 +130,7 @@ const PAGES := [
 		"Chọn đạo quân (hoặc bấm Tab để tới đạo đang chờ lệnh) rồi bấm một trấn kề bên để ra lệnh: trấn của ta là hành quân, trấn địch là công thành (có thanh so sánh lực lượng). Nhiều đạo được lệnh đánh cùng một trấn sẽ hợp quân đánh một trận, tướng giỏi nhất chỉ huy. Lệnh hiện bằng đường gạch đứt nhấp nháy và hủy được tới khi kết thúc lượt. Hành quân diễn ra khi hết lượt; công thành diễn ra ở đầu lượt sau.",
 		"\"Về kinh đô bổ sung quân\" đưa đạo quân về, mỗi lượt một chặng qua các trấn của ta. Quân giữ trấn có tường thành nên khó đánh hơn; kinh đô càng khó. Đạo quân đứng ở trấn của ta hồi một nửa tỉ lệ hồi quân ở nhà (tối đa 15% quân số mỗi lượt), ở kinh đô (của ta hoặc kinh đô địch đã chiếm) đúng tỉ lệ đó (tối đa 30%); \"Xem chi tiết đạo quân\" cho biết từng đơn vị còn bao lâu thì đầy.",
 		"# Trấn và nổi loạn",
-		"Mỗi trấn của ta thêm 5 chỗ cho quân. Trấn chiếm được còn nộp tài nguyên mỗi lượt và có dân binh giữ thành.",
+		"Mỗi trấn của ta thêm 5 chỗ cho quân. Trấn chiếm được còn nộp tài nguyên mỗi lượt và có dân binh giữ thành, càng giữ lâu càng đông. Đạo quân đi qua và nghỉ được ở trấn của chư hầu.",
 		"Trấn chiếm được có thể nổi loạn: 20% mỗi lượt khi bỏ trống, 12% khi có đạo quân trấn giữ, 2% khi nước cũ đã bị diệt (tới khi lập chư hầu). Bỏ trống thì mất trấn ngay; có quân thì phải đánh dẹp loạn ở đầu lượt sau.",
 		"Chiếm kinh đô một nước thì nước đó bị diệt, các trấn còn lại về tay ta. Trấn đang có đạo quân của nước đó thì đạo quân tan thành tàn quân nổi loạn giữ trấn (quân giữ = số lính các đạo đó): phải công thành mới lấy được.",
 		"# Đạo quân các nước",

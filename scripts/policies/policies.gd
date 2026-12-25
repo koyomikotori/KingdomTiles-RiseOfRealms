@@ -62,6 +62,7 @@ const LIST: Dictionary[StringName, Dictionary] = {
 	&"trade": {"name": "Thông thương", "group": 2,
 			"gains": {&"trade": [0.15, 0.2, 0.25]}, "gain_text": ["Giao thương, chợ đen lợi %d%%"],
 			"burden": {&"unrest": 0.3}, "burden_text": "Đạo tặc, nổi loạn +30%",
+			"realm_burden": {&"army_food": 0.1}, "realm_burden_text": "Lương thực nuôi quân +10%",
 			"perk": {&"market_visits": 2.0}, "perk_text": "Chợ đen ghé sớm hơn 2 lượt"},
 	&"envoys": {"name": "Trọng sứ thần", "group": 2,
 			"gains": {&"envoy": [0.1, 0.15, 0.2]}, "gain_text": ["Đàm phán thành công +%d%%"],
@@ -75,6 +76,8 @@ enum Result { OK, NO_SLOT, ALREADY_ACTIVE, NOT_ACTIVE, TOO_SOON, CANNOT_AFFORD }
 
 ## Enacted policies: id -> the turn it was enacted.
 var active: Dictionary[StringName, int] = {}
+## The realm phase, where a policy may have another burden (realm_burden, M30c; set by KingdomState).
+var in_realm := false
 ## Their stages (0-based), as of the last `sync`.
 var _stages: Dictionary[StringName, int] = {}
 var _stage_turns := STAGE_TURNS
@@ -177,6 +180,15 @@ func sync(turn: int, fast: bool, tell: bool = true) -> void:
 			advanced.emit(id, stage(id))
 
 
+## What `id` costs now, and its line.
+func burden(id: StringName) -> Dictionary:
+	return LIST[id].realm_burden if in_realm and LIST[id].has("realm_burden") else LIST[id].burden
+
+
+func burden_text(id: StringName) -> String:
+	return LIST[id].realm_burden_text if in_realm and LIST[id].has("realm_burden") else LIST[id].burden_text
+
+
 ## The gains and burdens on `effect` of every policy in force together, signed.
 func value(effect: StringName) -> float:
 	var total := 0.0
@@ -185,7 +197,7 @@ func value(effect: StringName) -> float:
 		var now := stage(id)
 		if policy.gains.has(effect):
 			total += policy.gains[effect][now]
-		total += policy.burden.get(effect, 0.0)
+		total += burden(id).get(effect, 0.0)
 		if now == LAST_STAGE:
 			total += policy.perk.get(effect, 0.0)
 	return total

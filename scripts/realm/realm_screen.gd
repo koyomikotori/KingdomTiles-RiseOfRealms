@@ -688,7 +688,7 @@ func _unit_chips(force: Realm.Force) -> HFlowContainer:
 func _fill_target(town: Realm.Town) -> void:
 	var realm := _state.realm
 	var force := _force
-	var ours := town.owner == Realm.PLAYER
+	var ours := realm.is_friendly(town)
 	_panel.add_child(_line(("→ Hành quân tới %s" if ours else "⚔ Công thành %s") % town.name, 18,
 			UiPalette.TEXT if ours else UiPalette.WARNING))
 	_panel.add_child(_line("Đạo quân %s · %d lính" % [force.general.name, force.soldiers()], 14))

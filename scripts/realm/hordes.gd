@@ -160,6 +160,7 @@ func _attack(realm: Realm, state: KingdomState, news: Array[String]) -> void:
 		if not groups.has(target.id):
 			groups[target.id] = []
 		groups[target.id].append(army)
+	var fights: Array[Dictionary] = []
 	for town_id: int in groups:
 		var group: Array = groups[town_id]
 		var town := realm.towns[town_id]
@@ -167,9 +168,10 @@ func _attack(realm: Realm, state: KingdomState, news: Array[String]) -> void:
 			realm.pending_attacks.append({"town": town_id,
 					"armies": group.map(func(army: NationArmy) -> int: return army.id)})
 			continue
-		var before := town.owner
-		news.append(RealmWar.fight(realm, state, group, town))
-		after_attack(realm, group, town, before, state.turn + REST)
+		fights.append({"group": group, "town": town})
+	news.append_array(RealmWar.fight_all(realm, state, fights))
+	for entry in fights:
+		after_attack(realm, entry.group, entry.town, entry.owner, state.turn + REST)
 
 
 ## The armies of `group` fought for `town`, `before`'s until then: the winners settle in, the beaten

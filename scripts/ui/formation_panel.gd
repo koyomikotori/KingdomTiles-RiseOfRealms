@@ -1,12 +1,13 @@
 class_name FormationPanel
 extends PanelContainer
 ## M20c (GDD §45c): arranging the player's lines before a battle.
-## Top: every unit we bring as an icon, grouped by unit type. Below: three columns (Hậu, Trung, Tiền,
-## as they stand on the field from the left) holding the units' icons a few to a line. Press and hold
+## Three columns (Hậu, Trung, Tiền, as they stand on the field from the left) hold every unit we
+## bring, each once: grouped by kind of soldier under a small heading, the best and fullest first.
+## The icons shrink together (TILE_SIZES) until the fullest column fits without scrolling. Press and hold
 ## an icon (or drag it a little with the mouse) to drag it, with the other picked ones, onto a column;
-## a short click shows the unit's numbers on the right; a double click (or "Chọn cả loại" there)
-## picks every unit of its type, Ctrl / Shift + click picks one more. Every part has a fixed size
-## (the lists scroll), so the panel never changes size while units move. An empty Tiền pulls Trung forward (Hậu never moves up). "Mặc định" puts
+## a short click shows the unit's numbers on the right; a double click (or "Chọn mọi …" there)
+## picks every unit of its type, Ctrl / Shift + click picks one more. The columns keep their size
+## while units move. An empty Tiền pulls Trung forward (Hậu never moves up). "Mặc định" puts
 ## every unit back in its type's row. `changed` fires on every move; `started` on Bắt đầu. The squads
 ## remember their rows (Army.Squad.row, written by apply_to_squads).
 
@@ -16,13 +17,19 @@ signal started
 const ROW_NAMES: Array[String] = ["Tiền", "Trung", "Hậu"]
 ## Columns left to right, the way the player's side stands on the field.
 const COLUMN_ROWS: Array[int] = [UnitData.Row.BACK, UnitData.Row.MIDDLE, UnitData.Row.FRONT]
-const TILE_SIZE := Vector2(54, 62)
-const ICON_SIZE := 36
-const TILES_PER_LINE := 3
-## Fixed sizes: the roster shows ROSTER_LINES lines of icons, a column COLUMN_LINES.
-const ROSTER_LINES := 2
-const COLUMN_LINES := 3
-const DETAILS_WIDTH := 230
+## Icon tiles from roomy to small, with their picture and letter sizes.
+const TILE_SIZES: Array[Vector2] = [Vector2(54, 60), Vector2(40, 44), Vector2(33, 38)]
+const ICON_SIZES: Array[int] = [48, 36, 30]
+const FONT_SIZES: Array[int] = [13, 12, 11]
+const TILE_GAP := 3
+const HEADING_HEIGHT := 20
+const HEADING_FONT := 13
+## The panel at its largest, and what of it is not columns (frames, details; title, hint, buttons).
+const MAX_SIZE := Vector2(990, 580)
+const DETAILS_WIDTH := 190
+const AROUND := Vector2(72, 182)
+## A column's own frame and the room its scroll bar would take.
+const COLUMN_FRAME := 28
 const PREVIEW_ICON := 48
 ## Seconds a press must last to pick the icon up; moving DRAG_SLOP pixels picks it up sooner.
 const HOLD_TIME := 0.22
@@ -38,8 +45,10 @@ var _picked := {}
 var _shown := -1
 ## Morale each unit starts the battle with (the "max" in the details).
 var _full_morale := {}
-var _roster: HFlowContainer
-var _columns: Array[HFlowContainer] = []
+var _columns: Array[VBoxContainer] = []
+var _headers: Array[Label] = []
+## Room for icons in one column.
+var _room := Vector2.ZERO
 var _details: Label
 var _details_title: Label
 var _pick_type_button: Button
@@ -121,7 +130,10 @@ static func movable_units(side: BattleSide) -> Array[int]:
 	return result
 
 
-func setup(side: BattleSide) -> void:
+## `space`: the screen area the panel may cover.
+func setup(side: BattleSide, space := MAX_SIZE) -> void:
+	var panel_size := space.min(MAX_SIZE)
+	_room = Vector2(floorf((panel_size.x - DETAILS_WIDTH - AROUND.x) / COLUMN_ROWS.size()) - COLUMN_FRAME, panel_size.y - AROUND.y)
 	_side = side
 	_movable = movable_units(side)
 	for i in _movable:
@@ -136,15 +148,10 @@ func setup(side: BattleSide) -> void:
 	title.add_theme_font_size_override("font_size", 22)
 	box.add_child(title)
 	var hint := Label.new()
-	hint.text = "Giữ rồi kéo biểu tượng xuống hàng muốn đứng. Bấm để xem thông số; bấm đúp để chọn cả loại binh (Ctrl / Shift + bấm: chọn thêm). Chỉ hàng Tiền đánh cận chiến."
+	hint.text = "Kéo biểu tượng sang hàng khác. Bấm đúp: chọn cả loại (Ctrl / Shift + bấm: chọn thêm). Chỉ hàng Tiền đánh cận chiến."
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 14)
 	box.add_child(hint)
-	_roster = HFlowContainer.new()
-	_roster.add_theme_constant_override("h_separation", 3)
-	_roster.add_theme_constant_override("v_separation", 3)
-	_roster.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_child(_fixed_scroll(_roster, Vector2(0, (TILE_SIZE.y + 3) * ROSTER_LINES)))
 	var middle := HBoxContainer.new()
 	middle.add_theme_constant_override("separation", 8)
 	box.add_child(middle)
@@ -277,6 +284,52 @@ static func describe(unit: BattleSide.Unit, full_morale: float) -> Array[String]
 	return lines
 
 
+## The movable units of `row`, one array per kind of soldier in UnitData.Type order; within one the
+## higher tier first, then by unit type, the fuller squads before the others.
+func groups_in(row: int) -> Array:
+	var by_kind := {}
+	for i in _movable:
+		if _side.units[i].row == row:
+			by_kind.get_or_add(int(_side.units[i].data.unit_type), []).append(i)
+	var kinds := by_kind.keys()
+	kinds.sort()
+	var groups := []
+	for kind: int in kinds:
+		by_kind[kind].sort_custom(_stands_before)
+		groups.append(by_kind[kind])
+	return groups
+
+
+func _stands_before(a: int, b: int) -> bool:
+	var one := _side.units[a]
+	var other := _side.units[b]
+	if one.data.tier() != other.data.tier():
+		return one.data.tier() > other.data.tier()
+	if one.data.unit_id != other.data.unit_id:
+		return String(one.data.unit_id) < String(other.data.unit_id)
+	if one.alive() != other.alive():
+		return one.alive() > other.alive()
+	return a < b
+
+
+## The roomiest tile size (index in TILE_SIZES) that shows every column of `rows` whole in `room`; the
+## smallest when none does (the column scrolls).
+static func tile_step(rows: Array, room: Vector2) -> int:
+	for step in TILE_SIZES.size():
+		if rows.all(func(groups: Array) -> bool: return column_height(groups, step, room.x) <= room.y):
+			return step
+	return TILE_SIZES.size() - 1
+
+
+static func column_height(groups: Array, step: int, width: float) -> float:
+	var tile := TILE_SIZES[step]
+	var per_line := maxi(1, floori((width + TILE_GAP) / (tile.x + TILE_GAP)))
+	var height := 0.0
+	for group: Array in groups:
+		height += HEADING_HEIGHT + TILE_GAP + ceili(float(group.size()) / per_line) * (tile.y + TILE_GAP)
+	return height
+
+
 ## Nobody in Tiền: Trung steps up (Hậu stays where it is).
 func _pull_forward() -> void:
 	for i in _movable:
@@ -292,19 +345,18 @@ func _build_column(row: int) -> Control:
 	column.panel = self
 	column.row = row
 	column.theme_type_variation = &"InsetPanel"
-	column.custom_minimum_size = Vector2(TILE_SIZE.x * TILES_PER_LINE + 24, 0)
+	column.custom_minimum_size = Vector2(_room.x + COLUMN_FRAME, 0)
 	var list := VBoxContainer.new()
 	column.add_child(list)
 	var header := Label.new()
-	header.text = "Hàng " + ROW_NAMES[row]
 	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	list.add_child(header)
-	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", 3)
-	flow.add_theme_constant_override("v_separation", 3)
-	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_child(_fixed_scroll(flow, Vector2(0, (TILE_SIZE.y + 3) * COLUMN_LINES)))
-	_columns.append(flow)
+	_headers.append(header)
+	var groups := VBoxContainer.new()
+	groups.add_theme_constant_override("separation", TILE_GAP)
+	groups.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_child(_fixed_scroll(groups, Vector2(0, _room.y)))
+	_columns.append(groups)
 	return column
 
 
@@ -339,7 +391,7 @@ func _build_details() -> Control:
 		if _shown >= 0:
 			pick_type(_shown))
 	box.add_child(_pick_type_button)
-	var scroll := _fixed_scroll(box, Vector2(DETAILS_WIDTH, 32 + (TILE_SIZE.y + 3) * COLUMN_LINES))
+	var scroll := _fixed_scroll(box, Vector2(DETAILS_WIDTH, 32 + _room.y))
 	return scroll
 
 
@@ -353,31 +405,27 @@ func _reset() -> void:
 
 
 func _refresh() -> void:
-	var containers: Array[Control] = [_roster]
-	containers.append_array(_columns)
-	for container in containers:
-		for child in container.get_children():
-			container.remove_child(child)
+	var rows: Array = COLUMN_ROWS.map(groups_in)
+	var step := tile_step(rows, _room)
+	for c in _columns.size():
+		for child in _columns[c].get_children():
+			_columns[c].remove_child(child)
 			child.queue_free()
-	# Roster: one group per unit type, its ×N tile first.
-	var types: Array[StringName] = []
-	var by_type := {}
-	for i in _movable:
-		var id := _side.units[i].data.unit_id
-		if not by_type.has(id):
-			by_type[id] = []
-			types.append(id)
-		by_type[id].append(i)
-	for id in types:
-		for i: int in by_type[id]:
-			_roster.add_child(_unit_tile(i, ROW_NAMES[_side.units[i].row]))
-		var gap := Control.new()
-		gap.custom_minimum_size = Vector2(8, TILE_SIZE.y)
-		_roster.add_child(gap)
-	for c in COLUMN_ROWS.size():
-		for i in _movable:
-			if _side.units[i].row == COLUMN_ROWS[c]:
-				_columns[c].add_child(_unit_tile(i, str(_side.units[i].alive())))
+		var soldiers := 0
+		for group: Array in rows[c]:
+			var kind := Label.new()
+			kind.text = "%s · %d" % [UnitData.TYPE_NAMES[_side.units[group[0]].data.unit_type], group.size()]
+			kind.add_theme_font_size_override("font_size", HEADING_FONT)
+			kind.custom_minimum_size.y = HEADING_HEIGHT
+			_columns[c].add_child(kind)
+			var flow := HFlowContainer.new()
+			flow.add_theme_constant_override("h_separation", TILE_GAP)
+			flow.add_theme_constant_override("v_separation", TILE_GAP)
+			_columns[c].add_child(flow)
+			for i: int in group:
+				soldiers += _side.units[i].alive()
+				flow.add_child(_tile(i, step))
+		_headers[c].text = "Hàng %s" % ROW_NAMES[COLUMN_ROWS[c]] + (" · %d lính" % soldiers if soldiers > 0 else "")
 	if _shown >= 0:
 		var unit := _side.units[_shown]
 		_details_title.text = unit.data.display_name
@@ -391,30 +439,45 @@ func _refresh() -> void:
 		_pick_type_button.visible = false
 
 
-func _unit_tile(i: int, caption: String) -> Tile:
-	var tile := _tile(i, caption + Experience.SQUAD_LEVEL_MARKS[clampi(_side.units[i].level, 0, 2)])
-	tile.unit_index = i
-	if _picked.has(i):
-		tile.add_theme_color_override("font_color", PICKED_COLOR)
-		tile.modulate = Color(1.15, 1.1, 0.85)
-	elif i == _shown:
-		tile.add_theme_color_override("font_color", SHOWN_COLOR)
-	return tile
-
-
-func _tile(i: int, caption: String) -> Tile:
+func _tile(i: int, step: int) -> Tile:
+	var unit := _side.units[i]
 	var tile := Tile.new()
 	tile.panel = self
 	tile.unit_index = i
-	tile.text = caption
 	tile.set_meta(&"mouse_drags", true)
-	tile.icon = ArmyDetailWindow.unit_texture(_side.units[i].data)
+	tile.icon = ArmyDetailWindow.unit_texture(unit.data)
 	tile.expand_icon = true
 	tile.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tile.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	tile.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	tile.add_theme_constant_override("icon_max_width", ICON_SIZE)
-	tile.add_theme_font_size_override("font_size", 13)
-	tile.custom_minimum_size = TILE_SIZE
+	tile.add_theme_constant_override("icon_max_width", ICON_SIZES[step])
+	for state: StringName in [&"normal", &"hover", &"pressed"]:
+		var box := get_theme_stylebox(state, &"Button").duplicate() as StyleBox
+		box.set_content_margin_all(2)
+		tile.add_theme_stylebox_override(state, box)
+	tile.custom_minimum_size = TILE_SIZES[step]
 	tile.focus_mode = Control.FOCUS_NONE
+	# The soldiers over the picture's foot, the squad's level in the corner.
+	var number := Label.new()
+	number.text = str(unit.alive())
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	number.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	number.add_theme_font_size_override("font_size", FONT_SIZES[step])
+	number.add_theme_color_override("font_color", PICKED_COLOR if _picked.has(i) else SHOWN_COLOR if i == _shown else Color.WHITE)
+	number.add_theme_color_override("font_outline_color", Color(0.15, 0.08, 0.04))
+	number.add_theme_constant_override("outline_size", 5)
+	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	number.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	number.offset_right = -5
+	tile.add_child(number)
+	var level := clampi(unit.level, 0, 2)
+	if level > 0:
+		var marks := Label.new()
+		marks.text = Experience.SQUAD_LEVEL_MARKS[level]
+		marks.add_theme_font_size_override("font_size", 9)
+		marks.add_theme_color_override("font_color", PICKED_COLOR)
+		marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		marks.position = Vector2(4, 0)
+		tile.add_child(marks)
+	if _picked.has(i):
+		tile.modulate = Color(1.3, 1.2, 0.75)
 	return tile

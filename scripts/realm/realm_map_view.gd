@@ -640,7 +640,7 @@ func _draw_reach() -> void:
 	for id in RealmMap.neighbors(selected_force.town):
 		if realm.events.road_cut(selected_force.town, id):
 			continue
-		var enemy := realm.towns[id].owner != Realm.PLAYER
+		var enemy := not realm.is_friendly(realm.towns[id])
 		draw_circle(RealmMap.position(id), 40.0, Color(ATTACK_COLOR if enemy else MOVE_COLOR, 0.18))
 		draw_arc(RealmMap.position(id), 40.0, 0.0, TAU, 40, ATTACK_COLOR if enemy else MOVE_COLOR, 3.0)
 

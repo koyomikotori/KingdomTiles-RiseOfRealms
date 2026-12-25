@@ -159,11 +159,7 @@ static func _attack(realm: Realm, state: KingdomState, nation: Realm.Nation) -> 
 			# A submitted nation keeps what it takes (GDD §38).
 			realm.diplomacy.note_capture(nation.id, old_owner, state.turn)
 			town.owner = nation.id
-			town.max_garrison = Realm.garrison_for(town.id, state.wars.enemy_scale)
-			town.garrison = 0
-			for army: NationArmy in group:
-				if realm.armies.has(army):
-					army.town = town_id
+			RealmWar.hold(realm, state, town, group)
 			if town.is_capital() and not Realm.is_outsider(old_owner) and realm.nations[old_owner].capital() == town_id:
 				RealmWar.fall(realm, owner, nation.id)
 				news.append("Chư hầu %s chiếm kinh đô %s: %s bị diệt!" % [nation.name, town.name, owner.name])

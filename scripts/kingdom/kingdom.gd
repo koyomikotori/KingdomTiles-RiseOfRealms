@@ -2639,7 +2639,7 @@ func _play_enemy_attack() -> void:
 	if _realm_screen != null:
 		_realm_screen.close()
 	var town := state.realm.towns[entry.town]
-	var nation_name: String = state.realm.nations[group[0].nation].name
+	var nation_name := RealmWar.names_of(state.realm, group)
 	_play_big_battle(simulator, BattleRecord.DEFENDER, "%s đánh trấn %s!" % [nation_name, town.name], func(record: BattleRecord) -> void:
 		var result := state.finish_enemy_attack(record)
 		_autosave()
@@ -2649,7 +2649,7 @@ func _play_enemy_attack() -> void:
 		lines.append("Quân %s mất %d lính." % [nation_name, result.enemy_lost])
 		lines.append_array(_realm_lines(result))
 		if result.lost_town:
-			lines.append("Trấn %s về tay %s." % [town.name, nation_name])
+			lines.append("Trấn %s về tay %s." % [town.name, state.realm.nations[result.nation].name])
 			if result.retreated_to >= 0 and not state.realm.forces_at(result.retreated_to).is_empty():
 				lines.append("Đạo quân lui về %s." % state.realm.towns[result.retreated_to].name)
 		report.show_battle("Giữ vững %s!" % town.name if result.won else "Mất trấn %s!" % town.name, result.won,
