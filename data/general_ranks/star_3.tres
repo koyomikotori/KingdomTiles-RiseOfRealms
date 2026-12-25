@@ -9,4 +9,4 @@ total_min = 8
 total_max = 9
 guards = 8
 recruit_cost = Dictionary[StringName, int]({&"food": 60, &"ore": 10, &"horses": 10})
-upkeep = Dictionary[StringName, int]({&"food": 4})
+upkeep = Dictionary[StringName, int]({&"food": 3})

@@ -72,7 +72,12 @@ func test_gains_match_what_the_buildings_make() -> void:
 	check_eq(gains[0].amounts, Economy.production(state.board, state.buildings[&"farm"], state.board.get_cell(Vector2i(2, 2))),
 			"As its window says")
 	state.buildings_supplied = false
-	check(MapFx.building_gains(state).is_empty(), "Nothing while the upkeep is unpaid")
+	var unpaid := MapFx.building_gains(state)
+	check_eq(unpaid.size(), 1, "Unpaid, the farm still works (M29a)")
+	check_eq(unpaid[0].amounts, state.working_production(state.board.get_cell(Vector2i(2, 2))), "At half")
+	state.board.remove_building(Vector2i(2, 2))
+	state.board.place_building(&"lumber_mill", Vector2i(2, 2), Vector2i.ONE)
+	check(MapFx.building_gains(state).is_empty(), "The others make nothing")
 	var fx := MapFx.new(5)
 	fx.show_gains(state.board, gains)
 	_run(fx, MapFx.GAIN_TIME + 0.2)

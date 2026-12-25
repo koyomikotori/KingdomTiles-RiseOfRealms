@@ -141,10 +141,10 @@ func test_war_keeps_relation_hostile_and_armies_regrow() -> void:
 func test_clan_armies_grow_over_time() -> void:
 	var state := _state()
 	check_eq(state.wars.max_strength_at(&"north_wolves", 1), 50, "Starting strength on turn 1")
-	check_eq(state.wars.max_strength_at(&"north_wolves", 51), 68, "+0.7% of it per turn")
-	check_eq(state.wars.max_strength_at(&"north_wolves", 500), 100, "At most twice as many")
+	check_eq(state.wars.max_strength_at(&"north_wolves", 51), 63, "+0.5% of it per turn")
+	check_eq(state.wars.max_strength_at(&"north_wolves", 500), 80, "At most 60% more")
 	state.wars.end_turn(_high_rng(), 50)
-	check_eq(state.wars.fronts[&"north_wolves"].max_strength, 68, "End of turn 50: the maximum for turn 51")
+	check_eq(state.wars.fronts[&"north_wolves"].max_strength, 63, "End of turn 50: the maximum for turn 51")
 
 
 func test_clan_army_follows_its_composition() -> void:

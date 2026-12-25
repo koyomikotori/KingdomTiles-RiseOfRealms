@@ -18,6 +18,6 @@ unit_type = 0
 morale = 10
 range_attack = 0
 reload_time = 5.0
-recruit_cost = Dictionary[StringName, int]({&"food": 5, &"stone": 2, &"ore": 1})
+recruit_cost = Dictionary[StringName, int]({&"food": 15, &"stone": 6, &"ore": 1})
 upkeep = Dictionary[StringName, int]({&"food": 2})
 required_buildings = Dictionary[StringName, int]({&"barracks": 3})

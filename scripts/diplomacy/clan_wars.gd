@@ -2,7 +2,7 @@ class_name ClanWars
 extends RefCounted
 ## Wars between the AI clans on the 6×6 map (GDD §42, M19a): bordering clans that are not friends
 ## fight now and then, each side wearing the other down every turn (no battle is played), until the
-## loser is absorbed (the winner takes its squares and grows SQUARE_GROWTH stronger for each) or the
+## loser is absorbed (the winner takes its squares and may grow Wars.SQUARE_GROWTH stronger for each) or the
 ## two agree to a truce. Pure logic, owned by KingdomState (rng seed + 12).
 
 ## At most this many clan wars at once on the map; a clan fights one war at a time.
@@ -12,7 +12,8 @@ const FIRST_TURN := 10
 ## Chance per turn that a clan starts a war, by personality: PEACEFUL, AGGRESSIVE, MERCHANT, ISOLATED.
 const DECLARE_CHANCE: Array[float] = [0.005, 0.04, 0.01, 0.0]
 ## A clan only attacks a neighbor it outnumbers this many times; every step beyond raises the
-## chance (×ratio / MIN_RATIO, at most ×MAX_WEAKNESS_FACTOR).
+## chance (×ratio / MIN_RATIO, at most ×MAX_WEAKNESS_FACTOR). From Wars.HESITANT_MARGIN on it may
+## already, at Wars.HESITANT_CHANCE of the chance (M29c).
 const MIN_RATIO := 1.2
 const MAX_WEAKNESS_FACTOR := 3.0
 ## Each war turn a side loses this share of the other side's strength × a roll in DAMAGE_ROLL.
@@ -114,13 +115,13 @@ func can_attack(state: KingdomState, attacker: StringName, defender: StringName)
 	var diplomacy := state.diplomacy
 	if attacker == defender or diplomacy.clans[attacker].is_gone() or diplomacy.clans[defender].is_gone():
 		return false
-	if at_war_any(attacker) or at_war_any(defender) or truces.has(key(attacker, defender)):
+	if state.wars.fronts[attacker].rest_turns > 0 or at_war_any(attacker) or at_war_any(defender) or truces.has(key(attacker, defender)):
 		return false
 	if diplomacy.clans[attacker].data.friends.has(defender) or diplomacy.clans[defender].data.friends.has(attacker):
 		return false
 	if diplomacy.clan_distance(attacker, defender) != 1:
 		return false
-	return state.wars.fronts[attacker].strength >= state.wars.fronts[defender].strength * MIN_RATIO
+	return state.wars.fronts[attacker].strength >= state.wars.fronts[defender].strength * Wars.HESITANT_MARGIN
 
 
 ## Chance this turn that `attacker` starts a war on `defender` (0 when it cannot).
@@ -129,6 +130,8 @@ func declare_chance(state: KingdomState, attacker: StringName, defender: StringN
 		return 0.0
 	var base: float = DECLARE_CHANCE[state.diplomacy.clans[attacker].data.personality]
 	var ratio := float(state.wars.fronts[attacker].strength) / maxf(1.0, state.wars.fronts[defender].strength)
+	if ratio < MIN_RATIO:
+		return base * Wars.HESITANT_CHANCE
 	return base * clampf(ratio / MIN_RATIO, 1.0, MAX_WEAKNESS_FACTOR)
 
 
@@ -200,8 +203,8 @@ func _loser(state: KingdomState, war: ClanWar) -> StringName:
 	return war.attacker if attacker_share < defender_share else war.defender
 
 
-## `winner` absorbs `loser`: every square of the loser becomes the winner's, the winner's strength
-## grows SQUARE_GROWTH per square (current and maximum), the loser is gone with its officers, and
+## `winner` absorbs `loser`: every square of the loser becomes the winner's, whose maximum
+## strength grows with them (its soldiers follow by regrowing) and who rests Wars.REST_TURNS, the loser is gone with its officers, and
 ## every treaty or war the kingdom had with it ends. Returns the number of squares taken.
 func absorb(state: KingdomState, winner: StringName, loser: StringName, turn: int) -> int:
 	var diplomacy := state.diplomacy
@@ -219,7 +222,7 @@ func absorb(state: KingdomState, winner: StringName, loser: StringName, turn: in
 	front.strength = 0
 	var gainer := state.wars.fronts[winner]
 	gainer.max_strength = state.wars.max_strength_at(winner, turn + 1)
-	gainer.strength = mini(gainer.max_strength, roundi(gainer.strength * pow(Wars.SQUARE_GROWTH, taken.size())))
+	gainer.rest_turns = Wars.REST_TURNS[state.wars.difficulty]
 	for war in wars.duplicate():
 		if war.has(loser):
 			wars.erase(war)
@@ -321,7 +324,7 @@ func _feud_wars(state: KingdomState, report: Dictionary) -> void:
 			return
 		if feud_drop(state, hater, ally) == 0 or at_war_any(hater) or at_war_any(ally) or truces.has(key(hater, ally)):
 			continue
-		if state.wars.fronts[hater].truce_turns > 0 \
+		if state.wars.fronts[hater].truce_turns > 0 or state.wars.fronts[hater].rest_turns > 0 \
 				or state.wars.fronts[hater].strength < state.wars.fronts[ally].strength * FEUD_MIN_RATIO:
 			continue
 		start_war(hater, ally).feud = true

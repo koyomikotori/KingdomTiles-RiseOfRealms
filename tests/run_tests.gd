@@ -100,6 +100,8 @@ const TEST_FILES := [
 	"res://tests/test_m27g_day.gd",
 	"res://tests/test_m27g_play.gd",
 	"res://tests/test_m27g_festivals.gd",
+	"res://tests/test_m29a_recovery.gd",
+	"res://tests/test_m29c_balance.gd",
 ]
 
 
@@ -123,6 +125,13 @@ func _initialize() -> void:
 	# TEST_ONLY=<part of a file name> runs just the matching files.
 	var only := OS.get_environment("TEST_ONLY")
 	var part := OS.get_environment("TEST_PART").split("/")
+	# A test file missing from the list must not go unnoticed.
+	for file in DirAccess.get_files_at("res://tests"):
+		if file.begins_with("test_") and file.ends_with(".gd") and file != "test_suite.gd" \
+				and not TEST_FILES.has("res://tests/" + file):
+			total += 1
+			failed += 1
+			print("  FAIL  %s is not in TEST_FILES" % file)
 	for index in TEST_FILES.size():
 		var path: String = TEST_FILES[index]
 		if only != "" and not path.contains(only):

@@ -165,13 +165,11 @@ static func castle_origin(board: BoardData) -> Vector2i:
 ## What every building makes this turn, as its own window tells it: [{"origin", "amounts"}].
 static func building_gains(state: KingdomState) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if not state.buildings_supplied:
-		return result
 	for cell in state.board.get_all_cells():
 		if not cell.has_building() or cell.coord != cell.building_origin or cell.is_idle() \
 				or not state.buildings.has(cell.building_id):
 			continue
-		var amounts := Economy.production(state.board, state.buildings[cell.building_id], cell)
+		var amounts := state.working_production(cell)
 		for resource_id: StringName in amounts.keys():
 			amounts[resource_id] = roundi(amounts[resource_id] * state.work_share(cell))
 			if amounts[resource_id] <= 0:

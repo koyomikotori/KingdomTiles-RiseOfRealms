@@ -21,6 +21,8 @@ static var shown_color := PLAYER_COLOR
 ## The Sở cảnh sát, removed with the agents (M18f-a balance): older saves get it demolished and
 ## everything it cost back (_remove_police, from its old cost POLICE_COST).
 const POLICE_ID: StringName = &"police"
+## What each level from 3 on cost it besides (BuildingData.UPGRADE_EXTRA of the time).
+const POLICE_EXTRA: Dictionary[StringName, int] = {&"ore": 2, &"hardwood": 2}
 const POLICE_COST: Dictionary[StringName, int] = {&"wood": 12, &"stone": 12, &"ore": 4}
 ## Squads the castle holds at level 1 without any barracks (each castle level adds its
 ## CastleLevelData.squad_capacity: 3 → 8 at level 6, GDD §8 M14d).
@@ -85,6 +87,11 @@ var black_market := BlackMarket.new()
 var morale_effects := MoraleEffects.new()
 ## Timed changes to the raid chance left by the bandit leader's challenge (M16e).
 var raid_pressure := RaidPressure.new()
+## M29a (GDD §55): turns left in which neither bandits nor clans attack, after a lost home battle
+## left at most LULL_ARMY_SHARE of the soldiers (Difficulty.LULL_TURNS). The player's own attack
+## on a clan ends it. Saved.
+var lull := 0
+const LULL_ARMY_SHARE := 0.25
 ## Picked when the game starts (GDD §15 M14h): Difficulty.Level, the kingdom's name and color.
 var difficulty: int = Difficulty.Level.NORMAL
 var kingdom_name := DEFAULT_KINGDOM_NAME
@@ -160,8 +167,9 @@ const RESERVE_PER_CASTLE_LEVEL := 20
 const RESERVE_PER_BARRACKS_LEVEL := 10
 const RESERVE_TRAIN_BASE := 4
 const RESERVE_TRAIN_PER_LEVEL := 2
-const RESERVE_PER_FOOD := 10
 const STARTING_RESERVE := 20
+## Share of their food the food buildings still make while building upkeep is unpaid (M29a).
+const UNPAID_FOOD_SHARE := 0.5
 ## Matching land and leftover pieces pay resources (LandMatch, GDD §49b); tests that are about
 ## something else turn this off (run_tests.gd).
 static var land_rewards_on := true
@@ -517,6 +525,7 @@ func setup_new_game(settings: Dictionary) -> void:
 		layout_rng.seed = rng.seed + 10
 		clan_layout = ClanLayout.roll(ClanData.load_all(), layout_rng)
 		ClanLayout.apply(diplomacy, clan_layout)
+	wars.difficulty = difficulty
 	wars.set_enemy_scale(Difficulty.enemy_scale(difficulty), turn)
 	_apply_origin()
 
@@ -531,7 +540,7 @@ func to_save() -> Dictionary:
 			"events": events.to_save(), "generals": generals.to_save(), "advisors": advisors.to_save(),
 			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "prison": prison.to_save(), "clan_leaders": clan_leaders.to_save(), "hostages": hostages.to_save(), "clan_wars": clan_wars.to_save(), "finds": finds.to_save(), "unlocks": unlocks.to_save(),
 			"difficulty": difficulty, "kingdom_name": kingdom_name, "player_color": player_color.to_html(false), "ruler": ruler.to_save(), "counselor": counselor,
-			"tutorial": tutorial.to_save(), "clan_layout": clan_layout, "scrolls": scrolls, "black_market": black_market.to_save(), "morale_effects": morale_effects.to_save(), "raid_pressure": raid_pressure.to_save(), "uprising": uprising.to_save(), "realm": realm.to_save(self), "expedition": expedition.to_save(self) if expedition != null else {}}
+			"tutorial": tutorial.to_save(), "clan_layout": clan_layout, "scrolls": scrolls, "black_market": black_market.to_save(), "morale_effects": morale_effects.to_save(), "raid_pressure": raid_pressure.to_save(), "lull": lull, "uprising": uprising.to_save(), "realm": realm.to_save(self), "expedition": expedition.to_save(self) if expedition != null else {}}
 
 
 ## Restores everything but the board from to_save() data. Random rolls are not saved: they come
@@ -551,6 +560,7 @@ func load_save(data: Dictionary) -> void:
 	# Saves from before M16i: Linh Nhi leads.
 	counselor = Counselor.valid(StringName(data.get("counselor", Counselor.LINH_NHI)))
 	tutorial.load_save(data.get("tutorial", {}))
+	wars.difficulty = difficulty
 	wars.enemy_scale = Difficulty.enemy_scale(difficulty)
 	# Saves from before M11c have no castle level.
 	castle_level = clampi(int(data.get("castle_level", 1)), 1, castle_levels.size())
@@ -605,6 +615,7 @@ func load_save(data: Dictionary) -> void:
 	# Saves from before M16e have no morale effects.
 	morale_effects.load_save(data.get("morale_effects", []))
 	raid_pressure.load_save(data.get("raid_pressure", []))
+	lull = int(data.get("lull", 0))
 	# Saves from before M14i have no uprising.
 	uprising.load_save(data.get("uprising", {}), board)
 	if finds_on:
@@ -640,8 +651,8 @@ func _remove_police() -> Dictionary[StringName, int]:
 			for resource_id in POLICE_COST:
 				refund[resource_id] = refund.get(resource_id, 0) + POLICE_COST[resource_id] * level
 			if level >= 3:
-				for resource_id in BuildingData.UPGRADE_EXTRA:
-					refund[resource_id] = refund.get(resource_id, 0) + BuildingData.UPGRADE_EXTRA[resource_id] * (level - 2)
+				for resource_id in POLICE_EXTRA:
+					refund[resource_id] = refund.get(resource_id, 0) + POLICE_EXTRA[resource_id] * (level - 2)
 		board.remove_building(cell.coord)
 	if not refund.is_empty():
 		stockpile.add(refund)
@@ -1199,9 +1210,9 @@ func worn_loss() -> Dictionary[StringName, int]:
 ## The food a disaster over our home land takes (M27e).
 func disaster_loss() -> Dictionary[StringName, int]:
 	var share := realm.events.home_food_loss()
-	if share <= 0.0 or not buildings_supplied:
+	if share <= 0.0:
 		return {}
-	var food: Dictionary[StringName, int] = {&"food": Economy.buildings_yield(board, buildings).get(&"food", 0)}
+	var food: Dictionary[StringName, int] = {&"food": working_yield().get(&"food", 0)}
 	return Policies.share_of(food, share)
 
 
@@ -1290,8 +1301,7 @@ func replenish_fraction() -> float:
 ## Nội chính advisor's share of both (advisor_yield_bonus).
 func get_turn_yield() -> Dictionary[StringName, int]:
 	var total := Economy.board_yield(board, terrains)
-	if buildings_supplied:
-		Economy.add_into(total, Economy.buildings_yield(board, buildings))
+	Economy.add_into(total, working_yield())
 	Economy.add_into(total, worn_loss(), -1)
 	Economy.add_into(total, disaster_loss(), -1)
 	Economy.add_into(total, advisor_yield_bonus())
@@ -1301,6 +1311,30 @@ func get_turn_yield() -> Dictionary[StringName, int]:
 		Economy.add_into(total, bonus_yield(source))
 	Economy.add_into(total, realm.total_yield())
 	Economy.add_into(total, realm.tribute())
+	# Heavy taxes, unhappy people, worn buildings and a disaster together can take more than is made.
+	for resource_id in total:
+		total[resource_id] = maxi(0, total[resource_id])
+	return total
+
+
+## What this production building makes this turn. While building upkeep is unpaid only the food
+## buildings work, at UNPAID_FOOD_SHARE (M29a): a kingdom without food can climb out.
+func working_production(cell: CellData) -> Dictionary[StringName, int]:
+	var building := buildings[cell.building_id]
+	var made := Economy.production(board, building, cell)
+	if buildings_supplied:
+		return made
+	if building.field_resource != &"food":
+		return {}
+	return {&"food": roundi(made.get(&"food", 0) * UNPAID_FOOD_SHARE)}
+
+
+func working_yield() -> Dictionary[StringName, int]:
+	var total: Dictionary[StringName, int] = {}
+	for cell in board.get_all_cells():
+		if cell.has_building() and cell.coord == cell.building_origin and buildings.has(cell.building_id) \
+				and not cell.is_idle():
+			Economy.add_into(total, working_production(cell))
 	return total
 
 
@@ -1405,7 +1439,6 @@ func get_army_upkeep() -> Dictionary[StringName, int]:
 	for source in BONUS_SOURCES:
 		Economy.add_into(total, bonus_army_food(source))
 	Economy.add_into(total, advisors.get_upkeep())
-	Economy.add_into(total, reserve_upkeep())
 	return total
 
 
@@ -1589,14 +1622,6 @@ func _barracks_levels() -> Array[int]:
 	return levels
 
 
-## 1 food a RESERVE_PER_FOOD reserve soldiers (rounded up).
-func reserve_upkeep() -> Dictionary[StringName, int]:
-	var food := ceili(reserve / float(RESERVE_PER_FOOD)) if reserve_on else 0
-	if food <= 0:
-		return {}
-	return {&"food": food}
-
-
 ## Takes up to `wanted` soldiers from the reserve (all of them with the reserve off and no
 ## population: the old free replenishment). Returns how many came.
 func draw_reserve(wanted: int) -> int:
@@ -1632,12 +1657,13 @@ func _refill_from_reserve() -> Dictionary[StringName, int]:
 	return added
 
 
-## The barracks train people into the reserve up to its cap. Returns how many joined.
+## The barracks train people into the reserve up to its cap, but leave KEEP_SHARE of the homes
+## full (M29a). Returns how many joined.
 func _train_reserve() -> int:
 	var wanted := mini(reserve_training(), reserve_cap() - reserve)
 	if wanted <= 0:
 		return 0
-	var joined := population.draft(wanted)
+	var joined := population.draft(wanted, population.kept(self))
 	reserve += joined
 	return joined
 
@@ -1764,18 +1790,17 @@ func get_income_breakdown() -> Dictionary[StringName, Array]:
 	for resource_id in tribute:
 		add.call(resource_id, {"source": &"vassals", "id": &"", "amount": tribute[resource_id],
 				"count": realm.vassals().size()})
-	# Production buildings, per building type (paused while their upkeep is unpaid).
-	if buildings_supplied:
-		var produced := {}  # building_id -> amounts
-		for cell in board.get_all_cells():
-			if cell.has_building() and cell.coord == cell.building_origin and buildings.has(cell.building_id) \
-					and not cell.is_idle():
-				var amounts: Dictionary[StringName, int] = produced.get_or_add(cell.building_id, {} as Dictionary[StringName, int])
-				Economy.add_into(amounts, Economy.production(board, buildings[cell.building_id], cell))
-		for building_id in produced:
-			for resource_id in produced[building_id]:
-				add.call(resource_id, {"source": &"production", "id": building_id,
-						"amount": produced[building_id][resource_id], "count": board.count_buildings(building_id)})
+	# Production buildings, per building type (only food while their upkeep is unpaid).
+	var produced := {}  # building_id -> amounts
+	for cell in board.get_all_cells():
+		if cell.has_building() and cell.coord == cell.building_origin and buildings.has(cell.building_id) \
+				and not cell.is_idle():
+			var amounts: Dictionary[StringName, int] = produced.get_or_add(cell.building_id, {} as Dictionary[StringName, int])
+			Economy.add_into(amounts, working_production(cell))
+	for building_id in produced:
+		for resource_id in produced[building_id]:
+			add.call(resource_id, {"source": &"production", "id": building_id,
+					"amount": produced[building_id][resource_id], "count": board.count_buildings(building_id)})
 	var washed := disaster_loss()
 	for resource_id in washed:
 		add.call(resource_id, {"source": &"disaster", "id": &"", "amount": -washed[resource_id], "count": 1})
@@ -1853,10 +1878,6 @@ func end_turn() -> Dictionary:
 	if not leftovers.is_empty():
 		stockpile.add(leftovers)
 	var deserted: Dictionary[StringName, int] = {}  # unit_id -> soldiers
-	if reserve > 0 and not stockpile.can_afford(get_army_upkeep()):
-		# Unpaid food sends the reserve home before any squad leaves (GDD §50b).
-		population.come_home(reserve)
-		reserve = 0
 	while army.count_squads() > 0 and not stockpile.can_afford(get_army_upkeep()):
 		var squad: Army.Squad = army.squads.back()
 		deserted[squad.unit_id] = deserted.get(squad.unit_id, 0) + squad.soldiers
@@ -1953,9 +1974,9 @@ func end_turn() -> Dictionary:
 	report["victory"] = victory.end_turn(self)
 	report["castle_in_danger"] = victory.castle_in_danger(self)
 	# An event may have warned of this invasion (M16e); otherwise the clans roll as usual.
-	var invader := events.take_forced_invasion(wars)
+	var invader := events.take_forced_invasion(wars) if lull == 0 else &""
 	var forced := invader != &""
-	if invader == &"":
+	if invader == &"" and lull == 0:
 		invader = wars.pick_invader(rng)
 	var invasion: BattleSimulator = null
 	# The nations' attacks on our towns (M18f-b1) are the turn's battles, fought in the turn start.
@@ -1965,7 +1986,7 @@ func end_turn() -> Dictionary:
 		# M20a: a clan only comes when it can win (an invasion an event warned of comes anyway),
 		# early in the game with fewer soldiers.
 		var early := Wars.is_early(turn, difficulty)
-		var dares := Wars.dares_invade(invaders, defenders, early)
+		var dares := Wars.dares_invade(invaders, defenders, early, rng)
 		var size := Wars.early_invasion_size(wars.invasion_size(invader), defenders.power(), early,
 				func(soldiers: int) -> float: return _invaders(invader, soldiers).power())
 		if size != wars.invasion_size(invader):
@@ -1980,6 +2001,8 @@ func end_turn() -> Dictionary:
 		pass
 	elif invasion != null:
 		report["pending_invasion"] = {"clan_id": invader, "simulator": invasion}
+	elif lull > 0:
+		pass
 	elif raid != null and (events.raid_forced or rng.randf() < RaidSystem.get_raid_chance(self, raid)):
 		events.raid_forced = false
 		var bandits := RaidSystem.create_bandit_side(raid, enemy_units, turn, rng, wars.enemy_scale * (1.0 - building_effect(&"raid_size")))
@@ -1988,6 +2011,7 @@ func end_turn() -> Dictionary:
 		morale_effects.apply(defenders, bandits, ClanOfficers.BANDITS)
 		var raided := field_rng.randi_range(ClanData.Direction.NORTH, ClanData.Direction.WEST)
 		report["pending_raid"] = place_battle(BattleSimulator.new(bandits, defenders, rng.randi()), home_terrain(raided))
+	lull = maxi(0, lull - 1)
 	# Rolled last so the invasion and raid rolls above stay as they were.
 	var no_events: Array[Dictionary] = []
 	report["events"] = events.roll(self, rng) if not victory.lost else no_events
@@ -2358,7 +2382,9 @@ func create_kingdom_side(enemy_clan: StringName, defending: bool = true, party: 
 ## Applies a finished raid battle (see end_turn) to the kingdom. Returns RaidSystem.apply_outcome's
 ## report plus "allies" / "helpers" (Alliances.apply_battle) and "general" (Generals.after_battle).
 func finish_raid(record: BattleRecord) -> Dictionary:
+	var before := army.count_soldiers()
 	var result := RaidSystem.apply_outcome(self, raid, record)
+	result["lull"] = _start_lull(before) if not result.won else 0
 	record_battle(record, BattleRecord.DEFENDER)
 	morale_effects.after_battle(ClanOfficers.BANDITS)
 	result["enemy_officers"] = clan_officers.after_battle(record, BattleRecord.ATTACKER, ClanOfficers.BANDITS, prison, turn)
@@ -2371,6 +2397,17 @@ func finish_raid(record: BattleRecord) -> Dictionary:
 	result.merge(alliances.apply_battle(record, BattleRecord.DEFENDER))
 	result["item"] = equipment.roll_loot(false, stockpile) if result.won else {}
 	return result
+
+
+## After a lost home battle: the enemies stay away for a while when hardly anyone of the `before`
+## soldiers is left (M29a). Returns the turns, 0 when enough of the army survived.
+func _start_lull(before: int) -> int:
+	if army.count_soldiers() > before * LULL_ARMY_SHARE:
+		return 0
+	lull = Difficulty.lull_turns(difficulty)
+	events.raid_forced = false
+	events.invasion_forced = &""
+	return lull
 
 
 ## The Học quán: every general and advisor learns each turn (GDD §8 M14e).
@@ -2396,7 +2433,7 @@ func _replenish() -> Dictionary[StringName, int]:
 		if squad.away:
 			continue
 		var full := units[squad.unit_id].squad_size
-		var gain := population.draft(mini(ceili(full * replenish_fraction()), full - squad.soldiers))
+		var gain := population.draft(mini(ceili(full * replenish_fraction()), full - squad.soldiers), population.kept(self))
 		if gain > 0:
 			army.add_soldiers(squad, gain)
 			added[squad.unit_id] = added.get(squad.unit_id, 0) + gain
@@ -2452,7 +2489,9 @@ func finish_invasion(clan_id: StringName, record: BattleRecord) -> Dictionary:
 	var castle_fallen := not won and board.count_land_outside_castle() == 0
 	if castle_fallen:
 		victory.lost = true
+	var before := army.count_soldiers()
 	var result := BattleOutcome.apply_to_army(army, record, BattleRecord.DEFENDER, false, building_effect(&"retreat_keep"))
+	result["lull"] = _start_lull(before) if not won and not castle_fallen else 0
 	result.merge(alliances.apply_battle(record, BattleRecord.DEFENDER))
 	var enemy_lost := BattleOutcome.soldiers_lost(record, BattleRecord.ATTACKER)
 	wars.lose_soldiers(clan_id, enemy_lost)
@@ -2481,6 +2520,7 @@ func finish_invasion(clan_id: StringName, record: BattleRecord) -> Dictionary:
 func start_attack(clan_id: StringName, party: Array = []) -> BattleSimulator:
 	if wars.check_attack(clan_id, army.count_squads() > 0 if party.is_empty() else party_ready(party)) != Wars.AttackResult.OK:
 		return null
+	lull = 0
 	wars.mark_attacked(clan_id)
 	attack_party = party.duplicate()
 	for general in party_generals(party):

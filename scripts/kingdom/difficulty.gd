@@ -9,6 +9,8 @@ enum Level { EASY, NORMAL, HARD, LEGENDARY }
 const NAMES: Array[String] = ["Dễ", "Bình thường", "Khó", "Huyền thoại"]
 ## Soldiers in each enemy unit (and in each clan's army) against the standard squad size.
 const ENEMY_SCALE: Array[float] = [0.75, 1.0, 1.5, 2.0]
+## Turns without raids and invasions after a home battle that cost nearly the whole army (M29a).
+const LULL_TURNS: Array[int] = [8, 6, 4, 2]
 const DESCRIPTIONS: Array[String] = [
 	"Quân địch mỗi đơn vị chỉ bằng 75% đơn vị tiêu chuẩn của bạn. 40 lượt đầu gia tộc xâm lược nhẹ tay.",
 	"Quân địch mỗi đơn vị bằng 100% đơn vị tiêu chuẩn của bạn. 30 lượt đầu gia tộc xâm lược nhẹ tay.",
@@ -30,3 +32,7 @@ static func extra_stars(level: int, tier: int) -> int:
 ## Winning on this level opens Legendary for later games.
 static func unlocks_legendary(level: int) -> bool:
 	return level >= Level.NORMAL
+
+
+static func lull_turns(level: int) -> int:
+	return LULL_TURNS[clampi(level, 0, LULL_TURNS.size() - 1)]

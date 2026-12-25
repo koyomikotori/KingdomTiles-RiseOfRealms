@@ -259,13 +259,13 @@ func test_replenishing_takes_people() -> void:
 	state.board.place_building(&"barracks", CORNER, Vector2i.ONE)
 	for i in 3:
 		state.army.add_squad(&"swordsman", 10)
-	state.population.people = 2
+	state.population.people = state.population.kept(state) + 2
 	var gained := 0
 	for amount: int in state._replenish().values():
 		gained += amount
 	KingdomState.population_on = false
-	check_eq(gained, 2, "Only as many as there are people")
-	check_eq(state.population.people, 0, "All of them joined")
+	check_eq(gained, 2, "Only as many as can be spared")
+	check_eq(state.population.people, state.population.kept(state), "The rest stay home (M29a)")
 
 
 func test_wars() -> void:

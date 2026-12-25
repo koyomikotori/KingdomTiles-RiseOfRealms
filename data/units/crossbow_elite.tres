@@ -19,6 +19,6 @@ morale = 9
 range_attack = 11
 reload_time = 7.0
 armor_pierce = 0.5
-recruit_cost = Dictionary[StringName, int]({&"food": 6, &"wood": 4, &"hardwood": 3})
+recruit_cost = Dictionary[StringName, int]({&"food": 18, &"wood": 12, &"hardwood": 3})
 upkeep = Dictionary[StringName, int]({&"food": 3})
 required_buildings = Dictionary[StringName, int]({&"archery_range": 3, &"barracks": 6})

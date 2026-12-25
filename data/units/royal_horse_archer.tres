@@ -20,6 +20,6 @@ range_attack = 9
 reload_time = 3.5
 is_cavalry = true
 charge_after_volleys = 3
-recruit_cost = Dictionary[StringName, int]({&"food": 7, &"horses": 5, &"hardwood": 2, &"ore": 2})
+recruit_cost = Dictionary[StringName, int]({&"food": 21, &"horses": 5, &"hardwood": 2, &"ore": 2})
 upkeep = Dictionary[StringName, int]({&"food": 3})
 required_buildings = Dictionary[StringName, int]({&"archery_range": 3, &"war_stable": 3, &"barracks": 6})

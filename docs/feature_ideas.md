@@ -262,7 +262,7 @@ Chi tiết ở GDD §53.
 | M27d | Hội đồng chư hầu ở Thiên hạ, có chư hầu sớm | đã merge (PR #104) |
 | M27e | Sự kiện thiên hạ lớn (GDD §53e): a thiên tai, tranh ngôi, tỉ võ; b Man tộc, ngọc tỉ | đã làm |
 | M27f | Bộ trang bị (GDD §53f) | đã làm |
-| M27g | Ngày đêm (GDD §53g) + lễ hội | ngày đêm đã merge; lễ hội (GDD §53h) đã làm, chờ chơi thử |
+| M27g | Ngày đêm (GDD §53g) + lễ hội | đã merge (PR #109, #110) |
 
 ## Đợt 12 (23/12/2026): Công trình có đất diễn
 
@@ -273,3 +273,13 @@ Chi tiết ở GDD §54. Làm trước M27e.
 | M28a | Duy trì tốn gỗ, đá từ cấp 3; lò rèn 3 cột và ghép 3 món; kỳ quan kén đất, xây được hai | đã làm (GDD §54a–c) |
 | M28b | Việc để giao (Y quán, Chùa, Học quán, Quan phủ); hướng từ cấp 3 (Chợ, Kho lương, Trạm lính canh, Doanh trại); viền nhấp nháy báo công trình rảnh | đã làm (GDD §54d) |
 | M28c | Cutscene sân khấu nhỏ: khánh thành kỳ quan, hội đồng chư hầu và phong vua, thành chính lên cấp | xong (GDD §54e) |
+
+## Đợt 13 (25/12/2026): Cân bằng
+
+Từ kết quả bot chơi nhiều ván. Chi tiết ở GDD §55.
+
+| Milestone | Nội dung | Ghi chú |
+|---|---|---|
+| M29a | Gượng dậy sau thua trận: chừa dân, nhà trống hồi nhanh, địch tạm ngưng, nông trại chạy một nửa khi thiếu lương, tướng ăn ít hơn | đã làm, chờ chơi thử |
+| M29b | Giữa ván: liên minh khả thi khi đất rộng, mảnh đất khi bản đồ đầy | chưa bàn chi tiết |
+| M29c | Gia tộc lớn chậm hơn và nghỉ sau thôn tính, tài nguyên cơ bản có chỗ tiêu, quặng bớt bị rút | đã làm, chờ chơi thử |

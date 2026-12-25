@@ -19,6 +19,6 @@ morale = 11
 range_attack = 14
 reload_time = 5.0
 melee_after_volley = true
-recruit_cost = Dictionary[StringName, int]({&"food": 6, &"hardwood": 2, &"ore": 4})
+recruit_cost = Dictionary[StringName, int]({&"food": 18, &"hardwood": 2, &"ore": 4})
 upkeep = Dictionary[StringName, int]({&"food": 3})
 required_buildings = Dictionary[StringName, int]({&"military_academy": 3, &"barracks": 6, &"martial_hall": 3})
