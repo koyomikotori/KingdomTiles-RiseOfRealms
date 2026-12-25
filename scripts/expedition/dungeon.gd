@@ -43,10 +43,14 @@ static func floor_loot(index: int, castle_level: int) -> Dictionary[StringName, 
 	return loot
 
 
+func _roll_field(_state: KingdomState) -> Array[int]:
+	return [BattleField.Terrain.PLAIN, BattleField.Weather.SUNNY]
+
+
 ## Fights the next floor. The report has run_stage's keys plus "dungeon" and "loot" (all so far).
 func run_floor(state: KingdomState, random: RandomNumberGenerator, accept: bool = false) -> Dictionary:
 	var battles: Array[BattleRecord] = []
-	var duel := _face_challenger(state, random, accept, battles, BattleField.Terrain.PLAIN, BattleField.Weather.SUNNY)
+	var duel := _face_challenger(state, random, accept, battles)
 	if duel.get("index", -1) >= 0:
 		Generals.record_battle(general, battles[0], BattleRecord.ATTACKER)
 	var waves := 0

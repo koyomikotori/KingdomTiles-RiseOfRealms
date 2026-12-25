@@ -15,7 +15,7 @@ const NAME_SIZE := 46
 const GENERAL_SIZE := 22
 const GOLD := Color(1.0, 0.85, 0.35)
 
-## Waiting and current: {"side": BattleSide, "left": bool}.
+## Waiting and current: {"side": BattleSide, "left": bool, "title": String}.
 var _queue: Array[Dictionary] = []
 var _age := 0.0
 var _portrait: PortraitView
@@ -34,7 +34,12 @@ func _init() -> void:
 func show_skill(side: BattleSide, left: bool) -> void:
 	if side.general_officer == null or side.skill == &"":
 		return
-	_queue.append({"side": side, "left": left})
+	show_words(side, left, GeneralSkill.skill_name(side.skill))
+
+
+## The same band with any words: a duel's weapon art (M30e).
+func show_words(side: BattleSide, left: bool, title: String) -> void:
+	_queue.append({"side": side, "left": left, "title": title})
 	if _queue.size() == 1:
 		_begin()
 
@@ -107,7 +112,7 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(shift - SLANT + lean, top + inset), Vector2(shift + size.x + SLANT + lean, top + inset),
 				Vector2(shift + size.x + SLANT - lean, bottom - inset), Vector2(shift - SLANT - lean, bottom - inset)]), band[1])
 	var font := get_theme_default_font()
-	var title := GeneralSkill.skill_name(side.skill)
+	var title: String = _queue[0].title
 	for line: Array in [[title, NAME_SIZE, GOLD, 12.0], [side.general_name, GENERAL_SIZE, Color.WHITE, 48.0]]:
 		var width := font.get_string_size(line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, line[1]).x
 		var x := size.x * 0.5 - 80.0 if left else size.x * 0.5 + 80.0 - width

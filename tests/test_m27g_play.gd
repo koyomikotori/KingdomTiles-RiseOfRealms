@@ -122,7 +122,7 @@ func test_a_beaten_challenger_leaves_their_best_piece() -> void:
 		var gear := trip.challenger.items.values()
 		armed += int(not gear.is_empty())
 		var battles: Array[BattleRecord] = []
-		var duel := trip._face_challenger(state, state.rng, true, battles, 0, 0)
+		var duel := trip._face_challenger(state, state.rng, true, battles)
 		if duel.won:
 			won += 1
 			check_eq(trip.items.size(), mini(1, gear.size()), "One piece, if they wore any")
@@ -255,12 +255,3 @@ func test_the_rulers_decrees_reach_the_screen() -> void:
 		fanfare._process(0.05)
 	check(not fanfare.is_playing() and fanfare._scroll == null, "And gone again")
 	fanfare.free()
-
-
-func test_a_duel_names_its_winner() -> void:
-	var loser := BattleSide.new("a")
-	var winner := BattleSide.new("b")
-	winner.general_name = "Lê Đạt"
-	var record := BattleRecord.new(loser, winner)
-	record.winner = 1
-	check_eq(ExpeditionView.duel_word(record), "LÊ ĐẠT THẮNG", "In capitals")

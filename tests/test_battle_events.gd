@@ -62,6 +62,13 @@ func _can(state: KingdomState, event_id: StringName) -> bool:
 ## Runs the pending event battle with `winner` forced, and returns EventBattles.finish's result.
 func _fight(state: KingdomState, winner: int) -> Dictionary:
 	var battle := state.events.pending_battle
+	if EventBattles.is_duel(battle):
+		var duel := EventBattles.start_duel(state, battle, _rng())
+		check(duel != null, "%s can be fought" % battle.kind)
+		duel.finish()
+		var fought := duel.to_record()
+		fought.winner = winner
+		return EventBattles.finish(state, battle, fought)
 	var simulator := EventBattles.start(state, battle, _rng())
 	check(simulator != null, "%s can be fought" % battle.kind)
 	while not simulator.finished:
@@ -164,12 +171,12 @@ func test_duel_sides_are_two_generals() -> void:
 	_commander(state)
 	var result := _resolve(state, &"enemy_duel", 0, CLAN)
 	check_eq(result.get("battle"), EventBattles.DUEL, "A duel follows")
-	var simulator := EventBattles.start(state, state.events.pending_battle, _rng())
-	for side in simulator.record.sides:
+	var duel := EventBattles.start_duel(state, state.events.pending_battle, _rng())
+	for side in duel.sides:
 		check_eq(side.units.size(), 1, "One fighter")
 		check_eq(side.units[0].start_soldiers, Generals.DUEL_SOLDIERS, "The general and their guard as one pool")
 		check(side.units[0].is_general_guard, "The general")
-	BattleSimulator.simulate(simulator.record.sides[0], simulator.record.sides[1], 3)
+	check_eq(duel.record_side, BattleRecord.DEFENDER, "The kingdom defends at its gate")
 
 
 func test_duel_won_kills_the_rival() -> void:
@@ -472,8 +479,8 @@ func test_bandit_challenge_with_a_picked_general_won() -> void:
 	var result := state.events.resolve(state, _rng(), 0, picked)
 	check_eq(result.get("battle"), EventBattles.BANDIT_DUEL, "A duel follows")
 	check(state.events.pending_battle.general == picked, "The picked general, not the commander")
-	var simulator := EventBattles.start(state, state.events.pending_battle, _rng())
-	check_eq(simulator.record.sides[BattleRecord.DEFENDER].general_name, picked.name, "The picked general fights")
+	var duel := EventBattles.start_duel(state, state.events.pending_battle, _rng())
+	check_eq(duel.sides[Duel.OURS].general_name, picked.name, "The picked general fights")
 	var fight := _fight(state, BattleRecord.DEFENDER)
 	check(fight.won, "Won")
 	check(state.clan_officers.bandit_leader(state.turn) == null, "The leader is dead")

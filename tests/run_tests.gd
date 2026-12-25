@@ -69,6 +69,7 @@ const TEST_FILES := [
 	"res://tests/test_m21b_field.gd",
 	"res://tests/test_m21c_edicts.gd",
 	"res://tests/test_m21d_policies.gd",
+	"res://tests/test_m30e_duels.gd",
 	"res://tests/test_m21e_research.gd",
 	"res://tests/test_m21f_loyalty.gd",
 	"res://tests/test_m21g_population.gd",

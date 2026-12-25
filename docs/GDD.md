@@ -1155,6 +1155,8 @@ Mọi bảng thông tin / nâng cấp trình bày điều kiện bằng hình th
 
 ## 23. Hình tướng theo sao và sự kiện đấu tướng (M16g, đã chốt)
 
+Cách đánh của trận đấu tay đôi nay theo mục 57.
+
 - **Sự kiện đấu tướng xuất hiện nhiều hơn:** trọng số của "Thủ lĩnh cướp khiêu chiến" và "Tướng địch thách đấu" tăng từ 1,5 lên 4,5 (khoảng 2% lên khoảng 6% mỗi lượt cho mỗi sự kiện; thời gian chờ 12 lượt giữ nguyên). Tỉ lệ kết quả không đổi.
 - **Hình tướng và mưu sĩ có 3 bậc theo sao** (nam / nữ, mọi loại vũ khí của tướng):
   - 1–2★: tướng áo da, mũ sắt chóp ngắn, ngựa yên trơn, không áo choàng; mưu sĩ đội mũ vải mềm, áo trơn.
@@ -2491,3 +2493,17 @@ Mỗi nhánh một hàng, đi từ trái sang phải; 15 thẻ tranh nối bằn
 
 ### 56c. Thiên hạ thuần chinh phạt (M30b) — chưa bàn chi tiết
 Kinh tế tự chạy, bộ của tướng lớn dần theo danh hiệu, đạo quân AI theo cùng luật cỡ bộ, sửa chữ "tối đa 20".
+
+## 57. Đấu tay đôi làm lại (M30e, 25/12/2026)
+Thay cảnh hai tướng lướt qua lướt lại mà vẫn mất máu. Dùng cho cả bốn chỗ: tướng địch thách đấu, thủ lĩnh cướp khiêu chiến, tướng nổi loạn trong thảo phạt, thủ lĩnh trong hầm ngục. Phần thưởng và hậu quả giữ nguyên. Tỉ thí giữ luật riêng (mục 48b).
+
+1. **Thủ thế.** Hai tướng trên ngựa, có 3 giây chọn một chiêu: **Công** thắng Nhử, **Nhử** thắng Thủ, **Thủ** thắng Công. Hết giờ thì tướng tự chọn. Dáng của địch hé lộ chiêu định ra; tướng nhiều sao hay đánh lừa.
+2. **Lướt qua nhau** một đòn rồi quay đầu. Bên thắng gây 8% máu và được 45 nộ, bên thua được 25 nộ. Trùng chiêu: mỗi bên mất 4% máu, được 35 nộ. Đây chỉ là lợi thế: ngang sức thì thắng khoảng 60%.
+3. **Giao chiến.** Không chọn nữa. Hai tướng áp sát, từng đòn trúng, bị đỡ hoặc bị né; chỉ mất máu khi vũ khí chạm người.
+4. **Đầy nộ thì tung chiêu.** Người chơi bấm nút (hoặc phím cách); sau 3 giây tướng tự tung. Địch luôn tự tung. Chân dung quét ngang màn hình, rồi tới chiêu theo vũ khí: đao Thanh Long Trảm, kiếm Phi Yến Liên Hoàn, thương Bạch Xà Xuất Động, kích Cuồng Phong Tảo Diệp, chùy Khai Sơn Liệt Địa, tay không Phá Không Trảm.
+5. **Ngã ngựa.** Dưới 1/3 máu mà trúng đòn nặng thì văng khỏi ngựa; bên kia cũng xuống ngựa và đánh bộ tới cùng. Không ai chết trên yên.
+6. **Kết liễu.** Nền giấy trắng, hai bóng mực lao qua nhau, bên thua gục xuống. Quân hai bên reo hò, chữ Nôm hiện từng chữ: 戰 勝 (Chiến Thắng, đỏ son) hoặc 敗 陣 (Bại Trận, xám).
+
+- Nút Bỏ qua cho kết quả ngay. Một trận dài khoảng 40–55 giây.
+- Tỉ lệ thắng (đo bằng mô phỏng): 3★ gặp 3★ 50%, 5★ gặp 3★ 59%, 3★ gặp 5★ 41%. Không hiện cho người chơi.
+- Trong thảo phạt và hầm ngục, trận đấu diễn ra ngay khi nhận lời, trước khi vào ải, cùng địa hình với ải.

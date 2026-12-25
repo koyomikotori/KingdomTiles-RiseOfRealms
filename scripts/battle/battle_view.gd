@@ -121,19 +121,6 @@ const EFFECT_TIME := 1.6
 const EFFECT_SCALE := 3.0
 ## Officer sprite kinds (GameArt.officer_sprite picks the variant from the officer's look): the
 ## commander rides at the head of the bodyguard, the strategist stands behind the army.
-## A duel (M16e, Generals.duel_side): the two generals alone, riding back and forth together
-## (DUEL_SWAY px each way, up and down by DUEL_LANE_SWAY) while closing in and pulling apart
-## (half the gap swings between (DUEL_GAP_MID ± DUEL_GAP_SWING) × CLASH_GAP); they strike when
-## close (DUEL_STRIKE_GAP). Speeds in radians per battle second.
-const DUEL_SWAY := 160.0
-const DUEL_SWAY_SPEED := 0.5
-const DUEL_LANE_SWAY := 60.0
-const DUEL_LANE_SPEED := 0.7
-const DUEL_GAP_MID := 4.2
-const DUEL_GAP_SWING := 2.1
-const DUEL_LUNGE_SPEED := 1.6
-const DUEL_STRIKE_GAP := 2.8
-const DUEL_MOVE_SPEED := 320.0
 ## M22c (GDD §48c). Screen shake: pixels for a cannon, a cavalry charge and a fallen general, dying
 ## down over SHAKE_TIME real seconds.
 const SHAKE_CANNON := 5.0
@@ -274,7 +261,7 @@ func setup(simulator: BattleSimulator, left_side: int) -> void:
 			view.unit = unit
 			view.battle_side = s
 			view.screen_side = 0 if s == left_side else 1
-			for k in (1 if _is_duelist(unit) else ceili(float(unit.start_soldiers) / per_figure(unit))):
+			for k in ceili(float(unit.start_soldiers) / per_figure(unit)):
 				var figure := Figure.new()
 				figure.offset = _figure_offset(k, view.screen_side)
 				figure.slot = figure.offset
@@ -397,7 +384,7 @@ func _flee(view: UnitView) -> void:
 		figure.state = Figure.State.FLEE
 		figure.pos = view.pos + figure.offset
 		figure.velocity = Vector2(back * _rng.randf_range(160, 220), 0)
-		if not dropped and not _is_duelist(view.unit):
+		if not dropped:
 			dropped = true
 			_fallen_flags.append({"pos": figure.pos, "color": _clothes_color(view), "facing": -back, "age": 0.0})
 
@@ -428,7 +415,7 @@ func _draw_pennant(top: Vector2, facing: float, color: Color, wave: float, elite
 ## the winners at the end.
 func _draw_unit_flag(view: UnitView, facing: float, cheering: bool) -> void:
 	var elite := is_elite(view.unit)
-	if not (elite or cheering) or view.unit.is_general_guard or _is_duelist(view.unit):
+	if not (elite or cheering) or view.unit.is_general_guard:
 		return
 	for figure in view.figures:
 		if figure.state != Figure.State.STAND:
@@ -487,9 +474,6 @@ func _assign_lanes() -> void:
 		for view: UnitView in _views[s]:
 			if not view.unit.is_active():
 				continue
-			if _is_duelist(view.unit):
-				view.lane_target = (top + bottom) * 0.5 + (sin(_clock * DUEL_LANE_SPEED) * DUEL_LANE_SWAY if _duelling() else 0.0)
-				continue
 			# The commander's guard leads from the middle, then rides into its target's lane.
 			if view.unit.is_general_guard:
 				view.lane_target = view.guard_target.lane_y if view.guard_target != null else (top + bottom) * 0.5
@@ -512,8 +496,7 @@ func _assign_lanes() -> void:
 func _home_x(view: UnitView) -> float:
 	var zone := _zone_width()
 	var x: float
-	# Duelists wait at the back (M16g), facing each other across the field, then ride in.
-	if _is_in_side_zone(view.unit) or _is_duelist(view.unit):
+	if _is_in_side_zone(view.unit):
 		x = zone * 0.5 + FIGURE_SPACING.x * (FIGURES_PER_ROW - 1) * 0.5
 	else:
 		# The general's place is fixed first, HOME_GAP from the middle; the rows stand behind it.
@@ -529,9 +512,6 @@ func _home_x(view: UnitView) -> float:
 func _target_x(view: UnitView) -> float:
 	if _simulator.time < BattleSimulator.CONTACT_TIME - CHARGE_LEAD:
 		return _home_x(view)
-	if _is_duelist(view.unit):
-		var center := size.x * 0.5 + (sin(_clock * DUEL_SWAY_SPEED) * DUEL_SWAY if _duelling() else 0.0)
-		return center - _facing(view.screen_side) * (_duel_gap() if _duelling() else CLASH_GAP)
 	if view.unit.is_general_guard and view.guard_target != null:
 		if view.guard_target.guard_target == view:
 			return _middle() - _facing(view.screen_side) * GUARD_DUEL_GAP * 0.5
@@ -606,20 +586,6 @@ func zone_x_of(screen_side: int) -> float:
 	return x if screen_side == 0 else size.x - x
 
 
-static func _is_duelist(unit: BattleSide.Unit) -> bool:
-	return unit.data.unit_id == Generals.DUELIST_ID
-
-
-## The duel is on: past the charge and not over.
-func _duelling() -> bool:
-	return _simulator.time >= BattleSimulator.CONTACT_TIME - CHARGE_LEAD and not _simulator.finished
-
-
-## Half the distance between the two duelists right now.
-func _duel_gap() -> float:
-	return CLASH_GAP * (DUEL_GAP_MID + DUEL_GAP_SWING * sin(_clock * DUEL_LUNGE_SPEED))
-
-
 ## Left side faces right (+1), right side faces left (-1).
 func _facing(screen_side: int) -> float:
 	return 1.0 if screen_side == 0 else -1.0
@@ -636,7 +602,7 @@ func _figure_offset(index: int, screen_side: int) -> Vector2:
 # --- Animation ----------------------------------------------------------------------------
 
 func _move_unit(view: UnitView, delta: float) -> void:
-	var speed := DUEL_MOVE_SPEED if _is_duelist(view.unit) else (FLANK_SPEED if view.unit.is_flanking() else MOVE_SPEED)
+	var speed := FLANK_SPEED if view.unit.is_flanking() else MOVE_SPEED
 	view.pos.x = move_toward(view.pos.x, _target_x(view), speed * delta)
 	var lane_speed := GUARD_LANE_SPEED if view.unit.is_general_guard else (FLANK_LANE_SPEED if view.unit.is_flanking() else LANE_SPEED)
 	view.lane_y = move_toward(view.lane_y, view.lane_target, lane_speed * delta)
@@ -666,8 +632,6 @@ func _update_guard_target(view: UnitView) -> void:
 
 
 func _figures_wanted(view: UnitView) -> int:
-	if _is_duelist(view.unit):
-		return 1 if view.unit.alive() > 0 else 0
 	return ceili(float(view.unit.alive()) / per_figure(view.unit))
 
 
@@ -869,7 +833,7 @@ func _update_charges(delta: float) -> void:
 
 ## Running forward at the other side once the lines close (the charge pose, _draw_unit).
 func _is_charging(view: UnitView) -> bool:
-	if not view.unit.is_active() or _is_duelist(view.unit):
+	if not view.unit.is_active():
 		return false
 	var target := _target_x(view)
 	return absf(view.pos.x - target) >= 1.0 and (target - view.pos.x) * _facing(view.screen_side) > 0.0
@@ -1138,10 +1102,6 @@ func _draw_unit(view: UnitView) -> void:
 	var running := absf(view.pos.x - _target_x(view)) >= 1.0
 	# M21a: running forward once the lines close (or riding round) is a charge, drawn leaning in.
 	var charging := running and _simulator.time >= BattleSimulator.CONTACT_TIME - CHARGE_LEAD and _is_charging(view)
-	if _is_duelist(view.unit) and _duelling():
-		# Riding all the time; striking whenever the two are close.
-		fighting = _duel_gap() < CLASH_GAP * DUEL_STRIKE_GAP
-		running = not fighting
 	var shooting := _simulator.time - view.last_volley < SHOT_POSE_TIME
 	var cheering := _simulator.finished and _simulator.record.winner == view.battle_side and view.unit.is_active()
 	# The commander rides at the head of the bodyguard on their own horse, until they fall.

@@ -68,6 +68,9 @@ var log: Array[String] = []
 ## The rebel general barring the way, waiting for the player's answer (not saved: the game is saved
 ## after the answer, as with a battle at the start of the turn).
 var challenger: General = null
+## The duel with them as the player fought it (duel), waiting for the stage.
+var fought: BattleRecord
+var _field: Array[int] = []
 ## The rebel general of the last boss fight (not saved; M26a capture).
 var _rebel: General = null
 
@@ -128,11 +131,32 @@ func standoff(state: KingdomState) -> BattleRecord:
 	return BattleSimulator.new(_team_side(state), enemy, 0).record
 
 
+## Our general against the challenger, for the player to fight (M30e): its record goes into `fought` before
+## the stage is run with the challenge accepted.
+func duel(state: KingdomState, rng: RandomNumberGenerator) -> Duel:
+	var result := Duel.new(Generals.duel_side(general, "Đạo thảo phạt", state.player_color, _luck(rng)),
+			Generals.duel_side(challenger, REBEL_NAME, RaidSystem.BANDIT_COLOR, _luck(rng)), rng.randi())
+	var field := _roll_field(state)
+	result.terrain = field[0]
+	result.weather = field[1]
+	return result
+
+
+## The stage's [terrain, weather], rolled once: the duel before it is fought on the same ground (M21b: the
+## rebels hold forests and hills; the weather follows the season).
+func _roll_field(state: KingdomState) -> Array[int]:
+	if _field.is_empty():
+		_field = [BattleField.Terrain.PLAIN, BattleField.Weather.SUNNY]
+		if KingdomState.fields_on:
+			_field[0] = BattleField.Terrain.FOREST if state.field_rng.randf() < 0.5 else BattleField.Terrain.HILL
+			_field[1] = BattleField.roll_weather(state.season(), state.field_rng)
+	return _field
+
+
 ## Answers the challenge, if there is one: {} without, else {"rebel": name, "accepted", "won",
 ## "index": the duel's place in `battles` (-1 when refused), "team_morale", "rebel_morale": for this
 ## stage, "loot": Item or null, "fate", "fallen": General or null}.
-func _face_challenger(state: KingdomState, rng: RandomNumberGenerator, accept: bool, battles: Array[BattleRecord],
-		terrain: int, weather: int) -> Dictionary:
+func _face_challenger(state: KingdomState, rng: RandomNumberGenerator, accept: bool, battles: Array[BattleRecord]) -> Dictionary:
 	if challenger == null:
 		return {}
 	var rebel := challenger
@@ -142,9 +166,14 @@ func _face_challenger(state: KingdomState, rng: RandomNumberGenerator, accept: b
 	if not accept:
 		duel.team_morale = DECLINE_MORALE
 		return duel
-	var ours := Generals.duel_side(general, "Đạo thảo phạt", state.player_color, _luck(rng))
-	var theirs := Generals.duel_side(rebel, REBEL_NAME, RaidSystem.BANDIT_COLOR, _luck(rng))
-	var record := BattleSimulator.simulate(ours, theirs, rng.randi(), terrain, weather)
+	var record := fought
+	fought = null
+	if record == null:  # nobody watched it
+		challenger = rebel
+		var alone := self.duel(state, rng)
+		challenger = null
+		alone.finish()
+		record = alone.to_record()
 	battles.append(record)
 	duel.index = battles.size() - 1
 	duel.won = record.winner == BattleRecord.ATTACKER
@@ -181,13 +210,11 @@ func run_stage(state: KingdomState, rng: RandomNumberGenerator, accept: bool = f
 	var boss_name := ""
 	var captured := ""
 	var won := true
-	# M21b: the rebels hold forests and hills; the stage's weather follows the season.
-	var terrain := BattleField.Terrain.PLAIN
-	var weather := BattleField.Weather.SUNNY
-	if KingdomState.fields_on:
-		terrain = BattleField.Terrain.FOREST if state.field_rng.randf() < 0.5 else BattleField.Terrain.HILL
-		weather = BattleField.roll_weather(state.season(), state.field_rng)
-	var duel := _face_challenger(state, rng, accept, battles, terrain, weather)
+	var field := _roll_field(state)
+	_field = []
+	var terrain := field[0]
+	var weather := field[1]
+	var duel := _face_challenger(state, rng, accept, battles)
 	var team_morale: int = duel.get("team_morale", 0)
 	var rebel_morale: int = duel.get("rebel_morale", 0)
 	var fights := ambushes + (1 if rng.randf() < boss_chance(stage, cleared_before) else 0)

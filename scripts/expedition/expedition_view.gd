@@ -31,8 +31,6 @@ const MAX_FIGHT_TIME := 6.0
 ## Battle seconds per replay second while fighting.
 const FIGHT_PACE := 6.0
 const AFTER_TIME := 0.9
-## After a duel, long enough to read who won.
-const DUEL_AFTER_TIME := 2.0
 const END_TIME := 1.6
 ## How far (pixels) the line gives way to the stronger side.
 const MAX_PUSH := 70.0
@@ -56,12 +54,6 @@ const DEEP_SHADE := Color(0.62, 0.55, 0.72)
 const TORCH_LIGHT := Color("f2a040")
 const EMBER_LIGHT := Color("e0452a")
 const BANNER_COLOR := Color(1.0, 0.88, 0.45)
-## A duel's fight phase: both riders sway together and lunge in and out (replay seconds).
-const DUEL_SWAY := 90.0
-const DUEL_SWAY_SPEED := 1.2
-const DUEL_GAP_MID := 2.6
-const DUEL_GAP_SWING := 1.2
-const DUEL_LUNGE_SPEED := 3.0
 
 ## One phase of the replay ("standoff" is held until the challenge is answered): {"kind": &"march" | &"standoff" | &"approach" | &"fight" | &"after" | &"end",
 ## "battle": int, "start": float, "length": float}.
@@ -96,8 +88,6 @@ func setup(battles: Array[BattleRecord], stage_text: String) -> void:
 		var record := battles[b]
 		for kind: StringName in [&"march", &"approach", &"fight", &"after"]:
 			var length := MARCH_TIME if kind == &"march" else APPROACH_TIME if kind == &"approach" else AFTER_TIME
-			if kind == &"after" and is_duel(record):
-				length = DUEL_AFTER_TIME
 			if kind == &"fight":
 				length = clampf(record.duration / FIGHT_PACE, MIN_FIGHT_TIME, MAX_FIGHT_TIME)
 			_phases.append({"kind": kind, "battle": b, "start": at, "length": length})
@@ -147,10 +137,6 @@ func _process(delta: float) -> void:
 		Sfx.play(&"complete" if won else &"error")
 		_show_scroll(_stage_text, ("SẠCH BÓNG CƯỚP" if dungeon else "VƯỢT ẢI") if won else "THẤT BẠI",
 				&"success" if won else &"failure", 0.0)
-	if phase.kind == &"after" and _phase_at(before).kind != &"after" and is_duel(_battles[phase.battle]) and not quiet:
-		var duel := _battles[phase.battle]
-		_show_scroll("Đấu tay đôi", duel_word(duel), &"success" if duel.winner == BattleRecord.ATTACKER else &"failure",
-				(DUEL_AFTER_TIME - DecreeScroll.SEAL_AT - DecreeScroll.ROLL_TIME) / _speed)
 	_update_push(phase, delta * _speed)
 	queue_redraw()
 	if phase.kind == &"standoff":
@@ -177,7 +163,7 @@ func _show_scroll(title: String, word: String, seal: StringName, hold: float) ->
 func _update_push(phase: Dictionary, delta: float) -> void:
 	if phase.kind == &"march" or phase.kind == &"approach":
 		_push = 0.0
-	elif phase.kind == &"fight" and not is_duel(_battles[phase.battle]):
+	elif phase.kind == &"fight":
 		var record := _battles[phase.battle]
 		var time := _battle_time(phase.battle, _clock)
 		var left: Array[float] = [0.0, 0.0]
@@ -256,10 +242,6 @@ func _draw() -> void:
 	var team := record.sides[BattleRecord.ATTACKER]
 	var formation := _formation(team)
 	var gap := CLASH_GAP if phase.kind == &"fight" or phase.kind == &"after" else MARCH_GAP
-	if phase.kind == &"fight" and is_duel(record):
-		# The two generals ride back and forth, closing in to strike and pulling apart (M16e).
-		front += sin(_clock * DUEL_SWAY_SPEED) * DUEL_SWAY
-		gap = CLASH_GAP * (DUEL_GAP_MID + DUEL_GAP_SWING * sin(_clock * DUEL_LUNGE_SPEED))
 	if team.advisor_name != "":
 		_draw_officer(&"advisor", team, Vector2(front - gap - formation.length - SLOT_GAP * 0.5, ground), 1.0, &"stand")
 	for spot: Array in formation.spots:
@@ -277,19 +259,6 @@ func _draw() -> void:
 	WeatherDraw.draw(self, Rect2(Vector2.ZERO, size), record.weather, _clock, battle_time, size.y * 0.55, -1.0)
 	if not quiet:
 		_draw_banner(phase)
-
-
-## A duel of two generals (Expedition, M16e): one guard unit a side.
-static func is_duel(record: BattleRecord) -> bool:
-	for side in record.sides:
-		if side.units.size() != 1 or not side.units[0].is_general_guard:
-			return false
-	return true
-
-
-## Who won the duel, in capitals.
-static func duel_word(record: BattleRecord) -> String:
-	return "%s THẮNG" % record.sides[record.winner].general_name.to_upper()
 
 
 func _slot_width(unit: BattleSide.Unit) -> float:
@@ -519,13 +488,12 @@ func _draw_banner(phase: Dictionary) -> void:
 	elif phase.kind == &"approach":
 		var record := _battles[phase.battle]
 		var boss := record.sides[BattleRecord.DEFENDER].general_name
-		var duels := 1 if is_duel(_battles[0]) else 0
-		if is_duel(record):
+		if _phases.back().kind == &"standoff":
 			text = "Tướng nổi loạn %s thách đấu!" % boss
 		elif boss != "":
 			text = ("Thủ lĩnh %s!" if dungeon else "Tướng nổi loạn %s!") % boss
 		else:
-			text = ("Đợt %d/%d" if dungeon else "Phục kích! (%d/%d)") % [phase.battle + 1 - duels, _battles.size() - duels]
+			text = ("Đợt %d/%d" if dungeon else "Phục kích! (%d/%d)") % [phase.battle + 1, _battles.size()]
 	if text.is_empty():
 		return
 	var font_size := 40
