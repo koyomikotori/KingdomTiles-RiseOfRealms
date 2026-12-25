@@ -102,6 +102,7 @@ const TEST_FILES := [
 	"res://tests/test_m27g_festivals.gd",
 	"res://tests/test_m29a_recovery.gd",
 	"res://tests/test_m29c_balance.gd",
+	"res://tests/test_m29b_land_points.gd",
 ]
 
 

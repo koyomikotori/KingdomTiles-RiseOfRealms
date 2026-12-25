@@ -2424,8 +2424,23 @@ Không giảm sức địch: thua vẫn đau, nhưng còn đường quay lại.
 - **Quân dự bị** không tốn lương thực, nên thiếu lương cũng không giải tán nữa.
 - Sửa lỗi: thu nhập mỗi lượt của từng tài nguyên không bao giờ dưới 0.
 
-### 55b. Giữa ván (M29b) — chưa bàn chi tiết
-Đất rộng bớt làm gia tộc e dè để liên minh khả thi; mảnh đất có công dụng khi bản đồ đầy.
+### 55b. Giữa ván: liên minh, điểm đất, bảng giao quân (M29b) — đã làm
+Save lượt 86: đe dọa 329, trong đó 225 từ 15 gia tộc đã thôn tính; sự e dè chạm trần 40 ở mọi tính cách nên không ai chịu liên minh. Bot bỏ phí 24–55 / 60 mảnh đất mỗi 20 lượt cuối ván.
+
+**Liên minh khả thi:**
+- Trần e dè theo tính cách: thương nhân 16, hiếu hòa 20, khép kín 32, hiếu chiến 40 (đe dọa tối đa 40 × hệ số tính cách).
+- Đe dọa chỉ tính gia tộc đã thôn tính và quân, không tính đất.
+- Đe dọa trừ tối đa 10% khả năng nhận lời liên minh (trước 25%).
+- Gia tộc kề một gia tộc đã nuốt từ 3 ô (không phải bạn bè): e dè ta một nửa, khả năng nhận lời liên minh +15%. Bảng quan hệ ghi "sợ … hơn".
+
+**Điểm đất và ô đất sao** (thay cho hai ý Khai hoang và Tặng đất):
+- Mảnh chưa đặt cuối lượt vẫn đổi ra tài nguyên như cũ, và mỗi ô (kể cả cỏ) thêm 1 điểm đất. Tab Đất hiện số điểm.
+- Chợ đen có quầy **Ô đất sao**: 3 mảnh 1 ô sao, địa hình ngẫu nhiên (ruộng, rừng, đồi), 15 điểm mỗi mảnh; giảm giá chợ đen áp dụng cả ở đây. Làm mới chỉ đổi quầy đang xem, chung 3 lần với quầy Trang bị.
+- Mảnh đã đổi nằm trên tay tới khi đặt: không mất khi hết lượt, không bị nhắc là chưa đặt, không đổi lại thành điểm.
+
+**Bố cục:** tab Đất không còn đoạn hướng dẫn, mảnh xếp 2 cột, tài nguyên và điểm đất từ mảnh thừa nằm trên một hàng. Chợ đen có ba nút mục (Trang bị, Ô đất sao kèm số điểm, Bán đồ kèm sức chứa kho) trên quầy hàng; Làm mới ở hàng dưới cùng.
+
+**Bảng Giao quân:** mỗi tướng một hàng gồm chỉ số, việc, nội tại, kỹ năng vũ khí (tên, bậc, tác dụng hiện tại), rồi trận pháp và các đơn vị. Không gợi ý đơn vị nào hợp.
 
 ### 55c. Sức gia tộc và tài nguyên (M29c) — đã làm, chờ chơi thử
 Từ ván chơi thử tới lượt 86 (Bình thường): kho thừa 5000–7000 lương / gỗ / đá nhưng chỉ 33 quặng; một gia tộc 989 lính so với 537 của ta.

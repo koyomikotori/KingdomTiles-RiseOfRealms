@@ -103,7 +103,18 @@ static func middle_of(cells: Array) -> Vector2i:
 static func leftovers(pieces: Array[LandPiece]) -> Dictionary[StringName, int]:
 	var amounts: Dictionary[StringName, int] = {}
 	for piece in pieces:
+		if piece.kept:
+			continue
 		for terrain_id in piece.terrains:
 			if RESOURCES.has(terrain_id):
 				_add(amounts, terrain_id, LEFTOVER_AMOUNT)
 	return amounts
+
+
+## Land points for those pieces: one a cell, whatever the terrain (M29b).
+static func leftover_points(pieces: Array[LandPiece]) -> int:
+	var points := 0
+	for piece in pieces:
+		if not piece.kept:
+			points += piece.offsets.size()
+	return points

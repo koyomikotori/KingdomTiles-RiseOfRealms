@@ -76,6 +76,18 @@ func rewards(values: Dictionary[StringName, int], scrolls: int, renown: int) -> 
 	add_child(row)
 
 
+## What the unplaced land pieces turn into and the land points held, on one row (M29b).
+func leftovers(values: Dictionary[StringName, int], points: int, gained: int) -> void:
+	if values.is_empty() and points == 0 and gained == 0:
+		return
+	var row := _flow()
+	_add_chips(row, values, null, true)
+	if points > 0 or gained > 0:
+		row.add_child(_chip(&"land_points", "Điểm đất (đổi ô đất sao ở chợ đen)",
+				str(points) + (" (+%d)" % gained if gained > 0 else ""), UiPalette.TEXT))
+	add_child(row)
+
+
 ## "▲ text": something the action gives.
 func gain(text: String) -> void:
 	# Effect texts are written to be joined mid-sentence (BuildingData.EFFECT_TEXTS): capitalize.

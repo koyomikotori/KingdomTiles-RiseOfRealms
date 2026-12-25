@@ -280,6 +280,6 @@ Từ kết quả bot chơi nhiều ván. Chi tiết ở GDD §55.
 
 | Milestone | Nội dung | Ghi chú |
 |---|---|---|
-| M29a | Gượng dậy sau thua trận: chừa dân, nhà trống hồi nhanh, địch tạm ngưng, nông trại chạy một nửa khi thiếu lương, tướng ăn ít hơn | đã làm, chờ chơi thử |
-| M29b | Giữa ván: liên minh khả thi khi đất rộng, mảnh đất khi bản đồ đầy | chưa bàn chi tiết |
-| M29c | Gia tộc lớn chậm hơn và nghỉ sau thôn tính, tài nguyên cơ bản có chỗ tiêu, quặng bớt bị rút | đã làm, chờ chơi thử |
+| M29a | Gượng dậy sau thua trận: chừa dân, nhà trống hồi nhanh, địch tạm ngưng, nông trại chạy một nửa khi thiếu lương, tướng ăn ít hơn | đã làm |
+| M29b | Liên minh khả thi cuối ván, điểm đất đổi ô sao ở chợ đen, bảng Giao quân hiện nội tại và kỹ năng | đã làm |
+| M29c | Gia tộc lớn chậm hơn và nghỉ sau thôn tính, tài nguyên cơ bản có chỗ tiêu, quặng bớt bị rút | đã làm |

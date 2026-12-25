@@ -329,17 +329,17 @@ func test_end_turn_can_bring_an_invasion() -> void:
 
 # --- Wariness and plunder -------------------------------------------------------------------
 
-func test_threat_grows_with_territory_annexations_and_army() -> void:
+func test_threat_grows_with_annexations_and_army() -> void:
 	var state := _state()
 	check_eq(state.get_threat(), 0, "Starting kingdom is no threat")
 	for x in 12:
 		state.board.set_land(Vector2i(x, 0), &"grass", false)
-	check_eq(state.get_threat(), 3, "12 extra cells = 3")
+	check_eq(state.get_threat(), 0, "Land alone is no threat (M29b)")
 	state.army.add_squad(&"swordsman", 20)
 	state.army.add_squad(&"swordsman", 20)
-	check_eq(state.get_threat(), 5, "40 soldiers = +2")
+	check_eq(state.get_threat(), 2, "40 soldiers = +2")
 	state.wars.fronts[&"south_farmers"].annexed = true
-	check_eq(state.get_threat(), 20, "An annexed clan = +15")
+	check_eq(state.get_threat(), 17, "An annexed clan = +15")
 
 
 func test_wary_clans_drift_below_their_base() -> void:

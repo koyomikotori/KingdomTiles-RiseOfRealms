@@ -220,6 +220,8 @@ func _relation_details() -> String:
 			line += " (mờ dần %d/lượt)" % step
 		elif factor.id == &"wariness" and _diplomacy.wariness_target(_clan_id) != clan.wariness:
 			line += " (sẽ thành %+d)" % -_diplomacy.wariness_target(_clan_id)
+		if factor.id == &"wariness" and _diplomacy.feared_neighbor(_clan_id) != &"":
+			line += ", sợ %s hơn" % _diplomacy.clans[_diplomacy.feared_neighbor(_clan_id)].data.display_name
 		(gains if factor.amount > 0 else losses).append(line)
 	var lines: Array[String] = []
 	if not gains.is_empty():

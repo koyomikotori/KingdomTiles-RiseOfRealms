@@ -126,6 +126,10 @@ const WAR_GOODS: Array[StringName] = [&"food", &"horses", &"ore"]
 ## Most relation wariness can take away (M16a: late in the game the threat kept growing and pushed
 ## every clan to Hostile whatever the player did).
 const MAX_WARINESS := 40
+## M29b (GDD §55b): next to a clan that absorbed this many squares, a clan feels only this share of its
+## wariness and is likelier to ally with the kingdom (Alliances.FEAR_CHANCE).
+const FEAR_SQUARES := 3
+const FEAR_WARINESS := 0.5
 const AGREEMENT_MAX_CHANCE := 0.95
 ## Added to the acceptance chance, by personality: PEACEFUL, AGGRESSIVE, MERCHANT, ISOLATED.
 const AGREEMENT_PERSONALITY: Array[float] = [0.05, -0.1, 0.15, -0.2]
@@ -493,12 +497,30 @@ func target_relation(clan_id: StringName) -> int:
 	return clampi(target, MIN_RELATION, MAX_RELATION)
 
 
-## Wariness the clan's wariness grows (or shrinks) toward: threat x personality factor, at most
-## MAX_WARINESS, lowered by the diplomacy advisor; allies feel none.
+## The biggest clan bordering `clan_id` that has absorbed FEAR_SQUARES squares or more, or &"" (M29b):
+## its neighbors would rather have the kingdom on their side. Friends do not fear each other.
+func feared_neighbor(clan_id: StringName) -> StringName:
+	var most := FEAR_SQUARES - 1
+	var feared: StringName = &""
+	for other in clans:
+		if other == clan_id or clans[other].is_gone() or clans[other].extra_squares.size() <= most \
+				or clan_distance(clan_id, other) != 1 \
+				or clans[clan_id].data.friends.has(other) or clans[other].data.friends.has(clan_id):
+			continue
+		most = clans[other].extra_squares.size()
+		feared = other
+	return feared
+
+
+## Wariness the clan's wariness grows (or shrinks) toward: threat (MAX_WARINESS at most) x personality
+## factor (M29b: so late in the game merchants stop at 16, aggressive clans at 40), halved next to a
+## clan it fears more, lowered by the diplomacy advisor; allies feel none.
 func wariness_target(clan_id: StringName) -> int:
 	if clans[clan_id].is_allied():
 		return 0
-	var felt := minf(MAX_WARINESS, threat * WARINESS[clans[clan_id].data.personality])
+	var felt: float = minf(MAX_WARINESS, threat) * WARINESS[clans[clan_id].data.personality]
+	if feared_neighbor(clan_id) != &"":
+		felt *= FEAR_WARINESS
 	return roundi(felt * maxf(0.0, 1.0 - envoy * ENVOY_WARINESS - wariness_cut))
 
 

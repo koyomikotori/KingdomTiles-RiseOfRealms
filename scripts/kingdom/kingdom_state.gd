@@ -82,6 +82,8 @@ var realm := Realm.new()
 var scrolls := 0
 ## The merchant who stops by every BlackMarket.INTERVAL turns (GDD §20, M16d).
 var black_market := BlackMarket.new()
+## From land pieces left at the end of the turn, for the merchant's star cells (M29b, GDD §55b).
+var land_points := 0
 ## Events' lasting changes to starting morale (GDD §21, M16e), applied to every battle but
 ## expeditions.
 var morale_effects := MoraleEffects.new()
@@ -540,7 +542,7 @@ func to_save() -> Dictionary:
 			"events": events.to_save(), "generals": generals.to_save(), "advisors": advisors.to_save(),
 			"equipment": equipment.to_save(), "clan_officers": clan_officers.to_save(), "prison": prison.to_save(), "clan_leaders": clan_leaders.to_save(), "hostages": hostages.to_save(), "clan_wars": clan_wars.to_save(), "finds": finds.to_save(), "unlocks": unlocks.to_save(),
 			"difficulty": difficulty, "kingdom_name": kingdom_name, "player_color": player_color.to_html(false), "ruler": ruler.to_save(), "counselor": counselor,
-			"tutorial": tutorial.to_save(), "clan_layout": clan_layout, "scrolls": scrolls, "black_market": black_market.to_save(), "morale_effects": morale_effects.to_save(), "raid_pressure": raid_pressure.to_save(), "lull": lull, "uprising": uprising.to_save(), "realm": realm.to_save(self), "expedition": expedition.to_save(self) if expedition != null else {}}
+			"tutorial": tutorial.to_save(), "clan_layout": clan_layout, "scrolls": scrolls, "land_points": land_points, "black_market": black_market.to_save(), "morale_effects": morale_effects.to_save(), "raid_pressure": raid_pressure.to_save(), "lull": lull, "uprising": uprising.to_save(), "realm": realm.to_save(self), "expedition": expedition.to_save(self) if expedition != null else {}}
 
 
 ## Restores everything but the board from to_save() data. Random rolls are not saved: they come
@@ -610,6 +612,8 @@ func load_save(data: Dictionary) -> void:
 	clan_wars.load_save(data.get("clan_wars", {}), diplomacy)
 	# Saves from before M16c have no scrolls.
 	scrolls = int(data.get("scrolls", 0))
+	# Saves from before M29b have no land points.
+	land_points = int(data.get("land_points", 0))
 	# Saves from before M16d have no black market.
 	black_market.load_save(data.get("black_market", {}), turn)
 	# Saves from before M16e have no morale effects.
@@ -675,6 +679,11 @@ func leftover_yield() -> Dictionary[StringName, int]:
 	if not land_rewards_on:
 		return {}
 	return LandMatch.leftovers(hand.pieces)
+
+
+## The land points the pieces in hand turn into if the turn ends now (M29b).
+func leftover_points() -> int:
+	return LandMatch.leftover_points(hand.pieces) if land_rewards_on else 0
 
 
 ## Places the hand piece at `index`. The piece is used up only when placement succeeds.
@@ -1877,6 +1886,7 @@ func end_turn() -> Dictionary:
 	var leftovers := leftover_yield()
 	if not leftovers.is_empty():
 		stockpile.add(leftovers)
+	land_points += leftover_points()
 	var deserted: Dictionary[StringName, int] = {}  # unit_id -> soldiers
 	while army.count_squads() > 0 and not stockpile.can_afford(get_army_upkeep()):
 		var squad: Army.Squad = army.squads.back()
@@ -2445,24 +2455,20 @@ func _replenish() -> Dictionary[StringName, int]:
 ## The party of the attack being fought (start_attack), for finish_attack. Not saved.
 var attack_party: Array = []
 
-## Starting territory: cells beyond this count make the clans wary.
-const START_TERRITORY := 16
-const THREAT_CELLS_PER_POINT := 4
 ## Relation every clan gains (a fading memory) when an expedition clears the bandits (M16a).
 const EXPEDITION_RELATION := 5
 const THREAT_PER_ANNEXED_CLAN := 15
 const THREAT_SOLDIERS_PER_POINT := 20
 
 
-## How threatening the kingdom looks to the clans (GDD §9.3): territory beyond the start,
-## annexed clans and army size. Every clan's wariness grows toward it (Diplomacy.wariness_target).
+## How threatening the kingdom looks to the clans (GDD §9.3): annexed clans and army size
+## (not territory, M29b). Every clan's wariness grows toward it (Diplomacy.wariness_target).
 func get_threat() -> int:
 	var annexed := 0
 	for front in wars.fronts.values():
 		if front.annexed:
 			annexed += 1
-	return maxi(0, board.count_owned_cells() - START_TERRITORY) / THREAT_CELLS_PER_POINT \
-			+ annexed * THREAT_PER_ANNEXED_CLAN + army.count_soldiers() / THREAT_SOLDIERS_PER_POINT
+	return annexed * THREAT_PER_ANNEXED_CLAN + army.count_soldiers() / THREAT_SOLDIERS_PER_POINT
 
 ## A clan's invading side of `soldiers`, led by its officers.
 func _invaders(clan_id: StringName, soldiers: int) -> BattleSide:

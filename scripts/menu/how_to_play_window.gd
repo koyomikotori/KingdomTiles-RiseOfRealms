@@ -27,7 +27,7 @@ const PAGES := [
 	]],
 	["Đất đai", [
 		"# Mảnh đất",
-		"Mỗi lượt bạn nhận 3 mảnh đất hình khối (kiểu Tetris). Mảnh không xoay được; mảnh chưa đặt sẽ đổi ra tài nguyên khi hết lượt (mỗi ô ruộng, rừng, đồi được 1).",
+		"Mỗi lượt bạn nhận 3 mảnh đất hình khối (kiểu Tetris). Mảnh không xoay được; mảnh chưa đặt sẽ đổi ra tài nguyên khi hết lượt (mỗi ô ruộng, rừng, đồi được 1) và điểm đất (mỗi ô 1 điểm).",
 		"Mỗi cạnh của mảnh chạm đất cùng loại cho ngay 1 tài nguyên loại đó. Lấp kín 3×3 ô cùng loại thì mỗi ô của vùng cho thêm 2, một lần duy nhất.",
 		"Mỗi mùa 3 lượt (Xuân, Hạ, Thu, Đông) đổi loại đất hay ra trong mảnh và sản lượng nông trại (thu +25%, đông −25%). Lấp kín 3×3 ô cùng loại ruộng / rừng / đồi thành một Vùng: công trình khai thác trong vùng +25%. Hồ (Bến cá, nông trại cạnh hồ thêm lương thực) và núi (mỏ cạnh núi thêm khoáng sản) có sẵn trên bản đồ.",
 		"Thành chính cấp 2 cho xem trước 1 mảnh của lượt sau, cấp 3 xem 2 mảnh, cấp 4 xem cả 3 mảnh và mở ô Giữ (phím H: cất một mảnh sang lượt sau, giữ bao lâu cũng được).",
@@ -85,7 +85,7 @@ const PAGES := [
 		"Trung thành của tướng sĩ tăng khi thắng trận, tỉ thí, giữ chức, nhận đồ tốt và được ban thưởng; giảm khi thua, bị thương hoặc ngồi không quá lâu. Trung thành thấp thì yếu đi, nhưng không ai bỏ đi. Ai toại tâm nguyện thì trung thành mãi mãi.",
 		"Thắng hay thua đều có kinh nghiệm (thắng nhiều hơn); mỗi người nghỉ 5 lượt giữa hai lần. Đôi khi chính tướng sĩ tự xin luyện tập: nhận lời thì được thêm 50% kinh nghiệm.",
 		"# Chợ đen",
-		"Cứ 8 lượt, gã chợ đen ghé thành một lượt: bán trang bị và Bí kíp, mua lại đồ bạn không dùng. Có thể đổi hàng tối đa 3 lần.",
+		"Cứ 8 lượt, gã chợ đen ghé thành một lượt: bán trang bị và Bí kíp, mua lại đồ bạn không dùng. Quầy Ô đất sao đổi điểm đất lấy mảnh 1 ô sao, giữ trên tay tới khi đặt. Có thể đổi hàng tối đa 3 lần.",
 	]],
 	["Ngoại giao", [
 		"# Bản đồ chiến dịch",

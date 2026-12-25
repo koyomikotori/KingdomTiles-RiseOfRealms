@@ -271,10 +271,10 @@ func test_alliance_bonus_is_part_of_the_relation_at_once() -> void:
 func test_late_threat_is_capped() -> void:
 	var state := _state()
 	state.diplomacy.threat = 300
-	check_eq(state.diplomacy.wariness_target(&"north_wolves"), Diplomacy.MAX_WARINESS, "Wariness stops at 40")
+	check_eq(state.diplomacy.wariness_target(&"north_wolves"), Diplomacy.MAX_WARINESS, "Aggressive: wariness stops at 40")
 	_set_relation(state, &"north_wolves", 100)
-	check(is_equal_approx(state.alliances.alliance_chance(&"north_wolves"), 0.3 + 0.5 - 0.1 - 0.25),
-			"Threat takes at most 25% off the alliance chance")
+	check(is_equal_approx(state.alliances.alliance_chance(&"north_wolves"), 0.3 + 0.5 - 0.1 - 0.1),
+			"Threat takes at most 10% off the alliance chance")
 	state.diplomacy.clans[&"north_wolves"].wariness = 200
 	state.diplomacy.end_turn()
 	check(state.diplomacy.clans[&"north_wolves"].wariness <= Diplomacy.MAX_WARINESS, "Old high wariness drops to the cap")

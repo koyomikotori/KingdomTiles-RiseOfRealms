@@ -6,11 +6,12 @@ extends RefCounted
 ## (closing the window, or refusing) sends them away until the next visit. The merchant also buys
 ## the kingdom's items (stored or worn) for SELL_FACTOR × their dismantle value. Owned by
 ## KingdomState (own rng, seed + 8); items come from Equipment (a legendary on offer only counts as
-## found once it is bought).
+## found once it is bought). M29b (GDD §55b): a second shelf holds LAND_SLOTS single star cells of
+## random terrain, paid with land points (KingdomState.land_points).
 
 signal changed
 
-enum Result { OK, SOLD, CANNOT_AFFORD, STORAGE_FULL, NO_REFRESHES, CLOSED, AWAY, NOT_OWNED }
+enum Result { OK, SOLD, CANNOT_AFFORD, STORAGE_FULL, NO_REFRESHES, CLOSED, AWAY, NOT_OWNED, NO_POINTS }
 
 const INTERVAL := 8
 ## Night markets (M28b) bring the merchant back sooner, by MAX_CUT turns at most, and cheaper.
@@ -30,6 +31,9 @@ const PRICES: Array = [
 	{&"food": 250, &"wood": 250, &"stone": 250, &"ore": 100, &"hardwood": 100},
 ]
 const PRICE_JITTER := 0.2
+const LAND_SLOTS := 3
+const LAND_PRICE := 15
+const LAND_TERRAINS: Array[StringName] = [&"farmland", &"forest", &"hill"]
 const SCROLL_CHANCE := 0.2
 const SCROLL_PRICE: Dictionary[StringName, int] = {&"food": 150, &"ore": 30, &"hardwood": 30}
 ## Selling pays this many times Equipment.dismantle_value (rounded up, always more than dismantling).
@@ -42,6 +46,8 @@ var visit_cut := 0
 var last_visit := 0
 ## Offers while the merchant is here: {"item": Item or null (a scroll), "cost": amounts, "sold": bool}.
 var offers: Array[Dictionary] = []
+## The land shelf: {"piece": LandPiece, "points": price, "sold": bool}.
+var land_offers: Array[Dictionary] = []
 var refreshes_left := 0
 ## The merchant is waiting at the start of this turn (saved, so a reload shows them again).
 var open := false
@@ -61,12 +67,14 @@ func arrive(equipment: Equipment) -> void:
 	open = true
 	refreshes_left = MAX_REFRESHES
 	_stock(equipment)
+	_stock_land()
 
 
 ## The merchant leaves (window closed or refused).
 func leave() -> void:
 	open = false
 	offers.clear()
+	land_offers.clear()
 	changed.emit()
 
 
@@ -80,13 +88,17 @@ func check_refresh(stockpile: Stockpile) -> Result:
 	return Result.OK
 
 
-## Pays REFRESH_COST for new offers; nothing changes unless check_refresh() is OK.
-func refresh(stockpile: Stockpile, equipment: Equipment) -> Result:
+## Pays REFRESH_COST for new offers on one shelf (the items', or the `land`); nothing changes unless
+## check_refresh() is OK.
+func refresh(stockpile: Stockpile, equipment: Equipment, land := false) -> Result:
 	var result := check_refresh(stockpile)
 	if result == Result.OK:
 		stockpile.spend(REFRESH_COST)
 		refreshes_left -= 1
-		_stock(equipment)
+		if land:
+			_stock_land()
+		else:
+			_stock(equipment)
 	return result
 
 
@@ -124,6 +136,42 @@ func buy(index: int, state: KingdomState) -> Result:
 		state.generals.changed.emit()
 	changed.emit()
 	return result
+
+
+# --- Land (M29b) ----------------------------------------------------------------------------
+
+func check_buy_land(index: int, points: int) -> Result:
+	if not open or index < 0 or index >= land_offers.size():
+		return Result.CLOSED
+	if land_offers[index].sold:
+		return Result.SOLD
+	if points < land_offers[index].points:
+		return Result.NO_POINTS
+	return Result.OK
+
+
+## Pays land points for star cell `index`, which joins the hand and stays there until placed.
+func buy_land(index: int, state: KingdomState) -> Result:
+	var result := check_buy_land(index, state.land_points)
+	if result != Result.OK:
+		return result
+	var offer := land_offers[index]
+	state.land_points -= offer.points
+	offer.sold = true
+	state.count_stat("market_buys")
+	state.hand.add(offer.piece)
+	changed.emit()
+	return result
+
+
+func _stock_land() -> void:
+	land_offers.clear()
+	for i in LAND_SLOTS:
+		var terrains: Array[StringName] = [LAND_TERRAINS[rng.randi_range(0, LAND_TERRAINS.size() - 1)]]
+		var piece := LandPiece.new(&"single", [Vector2i.ZERO] as Array[Vector2i], terrains, 0)
+		piece.kept = true
+		land_offers.append({"piece": piece, "points": maxi(1, roundi(LAND_PRICE * (1.0 - discount))), "sold": false})
+	changed.emit()
 
 
 # --- Selling --------------------------------------------------------------------------------
@@ -204,6 +252,8 @@ static func describe(result: Result) -> String:
 			return "Người mang món này đang đi thảo phạt."
 		Result.NOT_OWNED:
 			return "Món này không còn của ta."
+		Result.NO_POINTS:
+			return "Không đủ điểm đất."
 	return ""
 
 
@@ -279,7 +329,10 @@ func to_save() -> Dictionary:
 	for offer in offers:
 		saved.append({"item": offer.item.to_save() if offer.item != null else {}, "cost": offer.cost.duplicate(),
 				"sold": offer.sold})
-	return {"open": open, "refreshes_left": refreshes_left, "offers": saved, "last_visit": last_visit}
+	var land: Array = []
+	for offer in land_offers:
+		land.append({"piece": offer.piece.to_save(), "points": offer.points, "sold": offer.sold})
+	return {"open": open, "refreshes_left": refreshes_left, "offers": saved, "land_offers": land, "last_visit": last_visit}
 
 
 ## Saves from before M28b came every INTERVAL turns exactly.
@@ -297,3 +350,9 @@ func load_save(data: Dictionary, turn: int = 0) -> void:
 				"sold": bool(entry.get("sold", false))})
 	if offers.is_empty():
 		open = false
+	land_offers.clear()
+	for entry: Dictionary in data.get("land_offers", []):
+		land_offers.append({"piece": LandPiece.from_save(entry.piece), "points": int(entry.points), "sold": bool(entry.sold)})
+	# Saved during a visit from before M29b.
+	if open and land_offers.is_empty():
+		_stock_land()
