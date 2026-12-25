@@ -111,7 +111,7 @@ func test_a_wave_is_seen_a_turn_ahead() -> void:
 	var riders := Hordes.armies(realm)
 	check(riders.size() in [2, 3], "Two or three armies")
 	check(realm.events.pending.has(RealmEvents.HORDE), "The player is told")
-	check_eq(riders[0].max_soldiers, 480, "A fifth stronger than the strongest nation's army")
+	check_eq(riders[0].max_soldiers, 720, "Far stronger than the strongest nation's army")
 	var aims := {}
 	for army in riders:
 		check_eq(army.town, -1, "Still outside the map")

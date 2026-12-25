@@ -8,8 +8,7 @@ extends RefCounted
 ## enemy towns next to it when twice as strong (announced a turn ahead, fought at once like the
 ## nations' own fights); a town it takes becomes ours. Static.
 
-## The full strength of a vassal's army and its general's stars below the king's.
-const ARMY_SIZE := 280
+## Their armies' generals have fewer stars than the king.
 const STARS_BELOW_KING := 1
 ## Vassal armies intercept an enemy army about to strike their land when this many times as strong.
 const INTERCEPT_RATIO := 1.2
@@ -30,11 +29,16 @@ static func raise_army(realm: Realm, state: KingdomState, nation: Realm.Nation) 
 	realm.next_army_id += 1
 	army.nation = nation.id
 	army.general = state.generals.generate(clampi(nation.vassal.stars - STARS_BELOW_KING, 1, RealmWar.MAX_STARS))
-	army.max_soldiers = roundi(ARMY_SIZE * Realm.RANK_ARMY[nation.rank()])
+	army.max_soldiers = army_size(army.general, nation.rank())
 	army.soldiers = army.max_soldiers
 	army.town = home.id
 	realm.armies.append(army)
 	return army
+
+
+## A full army: what the general may lead, more with the vassal's rank.
+static func army_size(general: General, rank: int) -> int:
+	return roundi(RealmWar.army_size(general) * Realm.RANK_ARMY[rank])
 
 
 static func income(realm: Realm, nation: Realm.Nation) -> float:
@@ -49,7 +53,7 @@ static func run_turn(realm: Realm, state: KingdomState) -> Array[String]:
 	var news: Array[String] = []
 	for nation in realm.vassals():
 		for army in realm.armies_of(nation.id):
-			army.max_soldiers = maxi(army.max_soldiers, roundi(ARMY_SIZE * Realm.RANK_ARMY[nation.rank()]))
+			army.max_soldiers = army_size(army.general, nation.rank())
 		var land := realm.land_of(nation)
 		if land.is_empty():
 			continue
@@ -96,6 +100,7 @@ static func _intercept(realm: Realm, state: KingdomState, nation: Realm.Nation) 
 		var record := _simulate(realm, RealmWar.army_side(realm, state, group, "Chư hầu %s" % nation.name),
 				RealmWar.army_side(realm, state, [enemy], "Quân %s" % enemy_nation.name))
 		RealmWar.spread_losses(realm, group, BattleOutcome.soldiers_lost(record, BattleRecord.ATTACKER))
+		RealmWar.note_win(realm, group if record.winner == BattleRecord.ATTACKER else [enemy])
 		if record.winner == BattleRecord.ATTACKER:
 			realm.remove_army(enemy)
 			news.append("Chư hầu %s chặn đánh tan đạo quân %s định đánh trấn %s." % [nation.name, enemy_nation.name,
@@ -132,6 +137,7 @@ static func _attack(realm: Realm, state: KingdomState, nation: Realm.Nation) -> 
 		for army: NationArmy in holders:
 			soldiers += army.soldiers
 		realm.add_nation_units(defenders, owner, soldiers, state)
+		RealmWar.drill(realm, state, defenders, holders, soldiers)
 		var guard := RealmWar.leader_of(holders)
 		if guard != null:
 			state.generals.lead_officer(defenders, guard.general, true)
@@ -141,6 +147,7 @@ static func _attack(realm: Realm, state: KingdomState, nation: Realm.Nation) -> 
 		for army: NationArmy in group:
 			army.target = -1
 		RealmWar.spread_losses(realm, group, BattleOutcome.soldiers_lost(record, BattleRecord.ATTACKER))
+		RealmWar.note_win(realm, group if record.winner == BattleRecord.ATTACKER else holders)
 		if record.winner != BattleRecord.ATTACKER:
 			realm.spread_town_losses(town, BattleOutcome.soldiers_lost(record, BattleRecord.DEFENDER))
 			news.append("Chư hầu %s đánh trấn %s của %s nhưng thất bại." % [nation.name, town.name, owner.name])
@@ -194,11 +201,14 @@ static func _new_orders(realm: Realm, nation: Realm.Nation, turn: int) -> void:
 			if id == Realm.HOME_CAPITAL or not realm.events.may_attack(realm, nation.id, town.owner):
 				continue
 			var power := 0.0
-			for mate in realm.armies_at(army.town):
-				if mate.nation == nation.id and (not mate.has_target() or mate.target == id):
-					power += mate.soldiers
+			for mate in RealmWar.mates_against(realm, nation.id, id):
+				power += mate.soldiers
 			var ratio := power / maxf(1.0, RealmWar.defense_of(realm, town))
-			if ratio >= realm.council.attack_ratio(town.owner) and ratio > best_ratio:
+			if ratio < realm.council.attack_ratio(town.owner):
+				continue
+			if realm.armies_of(nation.id).any(func(mate: NationArmy) -> bool: return mate.target == id):
+				ratio *= RealmWar.JOIN_FOCUS
+			if ratio > best_ratio:
 				best = id
 				best_ratio = ratio
 		if best >= 0:

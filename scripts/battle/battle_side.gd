@@ -108,23 +108,26 @@ class Unit:
 		soldiers = count
 		morale = p_data.morale
 		if squad != null:
-			level = squad.level()
-			var bonus := level * Experience.SQUAD_LEVEL_BONUS
-			if p_data.is_ranged():
-				range_bonus = bonus
-			if not p_data.is_ranged() or p_data.fights_in_melee_later():
-				attack_bonus = bonus
-			defense_bonus = bonus
-			morale += bonus
 			# M27b: the general's corps honors, then the squad's veteran traits.
-			var honor := Honors.level(squad.leader())
-			morale += Honors.MORALE[honor]
-			if honor >= Honors.WINS.size():
-				attack_bonus += Honors.TOP_BONUS
-				defense_bonus += Honors.TOP_BONUS
-				if p_data.is_ranged():
-					range_bonus += Honors.TOP_BONUS
+			drill(squad.level(), Honors.level(squad.leader()))
 			UnitTraits.apply(self, squad)
+
+	## Experience level (0..2) and its general's honor level (0..3): a squad of ours, or the soldiers of a
+	## nation's army (RealmWar.drill, M30b).
+	func drill(p_level: int, honor: int) -> void:
+		level = p_level
+		var bonus := level * Experience.SQUAD_LEVEL_BONUS
+		if data.is_ranged():
+			range_bonus += bonus
+		if not data.is_ranged() or data.fights_in_melee_later():
+			attack_bonus += bonus
+		defense_bonus += bonus
+		morale += bonus + Honors.MORALE[honor]
+		if honor >= Honors.WINS.size():
+			attack_bonus += Honors.TOP_BONUS
+			defense_bonus += Honors.TOP_BONUS
+			if data.is_ranged():
+				range_bonus += Honors.TOP_BONUS
 
 	func melee_attack() -> float:
 		return (data.melee_attack + attack_bonus) * attack_mult

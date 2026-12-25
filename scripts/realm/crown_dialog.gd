@@ -103,8 +103,8 @@ func _refresh() -> void:
 	_preview.line(&"scroll", "Nổi loạn: 2%% giảm 0,2%%/lượt trong %d lượt, rồi − %s%% (Thống suất %d) → %s%%/lượt" % [
 			Realm.PACIFY_TURNS, _percent(cut), _general.command, _percent(low)])
 	_preview.amounts("Cống nạp mỗi lượt", Realm.tribute_of(_general))
-	_preview.line(&"achievement_conquest", "Đạo quân chư hầu: %d lính, tướng %d★; ngân khố cố định như AI Trung bình" % [
-			RealmVassals.ARMY_SIZE, clampi(_general.stars - RealmVassals.STARS_BELOW_KING, 1, RealmWar.MAX_STARS)])
+	_preview.line(&"achievement_conquest", "Tướng của chư hầu: %d★" % [
+			clampi(_general.stars - RealmVassals.STARS_BELOW_KING, 1, RealmWar.MAX_STARS)])
 	_preview.note("⚠ Tướng sẽ rời khỏi ta vĩnh viễn; trang bị của tướng được thu về kho.")
 
 

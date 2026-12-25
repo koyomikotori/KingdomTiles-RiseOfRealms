@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## - Towns: every nation town has a garrison (GARRISON_BY_DISTANCE, ×CAPITAL_GARRISON for a
 ##   capital, × the difficulty) that regrows GARRISON_REGEN of its maximum a turn.
-## - Armies (Force): one general and 1..MAX_ARMY_SQUADS squads, formed at the kingdom's capital;
+## - Armies (Force): one general and at most their Army.corps_size squads (M30b), formed at the kingdom's capital;
 ##   general and squads are `away` (no home battles, posts or home replenishment). An army moves
 ##   one road a turn; entering an enemy town is a siege (create_siege / finish_siege) where the
 ##   defenders get the walls' bonus. A won siege takes the town (and its loot); taking a nation's
@@ -39,7 +39,7 @@ const HOME: StringName = &"home"
 const INTERCEPT: StringName = &"intercept"
 ## Save format of the realm: 2 = halved garrisons and nation armies (M18f-b1).
 ## 3 = the 3 × 3 map of 45 towns (M19b); older realms are refused by SaveSystem.
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
 
 const PLAYER: StringName = &"player"
 ## The owner of a town that rose against us after its nation was destroyed.
@@ -55,7 +55,6 @@ const HOME_CAPITAL := RealmMap.HOME_REGION * RealmMap.TOWNS_PER_REGION + RealmMa
 const MAX_GENERALS := 12
 ## Advisors who may serve in the realm phase (GDD §46.5, M20g): three posts at home and strategists.
 const MAX_ADVISORS := 9
-const MAX_ARMY_SQUADS := 20
 ## Each army's own flag color (Force.flag), told apart on the map and in the lists; MAX_GENERALS of them.
 const FLAG_COLORS: Array[Color] = [Color(0.96, 0.78, 0.12), Color(0.12, 0.78, 0.88), Color(0.95, 0.4, 0.75),
 		Color(0.5, 0.85, 0.2), Color(0.98, 0.52, 0.1), Color(0.97, 0.97, 0.95), Color(0.28, 0.4, 0.98),
@@ -63,6 +62,9 @@ const FLAG_COLORS: Array[Color] = [Color(0.96, 0.78, 0.12), Color(0.12, 0.78, 0.
 		Color(0.55, 0.9, 0.75)]
 ## Garrison soldiers of a town by its region's distance from the kingdom (1 … 3; farther = 3).
 const GARRISON_BY_DISTANCE: Array[int] = [0, 110, 160, 220]
+## How much of the difficulty's enemy scale the garrisons feel (M30b: the difficulty is in the number of
+## armies and their soldiers' experience).
+const GARRISON_SCALE := 0.3
 const CAPITAL_GARRISON := 2.0
 const GARRISON_REGEN := 0.1
 ## The walls: defenders' defense multiplier and morale (capitals more).
@@ -134,7 +136,7 @@ const SUBMIT_CHANCE := 0.2
 const SUBMIT_PER_DIPLOMACY := 0.02
 const SUBMIT_REFUSE_WAIT := 5
 ## A submitted nation's king: the stars of its nation's generals + this.
-const SUBMIT_KING_STARS := 1
+const SUBMIT_KING_STARS := 0
 ## Loyalty of a vassal (0..LOYALTY_MAX; a nation that bowed to us starts at LOYALTY_START,
 ## a king we crowned with the loyalty they had as our general, M27d; at 0 it breaks away).
 const LOYALTY_START := 50
@@ -355,7 +357,8 @@ func start(state: KingdomState) -> void:
 			town.garrison = town.max_garrison
 		towns.append(town)
 	for nation in RealmWar.live_nations(self):
-		RealmWar.raise_army(self, state, nation)
+		for i in RealmWar.start_armies(state.difficulty):
+			RealmWar.raise_army(self, state, nation)
 	diplomacy.start(self, state)
 	events.start(state.turn)
 
@@ -385,7 +388,7 @@ static func town_name(nation_id: StringName, town: int) -> String:
 
 static func garrison_for(town: int, scale: float) -> int:
 	var distance := mini(RealmMap.region_distance(RealmMap.region_of(town)), GARRISON_BY_DISTANCE.size() - 1)
-	var base := GARRISON_BY_DISTANCE[distance] * scale
+	var base := GARRISON_BY_DISTANCE[distance] * (1.0 + (scale - 1.0) * GARRISON_SCALE)
 	return roundi(base * (CAPITAL_GARRISON if RealmMap.is_capital(town) else 1.0))
 
 
@@ -498,13 +501,13 @@ func check_form(state: KingdomState, general: General, squads: Array[Army.Squad]
 		return Result.NO_GENERAL
 	if not state.generals.generals.has(general) or not general.is_ready():
 		return Result.GENERAL_BUSY
-	return _check_squads(state, squads, null)
+	return _check_squads(state, general, squads, null)
 
 
-func _check_squads(state: KingdomState, squads: Array[Army.Squad], force: Force) -> Result:
+func _check_squads(state: KingdomState, general: General, squads: Array[Army.Squad], force: Force) -> Result:
 	if squads.is_empty():
 		return Result.NO_SQUADS
-	if squads.size() > MAX_ARMY_SQUADS:
+	if general != null and squads.size() > Army.corps_size(general):
 		return Result.TOO_MANY_SQUADS
 	for squad in squads:
 		if not state.army.squads.has(squad) or (squad.away and (force == null or not force.squads.has(squad))):
@@ -546,7 +549,7 @@ static func flag_color(force: Force) -> Color:
 func check_regroup(state: KingdomState, force: Force, squads: Array[Army.Squad]) -> Result:
 	if force.town != HOME_CAPITAL:
 		return Result.NOT_AT_CAPITAL
-	return _check_squads(state, squads, force)
+	return _check_squads(state, force.general, squads, force)
 
 
 func regroup(state: KingdomState, force: Force, squads: Array[Army.Squad]) -> Result:
@@ -818,6 +821,7 @@ func create_siege(state: KingdomState, group: Array, town_id: int) -> BattleSimu
 	var defenders := BattleSide.new("%s (%s)" % [town.name, nations[town.owner].name])
 	defenders.color = nations[town.owner].color
 	add_nation_units(defenders, nations[town.owner], town_soldiers(town), state)
+	RealmWar.drill(self, state, defenders, armies_at(town.id), town_soldiers(town))
 	var guard := RealmWar.leader_of(armies_at(town.id))
 	if guard != null:
 		state.generals.lead_officer(defenders, guard.general, true)
@@ -956,6 +960,7 @@ func finish_siege(state: KingdomState, group: Array, town_id: int, record: Battl
 	diplomacy.note_player_attack(self, town.owner)
 	if not won:
 		spread_town_losses(town, enemy_lost)
+		RealmWar.note_win(self, armies_at(town_id))
 	else:
 		var old_owner := town.owner
 		if old_owner == HORDE:
@@ -1688,6 +1693,10 @@ func finish_enemy_attack(state: KingdomState, record: BattleRecord) -> Dictionar
 	for army in group:
 		army.target = -1
 	RealmWar.spread_losses(self, group, enemy_lost)
+	if result.won:
+		RealmWar.note_beaten(self, group)
+	else:
+		RealmWar.note_win(self, group)
 	if not result.won:
 		town.garrison = 0
 		for army in group:
@@ -1779,6 +1788,7 @@ func finish_intercept(state: KingdomState, group: Array, army_id: int, record: B
 			state.note_deed(&"intercept_won")
 		else:
 			RealmWar.spread_losses(self, [army], enemy_lost)
+			RealmWar.note_win(self, [army])
 	if won and nation == HORDE:
 		result["spoils"] = Hordes.spoils(state, 1)
 	var disbanded := 0
@@ -1814,7 +1824,10 @@ func _enemy_general_after(state: KingdomState, army: NationArmy, record: BattleR
 	else:
 		result.fate = &"wounded"
 		return result
+	Honors.clear(army.general)
 	army.general = state.generals.generate(army.general.stars)
+	army.max_soldiers = RealmWar.army_size(army.general) if not is_outsider(army.nation) else army.max_soldiers
+	army.soldiers = mini(army.soldiers, army.max_soldiers)
 	return result
 
 
@@ -1961,7 +1974,7 @@ static func describe(result: Result) -> String:
 		Result.NO_SQUADS:
 			return "Chọn ít nhất một đơn vị lính."
 		Result.TOO_MANY_SQUADS:
-			return "Một đạo quân tối đa %d đơn vị." % MAX_ARMY_SQUADS
+			return "Nhiều đơn vị hơn số tướng này dẫn được."
 		Result.SQUAD_BUSY:
 			return "Có đơn vị đang ở nơi khác."
 		Result.NOT_AT_CAPITAL:
@@ -2162,6 +2175,19 @@ func load_save(data: Dictionary, state: KingdomState) -> void:
 				town.garrison = mini(town.garrison, town.max_garrison)
 		for nation in RealmWar.live_nations(self):
 			RealmWar.raise_army(self, state, nation)
+	if int(data.get("v", 1)) < 4:
+		# Before M30b a nation had fewer armies of 200–380 soldiers, whatever its general could lead.
+		for army in armies:
+			if army.nation != HORDE:
+				army.max_soldiers = RealmWar.army_size(army.general)
+				army.soldiers = mini(army.soldiers, army.max_soldiers)
+		for town in towns:
+			if nations.has(town.owner) and not is_outsider(town.owner) and town.max_garrison > 0:
+				town.max_garrison = garrison_for(town.id, state.wars.enemy_scale)
+				town.garrison = mini(town.garrison, town.max_garrison)
+		for nation in RealmWar.live_nations(self):
+			while towns[nation.capital()].owner == nation.id and armies_of(nation.id).size() < RealmWar.start_armies(state.difficulty):
+				RealmWar.raise_army(self, state, nation)
 	# Before M18f-b2b there was no diplomacy: at war with everyone, the bloc formed now.
 	if data.has("diplomacy"):
 		diplomacy.load_save(data.diplomacy, state)

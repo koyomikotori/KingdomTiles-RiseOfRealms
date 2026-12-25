@@ -42,6 +42,7 @@ func _build_barracks(state: KingdomState) -> void:
 
 func _general(state: KingdomState, stars: int = 3) -> General:
 	var general := state.generals.generate(stars)
+	general.command = 80  # leads 19 squads or more
 	state.generals.add(general)
 	return general
 
@@ -128,7 +129,7 @@ func test_forming_an_army() -> void:
 	var empty: Array[Army.Squad] = []
 	check_eq(state.realm.form(state, general, empty), Realm.Result.NO_SQUADS, "Needs squads")
 	var many := _squads(state, &"spearman", 21)
-	check_eq(state.realm.form(state, general, many), Realm.Result.TOO_MANY_SQUADS, "At most 20")
+	check_eq(state.realm.form(state, general, many), Realm.Result.TOO_MANY_SQUADS, "At most what the general leads")
 	check_eq(state.realm.forces.size(), 0, "Nothing formed")
 	check_eq(state.realm.form(state, general, squads), Realm.Result.OK, "Formed")
 	var force: Realm.Force = state.realm.forces[0]

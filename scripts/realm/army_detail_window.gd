@@ -20,7 +20,7 @@ func open(state: KingdomState, force: Realm.Force) -> void:
 	var home_share := state.replenish_fraction()
 	var share := state.realm.replenish_share(force.town, home_share)
 	info.add_child(_label("Đang ở %s · %d/%d đơn vị · %d lính" % [town.name, force.squads.size(),
-			Realm.MAX_ARMY_SQUADS, force.soldiers()], 14))
+			Army.corps_size(general), force.soldiers()], 14))
 	var why := "Không hồi quân trên đất địch." if town.owner != Realm.PLAYER else "Cần doanh trại để hồi quân."
 	var gain := _label(("Hồi quân: %d%% quân số mỗi đơn vị mỗi lượt%s." % [roundi(share * 100.0),
 			" (kinh đô)" if town.is_capital() else ""]) if share > 0.0 else why, 14)

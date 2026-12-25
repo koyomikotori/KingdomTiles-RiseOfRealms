@@ -150,8 +150,17 @@ func cost_of(choice: EventChoiceData) -> Dictionary[StringName, int]:
 	return choice.cost
 
 
+## M30b (GDD §56c): not in the realm phase, which is about armies and generals. Resources found or
+## lost, then the bandits' doings (they raid no more either, RaidSystem.get_raid_chance).
+const NOT_IN_REALM: Array[StringName] = [&"bumper_harvest", &"crop_blight", &"flood", &"hardwood_grove", &"stone_vein",
+		&"warehouse_fire", &"wild_beasts", &"wild_horses", &"traveling_merchant", &"settlers", &"tax_relief",
+		&"bandit_challenge", &"official_kidnapped", &"suspicious_group", &"bandit_surrender", &"bandit_mercy"]
+
+
 ## Whether the event's conditions hold right now (its clan is checked by pick_clan).
 func can_happen(state: KingdomState, event: EventData) -> bool:
+	if state.realm.active and NOT_IN_REALM.has(event.event_id):
+		return false
 	if event.scripted or not state.unlocks.allows_event(event):
 		return false
 	if state.turn < event.min_turn or state.turn - last_turn.get(event.event_id, -1000) < event.cooldown:
