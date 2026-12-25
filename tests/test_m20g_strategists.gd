@@ -34,6 +34,7 @@ func _run(simulator: BattleSimulator) -> BattleRecord:
 
 func _army(state: KingdomState, squads := 5) -> Realm.Force:
 	var general := state.generals.generate(5)
+	general.command = 80  # leads 20 squads
 	state.generals.add(general)
 	var list: Array[Army.Squad] = []
 	for i in squads:

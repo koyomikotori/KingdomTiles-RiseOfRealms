@@ -11,9 +11,10 @@ const LATE_UNIT_WEIGHT := 1.5
 
 
 ## Chance (0..1) that bandits raid at the start of `state.turn`: it grows every 10 turns (GDD §15).
+## None in the realm phase (M30b).
 ## Watchtowers only help when their upkeep was paid at the end of the previous turn.
 static func get_raid_chance(state: KingdomState, raid: RaidData) -> float:
-	if state.turn < raid.first_turn or state.lull > 0:
+	if state.turn < raid.first_turn or state.lull > 0 or state.realm.active:
 		return 0.0
 	var grown := raid.base_chance + raid.chance_per_ten_turns * floori(state.turn / 10.0)
 	# The cap only limits the growth: a base chance above it stays as it is.

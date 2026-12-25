@@ -71,7 +71,8 @@ func test_the_far_corner_is_as_strong_as_three_steps() -> void:
 	state.realm.start(state)
 	var far := state.realm.nation_in(8)
 	var near := state.realm.nation_in(5)
-	check_eq(RealmWar.army_size(far, 1.0), RealmWar.army_size(near, 1.0), "Same army size")
+	check_eq([RealmWar.general_stars(far, 1), RealmWar.troop_level(far, 1)],
+			[RealmWar.general_stars(near, 1), RealmWar.troop_level(near, 1)], "Same generals and soldiers")
 
 
 func test_twelve_generals_and_flags() -> void:

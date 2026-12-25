@@ -274,6 +274,7 @@ func _apply_origin() -> void:
 	for general in generals.generals:
 		general.xp_rate = officer_rate
 		general.corps_bonus = corps_bonus
+		general.corps_honors = realm != null and realm.active
 	for advisor in advisors.advisors:
 		advisor.xp_rate = officer_rate
 	_sync_advisors()
@@ -2016,7 +2017,7 @@ func end_turn() -> Dictionary:
 		report["pending_invasion"] = {"clan_id": invader, "simulator": invasion}
 	elif lull > 0:
 		pass
-	elif raid != null and (events.raid_forced or rng.randf() < RaidSystem.get_raid_chance(self, raid)):
+	elif raid != null and ((events.raid_forced and not realm.active) or rng.randf() < RaidSystem.get_raid_chance(self, raid)):
 		events.raid_forced = false
 		var bandits := RaidSystem.create_bandit_side(raid, enemy_units, turn, rng, wars.enemy_scale * (1.0 - building_effect(&"raid_size")))
 		clan_officers.lead_bandits(bandits, turn)

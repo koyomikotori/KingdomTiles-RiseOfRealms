@@ -33,6 +33,7 @@ func _realm_state(seed_value: int = 3) -> KingdomState:
 
 func _strong_force(state: KingdomState, town: int) -> Realm.Force:
 	var general := state.generals.generate(5)
+	general.command = 80  # leads 20 squads
 	state.generals.add(general)
 	var squads: Array[Army.Squad] = []
 	for i in 20:
@@ -65,19 +66,19 @@ func _border(state: KingdomState) -> Array[int]:
 	return []
 
 
-func test_nations_start_with_an_army_and_smaller_garrisons() -> void:
+func test_nations_start_with_armies_and_smaller_garrisons() -> void:
 	var state := _realm_state()
 	var realm := state.realm
 	for nation in RealmWar.live_nations(realm):
 		var own := realm.armies_of(nation.id)
-		check_eq(own.size(), 1, "%s has one army" % nation.name)
+		check_eq(own.size(), RealmWar.start_armies(state.difficulty), "%s has its armies" % nation.name)
 		check_eq(own[0].town, nation.capital(), "In its capital")
-		check_eq(own[0].soldiers, RealmWar.army_size(nation, state.wars.enemy_scale), "At full strength")
+		check_eq(own[0].soldiers, RealmWar.army_size(own[0].general), "At full strength")
 		check(own[0].general != null, "Led by a general with a portrait")
 		check(not state.generals.generals.has(own[0].general), "Not one of ours")
 	var near := realm.nation_in(1)
 	var town := realm.towns[RealmMap.town_id(near.region, RealmMap.Slot.NORTH)]
-	check_eq(town.max_garrison, roundi(110 * state.wars.enemy_scale), "Garrisons are half what they were")
+	check_eq(town.max_garrison, Realm.garrison_for(town.id, state.wars.enemy_scale), "Garrisons at full strength")
 
 
 func test_the_treasury_raises_armies() -> void:
@@ -92,12 +93,12 @@ func test_the_treasury_raises_armies() -> void:
 	realm.treasury[nation.id] = RealmWar.ARMY_COST - 0.01
 	var before := realm.armies_of(nation.id).size()
 	RealmWar.run_turn(realm, state)
-	check_eq(realm.armies_of(nation.id).size(), before + 1, "A second army")
+	check_eq(realm.armies_of(nation.id).size(), before + 1, "One more army")
 	check(realm.treasury[nation.id] < RealmWar.ARMY_COST, "Paid for it")
 	realm.treasury[nation.id] = 100.0
 	for i in 10:
 		RealmWar.run_turn(realm, state)
-	check(realm.armies_of(nation.id).size() <= realm.count_owned(nation.id), "At most one army a town")
+	check(realm.armies_of(nation.id).size() <= RealmWar.max_armies(realm.count_owned(nation.id), state.difficulty), "No more than its towns feed")
 	check(realm.treasury[nation.id] <= RealmWar.MAX_TREASURY, "The treasury is capped")
 
 
@@ -289,6 +290,6 @@ func test_the_armies_are_saved() -> void:
 	data.realm.towns[town_id].garrison = 400
 	var old := _state(9)
 	old.load_save(data)
-	check_eq(old.realm.towns[town_id].max_garrison, 200, "Halved")
-	check_eq(old.realm.towns[town_id].garrison, 200, "Never above it")
-	check_eq(old.realm.armies.size(), RealmWar.live_nations(old.realm).size(), "One army a nation")
+	check_eq(old.realm.towns[town_id].max_garrison, Realm.garrison_for(town_id, old.wars.enemy_scale), "As today")
+	check_eq(old.realm.towns[town_id].garrison, Realm.garrison_for(town_id, old.wars.enemy_scale), "Never above it")
+	check_eq(old.realm.armies.size(), RealmWar.live_nations(old.realm).size() * RealmWar.start_armies(old.difficulty), "Every nation has its armies")

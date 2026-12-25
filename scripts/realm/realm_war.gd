@@ -11,23 +11,36 @@ extends RefCounted
 const TOWN_INCOME := 1.0
 const CAPITAL_INCOME := 3.0
 const INCOME_BY_DIFFICULTY: Array[float] = [0.5, 0.75, 1.0, 1.2]
-## What a new army costs; the treasury never holds more than MAX_TREASURY. A nation keeps at most
-## 1 + one army per TOWNS_PER_ARMY towns, never more than MAX_ARMIES (was one per 3 towns with no
-## cap: on Hard / Legendary the big nations' armies lagged the game).
-const TOWNS_PER_ARMY := 4
-const MAX_ARMIES := 4
-const ARMY_COST := 10.0
+## What a new army costs; the treasury never holds more than MAX_TREASURY. M30b (GDD §56c): the nations'
+## armies follow the rule of our corps (Army.corps_size with honors), so a nation is strong by the
+## number of its armies (ARMIES_BY_DIFFICULTY, which it also starts with, + one per TOWNS_PER_ARMY towns,
+## at most MAX_ARMIES), its generals' stars and its soldiers' experience, not by the size of one army.
+const ARMIES_BY_DIFFICULTY: Array[int] = [1, 2, 2, 3]
+const TOWNS_PER_ARMY := 3
+const MAX_ARMIES := 6
+const ARMY_COST := 6.0
 const MAX_TREASURY := 20.0
-## An army's full strength and its general's stars by the nation's distance from the kingdom.
-const ARMY_BY_DISTANCE: Array[int] = [0, 200, 280, 380]
-const STARS_BY_DISTANCE: Array[int] = [0, 2, 3, 4]
+## Soldiers in each squad of a nation's army.
+const SQUAD_SOLDIERS := 20
+## Its general's stars and its soldiers' experience level by the nation's distance from the kingdom;
+## the difficulty changes the level.
+const STARS_BY_DISTANCE: Array[int] = [0, 3, 4, 5]
+const LEVEL_BY_DISTANCE: Array[int] = [0, 0, 1, 2]
+const LEVEL_BY_DIFFICULTY: Array[int] = [-1, 0, 1, 2]
 const MAX_STARS := 6
+## How much stronger each experience level and each honor level makes an army in the nations' eyes.
+const LEVEL_WORTH := 0.15
+const HONOR_WORTH := 0.05
+## At most this many armies of a nation attack one town together.
+const MAX_JOINT := 3
+## An army joins an attack a mate has announced rather than start its own.
+const JOIN_FOCUS := 3.0
 ## Share of its full strength an army regains a turn in a town of its nation.
 const ARMY_REGEN := 0.1
 ## An army attacks a town of ours only with at least ATTACK_RATIO × its defense, another
 ## nation's only with NATION_RATIO × (the nations are wary of each other).
 const ATTACK_RATIO := 1.5
-const NATION_RATIO := 2.0
+const NATION_RATIO := 1.7
 ## How much more an army wants a town of the kingdom, by difficulty.
 const PLAYER_WEIGHT: Array[float] = [0.5, 1.0, 2.0, 2.0]
 ## A capital is worth more.
@@ -57,12 +70,91 @@ static func income(realm: Realm, nation_id: StringName, difficulty: int) -> floa
 	return total * INCOME_BY_DIFFICULTY[clampi(difficulty, 0, INCOME_BY_DIFFICULTY.size() - 1)]
 
 
-static func max_armies(towns_owned: int) -> int:
-	return mini(MAX_ARMIES, 1 + towns_owned / TOWNS_PER_ARMY)
+static func start_armies(difficulty: int) -> int:
+	return ARMIES_BY_DIFFICULTY[clampi(difficulty, 0, ARMIES_BY_DIFFICULTY.size() - 1)]
 
 
-static func army_size(nation: Realm.Nation, scale: float) -> int:
-	return roundi(ARMY_BY_DISTANCE[clampi(nation.distance(), 1, ARMY_BY_DISTANCE.size() - 1)] * scale)
+static func max_armies(towns_owned: int, difficulty: int = Difficulty.Level.NORMAL) -> int:
+	return mini(MAX_ARMIES, start_armies(difficulty) + towns_owned / TOWNS_PER_ARMY)
+
+
+## Soldiers of a full army under `general`: as many squads as a corps of ours, honors included.
+static func army_size(general: General) -> int:
+	general.corps_honors = true
+	return Army.corps_size(general) * SQUAD_SOLDIERS
+
+
+## Experience level (0..2) of the soldiers in the armies of `nation`.
+static func troop_level(nation: Realm.Nation, difficulty: int) -> int:
+	if Realm.is_outsider(nation.id):
+		return 0
+	return clampi(LEVEL_BY_DISTANCE[clampi(nation.distance(), 1, LEVEL_BY_DISTANCE.size() - 1)]
+			+ LEVEL_BY_DIFFICULTY[clampi(difficulty, 0, LEVEL_BY_DIFFICULTY.size() - 1)], 0, Experience.ELITE_LEVEL)
+
+
+## Gives the units of `side` the experience and honors of the armies of `group` among its `total` soldiers
+## (a garrison with them has none).
+static func drill(realm: Realm, state: KingdomState, side: BattleSide, group: Array, total: int) -> void:
+	var leader := leader_of(group)
+	if leader == null or total <= 0:
+		return
+	var soldiers := 0
+	for army: NationArmy in group:
+		soldiers += army.soldiers
+	var share := float(soldiers) / total
+	var level := roundi(troop_level(realm.nations[leader.nation], state.difficulty) * share)
+	var honor := roundi(Honors.level(leader.general) * share)
+	for unit in side.units:
+		unit.drill(level, honor)
+
+
+## What `army` is worth in a comparison of strength.
+static func strength(realm: Realm, state: KingdomState, army: NationArmy) -> float:
+	return army.soldiers * (1.0 + LEVEL_WORTH * troop_level(realm.nations[army.nation], state.difficulty)
+			+ HONOR_WORTH * Honors.level(army.general))
+
+
+## The armies of `nation_id` able to strike `town` together: next to it, free or already going there.
+static func mates_against(realm: Realm, nation_id: StringName, town: int) -> Array[NationArmy]:
+	var near := realm.events.open_neighbors(town)
+	return realm.armies_of(nation_id).filter(func(army: NationArmy) -> bool:
+		return near.has(army.town) and (not army.has_target() or army.target == town))
+
+
+## The armies of `group` won a battle: their generals earn honors (GDD §53b) and lead more squads.
+static func note_win(realm: Realm, group: Array) -> void:
+	for army: NationArmy in group:
+		if army.general == null or not realm.armies.has(army) or army.nation == Realm.HORDE:
+			continue
+		var before := Honors.level(army.general)
+		army.general.honor_wins += 1
+		if Honors.level(army.general) > before:
+			if army.general.honor_name == "":
+				army.general.honor_name = Honors.name_for([favored_type(realm.nations[army.nation])])
+			army.max_soldiers = maxi(army.max_soldiers, army_size(army.general))
+
+
+## We beat the armies of `group`: the generals still in the field lose their honors.
+static func note_beaten(realm: Realm, group: Array) -> void:
+	for army: NationArmy in group:
+		if army.general != null and realm.armies.has(army) and army.general.honor_wins > 0 and army.nation != Realm.HORDE:
+			Honors.clear(army.general)
+			army.max_soldiers = army_size(army.general)
+			army.soldiers = mini(army.soldiers, army.max_soldiers)
+
+
+## The type of troops the nation is known for (its own favored units).
+static func favored_type(nation: Realm.Nation) -> int:
+	var data := RealmMap.nation_data(nation.id)
+	var table: Dictionary = data.special[clampi(nation.distance() - 1, 0, data.special.size() - 1)]
+	var best: StringName = &""
+	for unit_id in table:
+		if best == &"" or table[unit_id] > table[String(best)]:
+			best = StringName(unit_id)
+	for unit in UnitData.load_all():
+		if unit.unit_id == best:
+			return unit.unit_type
+	return UnitData.Type.SWORD
 
 
 static func general_stars(nation: Realm.Nation, difficulty: int) -> int:
@@ -79,7 +171,7 @@ static func raise_army(realm: Realm, state: KingdomState, nation: Realm.Nation) 
 	realm.next_army_id += 1
 	army.nation = nation.id
 	army.general = state.generals.generate(general_stars(nation, state.difficulty))
-	army.max_soldiers = army_size(nation, state.wars.enemy_scale)
+	army.max_soldiers = army_size(army.general)
 	army.soldiers = army.max_soldiers
 	army.town = nation.capital()
 	realm.armies.append(army)
@@ -116,7 +208,7 @@ static func run_turn(realm: Realm, state: KingdomState) -> Dictionary:
 	for nation in live_nations(realm):
 		var treasury: float = realm.treasury.get(nation.id, 0.0) + income(realm, nation.id, state.difficulty)
 		var owned := realm.count_owned(nation.id)
-		if treasury >= ARMY_COST and not realm.events.in_crisis(nation.id) and realm.armies_of(nation.id).size() < max_armies(owned) \
+		if treasury >= ARMY_COST and not realm.events.in_crisis(nation.id) and realm.armies_of(nation.id).size() < max_armies(owned, state.difficulty) \
 				and realm.towns[nation.capital()].owner == nation.id:
 			treasury -= ARMY_COST
 			raise_army(realm, state, nation)
@@ -150,6 +242,7 @@ static func run_turn(realm: Realm, state: KingdomState) -> Dictionary:
 		else:
 			news.append(fight(realm, state, group, target))
 	# New orders for the armies left free.
+	var fronts := {}
 	var busy := {}
 	for entry in realm.pending_attacks:
 		for id in entry.armies:
@@ -165,7 +258,10 @@ static func run_turn(realm: Realm, state: KingdomState) -> Dictionary:
 			if realm.towns[target].owner == Realm.PLAYER:
 				threats.append({"army": army.id, "town": target})
 		elif army.soldiers >= army.max_soldiers * REST_SHARE:
-			var step := step_to_border(realm, army)
+			if not fronts.has(army.nation):
+				fronts[army.nation] = pick_front(realm, state, army.nation)
+			var front: int = fronts[army.nation]
+			var step := step_to_border(realm, army) if front < 0 else step_toward(realm, army, front)
 			if step >= 0:
 				army.town = step
 	return {"news": news, "threats": threats}
@@ -205,6 +301,7 @@ static func ally_intercepts(realm: Realm, state: KingdomState) -> Array[String]:
 					army_side(realm, state, [enemy], "Quân %s" % enemy_nation.name))
 			spread_losses(realm, group, BattleOutcome.soldiers_lost(record, BattleRecord.ATTACKER))
 			var town_name := realm.towns[enemy.target].name
+			note_win(realm, group if record.winner == BattleRecord.ATTACKER else [enemy])
 			if record.winner == BattleRecord.ATTACKER:
 				realm.remove_army(enemy)
 				realm.diplomacy.add_memory(Realm.PLAYER, ally_id, RealmDiplomacy.FIGHT_TOGETHER)
@@ -226,10 +323,19 @@ static func pick_target(realm: Realm, state: KingdomState, army: NationArmy) -> 
 		# Our capital too (GDD §40): taking it wins the war.
 		if town.owner == army.nation or not realm.events.may_attack(realm, army.nation, town.owner):
 			continue
-		var power := 0.0
-		for mate in realm.armies_at(army.town):
-			if mate.nation == army.nation and (not mate.has_target() or mate.target == id):
-				power += mate.soldiers
+		# Those already going there, then the strongest free ones, itself among them.
+		var going := 0
+		var power := strength(realm, state, army)
+		var free: Array[float] = []
+		for mate in mates_against(realm, army.nation, id):
+			if mate.target == id:
+				going += 1
+				power += strength(realm, state, mate)
+			elif mate != army:
+				free.append(strength(realm, state, mate))
+		if going >= MAX_JOINT:
+			continue
+		power += _strongest(free, MAX_JOINT - going - 1)
 		var ratio := power / maxf(1.0, defense_of(realm, town, state))
 		# A nation that answered our call goes for the horde first (Hordes.rallied).
 		var hunts := town.owner == Realm.HORDE and realm.events.hordes.rallied.has(army.nation)
@@ -248,10 +354,70 @@ static func pick_target(realm: Realm, state: KingdomState, army: NationArmy) -> 
 		if realm.diplomacy.allied(Realm.PLAYER, army.nation) and not Realm.is_outsider(town.owner) \
 				and realm.diplomacy.at_war(Realm.PLAYER, town.owner):
 			score *= ALLY_FOCUS
+		if going > 0:
+			score *= JOIN_FOCUS
 		if score > best_score:
 			best = id
 			best_score = score
 	return best
+
+
+## The `count` greatest of `values` together.
+static func _strongest(values: Array[float], count: int) -> float:
+	values.sort()
+	var total := 0.0
+	for value in values.slice(maxi(0, values.size() - count)):
+		total += value
+	return total
+
+
+## The town `nation_id` gathers its armies against when no army can take one alone: the one its free
+## armies together overpower most (-1: none). M30b: they march together.
+static func pick_front(realm: Realm, state: KingdomState, nation_id: StringName) -> int:
+	var free: Array[float] = []
+	for army in realm.armies_of(nation_id):
+		if not army.has_target():
+			free.append(strength(realm, state, army))
+	var power := _strongest(free, MAX_JOINT)
+	var best := -1
+	var best_score := 0.0
+	for own in realm.towns:
+		if own.owner != nation_id:
+			continue
+		for id in realm.events.open_neighbors(own.id):
+			var town := realm.towns[id]
+			if town.owner == nation_id or not realm.events.may_attack(realm, nation_id, town.owner):
+				continue
+			var ratio := power / maxf(1.0, defense_of(realm, town, state))
+			if ratio < (ATTACK_RATIO if town.owner == Realm.PLAYER else NATION_RATIO):
+				continue
+			if town.owner == Realm.PLAYER:
+				ratio *= PLAYER_WEIGHT[clampi(state.difficulty, 0, PLAYER_WEIGHT.size() - 1)]
+			if ratio > best_score:
+				best = id
+				best_score = ratio
+	return best
+
+
+## One road through the nation's own towns toward a town next to `front`; -1 when it stands there
+## already or cannot get there.
+static func step_toward(realm: Realm, army: NationArmy, front: int) -> int:
+	var near := realm.events.open_neighbors(front)
+	var came_from := {army.town: -1}
+	var queue: Array[int] = [army.town]
+	while not queue.is_empty():
+		var town: int = queue.pop_front()
+		if near.has(town):
+			if town == army.town:
+				return -1
+			while came_from[town] != army.town:
+				town = came_from[town]
+			return town
+		for next in realm.events.open_neighbors(town):
+			if not came_from.has(next) and realm.towns[next].owner == army.nation:
+				came_from[next] = town
+				queue.append(next)
+	return -1
 
 
 ## One road toward the nearest town of another owner, through the nation's own towns; -1 when the
@@ -284,6 +450,7 @@ static func army_side(realm: Realm, state: KingdomState, group: Array, title: St
 	for army: NationArmy in group:
 		soldiers += army.soldiers
 	realm.add_nation_units(side, nation, soldiers, state)
+	drill(realm, state, side, group, soldiers)
 	if nation.id == Realm.HORDE and realm.events.seal.mastered_by(Realm.HORDE):
 		for unit in side.units:
 			unit.attack_mult += RealmSeal.HORDE_ATTACK
@@ -329,6 +496,7 @@ static func fight(realm: Realm, state: KingdomState, group: Array, town: Realm.T
 	for army: NationArmy in defenders_armies:
 		soldiers += army.soldiers
 	realm.add_nation_units(defenders, owner, soldiers, state)
+	drill(realm, state, defenders, defenders_armies, soldiers)
 	var guard := leader_of(defenders_armies)
 	if guard != null:
 		state.generals.lead_officer(defenders, guard.general, true)
@@ -343,6 +511,7 @@ static func fight(realm: Realm, state: KingdomState, group: Array, town: Realm.T
 	var defender_lost := BattleOutcome.soldiers_lost(record, BattleRecord.DEFENDER)
 	if record.winner != BattleRecord.ATTACKER:
 		realm.spread_town_losses(town, defender_lost)
+		note_win(realm, defenders_armies)
 		return "%s đánh trấn %s của %s nhưng thất bại." % [attacker.name, town.name, owner.name]
 	for army: NationArmy in defenders_armies:
 		realm.remove_army(army)
@@ -353,6 +522,7 @@ static func fight(realm: Realm, state: KingdomState, group: Array, town: Realm.T
 	for army: NationArmy in group:
 		if realm.armies.has(army):
 			army.town = town.id
+	note_win(realm, group)
 	if town.is_capital() and not Realm.is_outsider(owner.id) and owner.capital() == town.id:
 		if attacker.id == Realm.HORDE:
 			# The horde wants loot, not a realm: the nation lives on in its other towns (Hordes.sweep).

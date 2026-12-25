@@ -2491,8 +2491,20 @@ Còn lại cho sau: đưa bot vào dự án, sức cướp, kiểm tra Phân chi
 ### 56b. Cây nghiên cứu có hình (M30a) — đã làm
 Mỗi nhánh một hàng, đi từ trái sang phải; 15 thẻ tranh nối bằng đường sáng dần theo kỹ thuật đã học. Bấm thẻ để nghiên cứu. Hiệu quả các kỹ thuật giữ nguyên (trừ Trị quốc).
 
-### 56c. Thiên hạ thuần chinh phạt (M30b) — chưa bàn chi tiết
-Kinh tế tự chạy, bộ của tướng lớn dần theo danh hiệu, đạo quân AI theo cùng luật cỡ bộ, sửa chữ "tối đa 20".
+### 56c. Thiên hạ thuần chinh phạt (M30b) — đã làm
+Vẫn chia đất và đặt đất như trước; Thiên hạ chỉ bớt chuyện vặt về tài nguyên và cho quân hai bên theo cùng một luật.
+
+- **Không còn sự kiện tài nguyên:** được mùa, sâu bệnh, mưa lũ, rừng gỗ tốt, mạch khoáng, cháy kho gỗ, thú dữ, bầy ngựa hoang, thương nhân lạ, xin khai hoang, xin giảm sưu thuế. Sự kiện về quân, tướng và chuyện gặp trên đất hoang vẫn có.
+- **Đạo tặc thôi cướp phá,** kèm 5 sự kiện của chúng: thủ lĩnh thách đấu, bắt quan chức, nhóm khả nghi, cầu hòa, xin tha. Hầm ngục vẫn có.
+- **Bộ của tướng lớn theo danh hiệu:** mỗi bậc (5 / 15 / 30 trận thắng) thêm 1 đơn vị, chỉ trong Thiên hạ. Trận thắng từ trước được tính. Đạo quân tối đa bằng cỡ bộ của tướng, thay cho mức 20 đơn vị.
+- **Quân các nước theo cùng luật bộ:** mỗi đạo bằng cỡ bộ của tướng × 20 lính (100–200), thay cho 200 / 280 / 380 nhân theo độ khó.
+  - Số đạo lúc đầu: 1 / 2 / 2 / 3 theo độ khó, thêm 1 đạo mỗi 3 trấn, tối đa 6.
+  - Tướng 3 / 4 / 5★ theo gần / xa / rất xa (Huyền thoại +1). Lính Tân binh / Cựu binh / Tinh nhuệ theo khoảng cách; độ khó −1 / 0 / +1 / +2 cấp.
+  - Các đạo dồn về một mặt trận, tối đa 3 đạo cùng đánh một trấn. Các nước đánh nhau khi mạnh gấp 1,7 lần (trước 2).
+  - Quân giữ trấn chỉ chịu 30% mức tăng theo độ khó.
+- **Tướng các nước cũng lập công:** thắng trận lên danh hiệu, thêm đơn vị, thêm nhuệ khí. Bị ta đánh bại thì mất danh hiệu. Danh hiệu hiện trong bảng trấn.
+- **Chư hầu** cũng theo cỡ bộ của tướng, nhân theo bậc phụng sự. Mỗi đạo Man tộc mạnh gấp 1,8 lần đạo mạnh nhất của các nước.
+- Save cũ: quân các nước rút về cỡ mới và được thêm đạo cho đủ số.
 
 ## 57. Đấu tay đôi làm lại (M30e, 25/12/2026)
 Thay cảnh hai tướng lướt qua lướt lại mà vẫn mất máu. Dùng cho cả bốn chỗ: tướng địch thách đấu, thủ lĩnh cướp khiêu chiến, tướng nổi loạn trong thảo phạt, thủ lĩnh trong hầm ngục. Phần thưởng và hậu quả giữ nguyên. Tỉ thí giữ luật riêng (mục 48b).

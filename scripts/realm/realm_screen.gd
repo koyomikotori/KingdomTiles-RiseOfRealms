@@ -608,7 +608,7 @@ func _fill_force(force: Realm.Force) -> void:
 	info.add_child(_line("Đạo quân %s" % general.name, 17, UiPalette.ink(_state.player_color)))
 	info.add_child(_line("%s · Võ %d · Thống %d" % [general.star_text(), general.total_might(), general.total_command()], 13))
 	info.add_child(_line("Ở %s · %d/%d đơn vị · %d lính" % [realm.towns[force.town].name, force.squads.size(),
-			Realm.MAX_ARMY_SQUADS, force.soldiers()], 13))
+			Army.corps_size(general), force.soldiers()], 13))
 	if general.wounded_turns > 0:
 		info.add_child(_line("Tướng bị thương, còn %d lượt" % general.wounded_turns, 13, UiPalette.WARNING))
 	# The strategist (M20g), assigned in Phủ tướng sĩ.
@@ -755,7 +755,11 @@ func _fill_armies(town: Realm.Town, force: Realm.Force) -> void:
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.add_child(_line("Đạo quân %s (%s) %s" % [army.general.name, nation.name, army.general.star_text()], 13,
 				UiPalette.ink(nation.color)))
-		info.add_child(_line("%d/%d lính%s" % [army.soldiers, army.max_soldiers,
+		var fame := Honors.title(army.general)
+		if fame != "":
+			info.add_child(_line(fame, 13, UiPalette.ACCENT))
+		var mark := Experience.SQUAD_LEVEL_MARKS[RealmWar.troop_level(nation, _state.difficulty)]
+		info.add_child(_line("%s%d/%d lính%s" % [mark + " " if mark != "" else "", army.soldiers, army.max_soldiers,
 				" · ⚔ chuẩn bị đánh %s" % realm.towns[army.target].name if army.has_target() else ""], 13,
 				UiPalette.WARNING if army.has_target() else UiPalette.TEXT))
 		row.add_child(info)

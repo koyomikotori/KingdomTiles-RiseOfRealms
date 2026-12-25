@@ -112,7 +112,7 @@ func test_crowning_takes_the_general_and_returns_their_items() -> void:
 	check_eq(state.realm.armies_of(nation.id).size(), 1, "The vassal raises its first army")
 	var army: NationArmy = state.realm.armies_of(nation.id)[0]
 	check(state.realm.is_ally(army), "An ally")
-	check_eq(army.soldiers, RealmVassals.ARMY_SIZE, "280 soldiers")
+	check_eq(army.soldiers, RealmVassals.army_size(army.general, 0), "As many as its general leads")
 	check_eq(army.general.stars, king.stars - 1, "Led by a general one star below the king")
 	check_eq(state.realm.check_crown(state, nation.id, _king(state)), Realm.Result.ALREADY_VASSAL, "One king a land")
 

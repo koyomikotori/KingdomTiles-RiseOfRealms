@@ -17,7 +17,7 @@ const RESTLESS := 2
 const WAVE := Vector2i(2, 3)
 const MOST := 6
 ## Next to the strongest army of the nations.
-const STRENGTH := 1.2
+const STRENGTH := 1.8
 const REST := 2
 ## An army beaten down to this share of its men rides home.
 const BROKEN := 0.4
@@ -305,7 +305,7 @@ static func army_size(realm: Realm, state: KingdomState) -> int:
 		if army.nation != Realm.HORDE and not realm.is_ally(army):
 			strongest = maxi(strongest, army.max_soldiers)
 	if strongest == 0:
-		strongest = roundi(RealmWar.ARMY_BY_DISTANCE.back() * state.wars.enemy_scale)
+		strongest = Army.CORPS_BY_STARS[RealmWar.STARS_BY_DISTANCE.back()] * RealmWar.SQUAD_SOLDIERS
 	return roundi(strongest * STRENGTH)
 
 

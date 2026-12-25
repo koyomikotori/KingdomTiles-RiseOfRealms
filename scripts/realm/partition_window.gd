@@ -41,11 +41,12 @@ func open(state: KingdomState, joined: Array[String]) -> void:
 	body.add_child(HSeparator.new())
 	for line in [
 			"Ta và tám nước, mỗi bên 5 trấn: %d trấn nối nhau bằng đường. Kéo để xem bản đồ, con lăn hoặc chụm hai ngón để thu phóng." % RealmMap.TOWN_COUNT,
-			"Lập đạo quân ở kinh đô: mỗi đạo một tướng, tối đa %d đơn vị. Lính không theo đạo nào ở lại giữ nhà." % Realm.MAX_ARMY_SQUADS,
+			"Lập đạo quân ở kinh đô: mỗi đạo một tướng và bộ của tướng ấy. Lính không theo đạo nào ở lại giữ nhà.",
 			"Mỗi lượt một đạo quân đi một chặng đường; tiến vào trấn địch là công thành.",
 			"Mỗi trấn của ta thêm %d chỗ cho quân. Trấn chiếm được còn nộp tài nguyên và tăng tốc bổ sung lính." % Realm.TOWN_SQUADS,
+			"Trong Thiên hạ, mỗi bậc danh hiệu của tướng (%s trận thắng) thêm 1 đơn vị cho bộ. Tướng các nước cũng vậy." % " / ".join(Honors.WINS.map(func(wins: int) -> String: return str(wins))),
 			"Nước mất trấn sẽ tìm cách đánh chiếm lại. Chiếm kinh đô thì nước ấy bị diệt.",
-			"Số tướng tối đa tăng lên %d, mưu sĩ lên %d (mưu sĩ có thể theo đạo quân làm quân sư). Đạo tặc thôi nổi loạn, nhưng cướp phá vẫn có." % [Realm.MAX_GENERALS, Realm.MAX_ADVISORS]]:
+			"Số tướng tối đa tăng lên %d, mưu sĩ lên %d (mưu sĩ có thể theo đạo quân làm quân sư). Đạo tặc thôi nổi loạn và cướp phá." % [Realm.MAX_GENERALS, Realm.MAX_ADVISORS]]:
 		body.add_child(_label("• " + line, 14))
 	add_action("Mở bản đồ thiên hạ", func() -> void:
 		proceed.emit()
