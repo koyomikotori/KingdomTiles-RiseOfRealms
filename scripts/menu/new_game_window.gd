@@ -11,6 +11,10 @@ extends ModalWindow
 signal start_requested(settings: Dictionary)
 
 const SWATCH_SIZE := Vector2(36, 36)
+## The captions of the name, the color and the difficulty, in one column.
+const CAPTION_WIDTH := 90.0
+## The difficulty's lines keep this room, so choosing one moves nothing.
+const DESCRIPTION_HEIGHT := 60.0
 ## The counselors' faces next to their buttons.
 const COUNSELOR_SCALE := 0.5
 const CASTLE_SIZE := Vector2(128, 128)
@@ -39,7 +43,7 @@ var _gradual: CheckBox
 
 
 func open() -> void:
-	var body := build_frame("Ván mới", UiPalette.TEXT, 0.56, false)
+	var body := build_frame("Ván mới", UiPalette.TEXT, 0.66, false)
 	body.add_child(_build_preview())
 	_ruler_label = _label("", 15, false)
 	_ruler_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -59,27 +63,34 @@ func open() -> void:
 	_gradual.add_theme_constant_override("outline_size", 0)
 	_gradual.button_pressed = GameSettings.gradual_unlock()
 	body.add_child(_row([_counselor_row, _gradual]))
-	body.add_child(_label("Tên gia tộc của bạn:", 15, false))
 	_name_edit = LineEdit.new()
+	_name_edit.add_theme_color_override("font_placeholder_color", MUTED_COLOR)
 	_name_edit.placeholder_text = KingdomState.DEFAULT_KINGDOM_NAME
 	_name_edit.max_length = KingdomState.MAX_NAME_LENGTH
 	_name_edit.custom_minimum_size = Vector2(0, 40)
-	body.add_child(_name_edit)
-	body.add_child(_label("Màu chủ đạo (thành trì, áo quân, bản đồ):", 15, false))
+	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(_captioned("Tên gia tộc:", _name_edit))
 	_color_row = HFlowContainer.new()
-	_color_row.add_theme_constant_override("h_separation", 8)
+	_color_row.add_theme_constant_override("h_separation", 6)
 	_color_row.add_theme_constant_override("v_separation", 8)
-	body.add_child(_color_row)
+	_color_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(_captioned("Màu:", _color_row))
 	body.add_child(HSeparator.new())
-	body.add_child(_label("Độ khó:", 15, false))
 	_difficulty_row = HBoxContainer.new()
 	_difficulty_row.add_theme_constant_override("separation", 8)
-	body.add_child(_difficulty_row)
+	body.add_child(_captioned("Độ khó:", _difficulty_row))
 	_description = _label("", 14)
+	_description.custom_minimum_size.y = DESCRIPTION_HEIGHT
 	body.add_child(_description)
 	add_action("Bắt đầu chơi", _start)
 	add_action("Về màn hình chính", close)
 	_refresh()
+
+
+func _captioned(text: String, control: Control) -> HBoxContainer:
+	var caption := _label(text, 15, false)
+	caption.custom_minimum_size.x = CAPTION_WIDTH
+	return _row([caption, control])
 
 
 ## The level-6 castle with the commander and the starting soldiers in front, on grass.

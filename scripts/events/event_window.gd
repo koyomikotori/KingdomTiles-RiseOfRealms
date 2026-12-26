@@ -49,8 +49,8 @@ func open_body() -> void:
 		var commander := _state.generals.active_commander()
 		if rival != null and commander != null:
 			_body.add_child(_compare(commander, rival, _state.diplomacy.clans[clan_id].data.color))
-	var stock := _label("Kho hiện có: " + _stock_text(), 13)
-	stock.add_theme_color_override("font_color", MUTED_COLOR)
+	var stock := RequirementView.new()
+	stock.stock(_state.stockpile, "Kho")
 	_body.add_child(stock)
 	_body.add_child(HSeparator.new())
 	for i in event.choices.size():
@@ -67,6 +67,8 @@ func _choice_row(choice: EventChoiceData, index: int) -> Control:
 	var button := _button(text, _on_choice_pressed.bind(index))
 	button.disabled = not blocked.is_empty()
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	# A long answer with its cost takes a second line instead of widening the window (M30i).
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var column := VBoxContainer.new()
 	column.add_child(button)
 	var hint_text := _state.events.fill(_state, choice.hint, clan_id)
@@ -109,8 +111,7 @@ func _show_general_picker(index: int) -> void:
 	_body.add_child(_button("Cử %s ra đấu" % _champion.name, _answer.bind(index, _champion)))
 	_body.add_child(_button("Quay lại", func() -> void:
 		_clear_body()
-		open_body()
-		recenter()))
+		open_body()))
 
 
 static func _is_duel(event: EventData) -> bool:
@@ -140,7 +141,6 @@ func _answer(index: int, general: General) -> void:
 		if not reaction.is_empty():
 			_body.add_child(_counsel_box(reaction))
 	add_action("Vào trận" if result.has("battle") else "Bắt đầu" if result.has("request") else "Tiếp tục", close)
-	recenter()
 
 
 func _context(clan_id: StringName, officer_name: String = "") -> Dictionary:
@@ -162,10 +162,3 @@ func _clear_body() -> void:
 	for child in _body.get_children():
 		_body.remove_child(child)
 		child.queue_free()
-
-
-func _stock_text() -> String:
-	var parts: Array[String] = []
-	for type in _resource_types:
-		parts.append("%s %d" % [type.display_name, _state.stockpile.get_amount(type.resource_id)])
-	return " · ".join(parts)

@@ -3,14 +3,15 @@ extends VBoxContainer
 ## One side's column on the battle screen: total soldiers, then per unit its name, soldier count,
 ## a soldiers bar and a morale bar. Units lent by another clan carry its name and banner tint;
 ## experienced squads carry their level mark (Experience.SQUAD_LEVEL_MARKS).
-## Always visible (no hover needed, for touch screens later).
+## Names take a smaller letter instead of being cut (M30i). Always visible (no hover needed, for touch screens later).
 
 const MORALE_COLOR := Color(1.0, 0.85, 0.3)
+const SMALLEST := 8
 const BAR_BACKGROUND := Color(0, 0, 0, 0.45)
 
 var _side: BattleSide
-var _total_label: Label
-var _rows: Array = []  # [name Label, count Label, soldiers ProgressBar, morale ProgressBar, container]
+var _total_label: FitLabel
+var _rows: Array = []  # [name FitLabel, count FitLabel, soldiers ProgressBar, morale ProgressBar, container, note]
 
 
 ## `screen_side`: 0 = left, 1 = right (picks the colors, see BattleView.SIDE_COLORS).
@@ -28,12 +29,14 @@ func setup(side: BattleSide, screen_side: int) -> void:
 		box.add_theme_constant_override("separation", 1)
 		add_child(box)
 		var unit_name := unit.data.display_name
+		# After the count: whose soldiers they are, or how seasoned.
+		var note := ""
 		if unit.ally != null:
-			unit_name += " · " + unit.ally.display_name
+			note = " · " + unit.ally.display_name
 		elif unit.is_general_guard:
-			unit_name += " · " + side.general_name
+			unit_name = side.general_name
 		elif unit.level > 0:
-			unit_name += " " + Experience.SQUAD_LEVEL_MARKS[unit.level]
+			note = " " + Experience.SQUAD_LEVEL_MARKS[unit.level]
 		var name_label := _label(unit_name, 12)
 		if unit.ally != null:
 			name_label.add_theme_color_override("font_color", unit.ally.color.lightened(0.3))
@@ -44,28 +47,29 @@ func setup(side: BattleSide, screen_side: int) -> void:
 		box.add_child(soldiers)
 		var morale := _bar(MORALE_COLOR, maxf(unit.data.morale, unit.morale))
 		box.add_child(morale)
-		_rows.append([name_label, count_label, soldiers, morale, box])
+		_rows.append([name_label, count_label, soldiers, morale, box, note])
 	refresh()
 
 
 func refresh() -> void:
-	_total_label.text = "%d/%d lính" % [_side.alive_total(), _side.start_total()]
+	_write(_total_label, "%d/%d lính" % [_side.alive_total(), _side.start_total()])
 	for i in _side.units.size():
 		var unit := _side.units[i]
 		var row: Array = _rows[i]
-		row[1].text = "%d/%d%s" % [unit.alive(), unit.start_soldiers, " · VỠ" if unit.broken else ""]
+		_write(row[1], "%d/%d%s%s" % [unit.alive(), unit.start_soldiers, " · VỠ" if unit.broken else "", row[5]])
 		row[2].value = unit.alive()
 		row[3].value = maxf(0.0, unit.morale)
 		row[4].modulate.a = 1.0 if unit.is_active() else 0.4
 
 
-func _label(text: String, font_size: int) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	label.clip_text = true
-	return label
+func _write(label: FitLabel, text: String) -> void:
+	if label.text != text:
+		label.text = text
+		label.fit()
+
+
+func _label(text: String, font_size: int) -> FitLabel:
+	return FitLabel.of(text, font_size, UiPalette.ON_WOOD, SMALLEST)
 
 
 func _bar(color: Color, max_value: float) -> ProgressBar:

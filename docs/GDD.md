@@ -2545,12 +2545,25 @@ Vẫn chia đất và đặt đất như trước; Thiên hạ chỉ bớt chuy�
 - Bản lưu của v0.1 và v0.2 không mở được (bản đồ gia tộc đã đổi từ M18e); game từ chối, không hỏng file.
 - Đóng gói: `python tools/release/build_windows.py` → `build/KingdomTiles_v0.3_Windows.zip`.
 
-### 56h. Bố cục đứng yên (M30h) — đã làm, chờ chơi thử
+### 56h. Bố cục đứng yên (M30h) — đã merge
 - **Thanh trên:** số từ 10.000 rút gọn (12,7k; 127k; 1,2tr), số đủ nằm ở bảng chi tiết khi rê chuột. Cột số có bề rộng cố định; nếu vẫn thiếu chỗ thì tự thu khoảng cách rồi cỡ chữ, không đè lên bảng bên phải.
 - **Thẻ chọn người (PickCard):** tấn công gia tộc, thảo phạt, hầm ngục, sự kiện thách đấu dùng chung thẻ cùng kích thước; chọn ai thì phần dưới cũng không xê dịch.
 - **Cửa sổ sự kiện:** sang trang khác (chọn tướng, kết quả) thì cửa sổ canh lại giữa màn hình.
 - **Quốc sách:** 9 thẻ cao bằng nhau, 9 cửa sổ cùng kích thước dù đã ban hành hay chưa.
 - **Sửa lỗi:** bấm bỏ qua cảnh đêm khi lượt đó chưa đặt mảnh nào thì sáng hôm sau trời vẫn tối.
+
+### 56i. Rà lại mọi bảng (M30i) — đã làm, chờ chơi thử
+- **Luật chung:** cửa sổ đã cao hoặc rộng tới đâu thì giữ nguyên tới đó cho đến khi đóng (đổi thẻ thì tính lại). Bảng sự kiện, thiên tai, tranh ngôi, hội đồng chư hầu không co lại sau khi chọn.
+- **Ván mới, Chúa công, Cài đặt:** xếp lại để vừa màn hình 720p, không phải cuộn mới thấy độ khó; đổi độ khó hay nhân vật thì nút không xê dịch.
+- **Chừa chỗ sẵn:** ô lưu trống, Phong vương, Cầu hòa, Hội võ, dòng thuế ở Dân chúng, hàng giao việc cho tướng nghỉ ở Giao quân.
+- **Ngoại giao:** tộc trưởng hiện sẵn từ đầu, câu trả lời thay vào đúng chỗ đó.
+- **Phủ tướng sĩ:** nút Tháo ra và Đến xưởng rèn nằm ngay dưới ba ô trang bị, đổi ô không dời nút. Danh sách bên trái ghi đủ tên, số sao xuống dòng dưới.
+- **Lập đạo quân:** rộng hơn, 4 tướng và 7 đơn vị mỗi hàng.
+- **Số lớn:** mọi chỗ ghi tài nguyên (kho, giá, thu nhập, chiến lợi phẩm) rút gọn như thanh trên cùng: 12,7k, 127k, 1,2tr; rê chuột vào ô tài nguyên thì thấy số đủ. Dòng "Kho" ở Ngoại giao và Sự kiện là một hàng biểu tượng. Lựa chọn dài trong sự kiện xuống dòng, không nới bảng.
+- **Trận đánh:** nút lệnh giữ bề rộng khi đếm giây hay hỏi lại, sân trận không bị đẩy. Cột hai bên rộng hơn một chút, tên đơn vị dài thì chữ nhỏ lại, không bị cắt.
+- **Bản đồ thiên hạ:** cột phải giữ bề rộng, chừa sẵn chỗ thanh cuộn; tên đạo quân và tên nước không bị cắt.
+- Hai bản đồ, trận đánh và màn vương quốc đo bằng `tools/ui/screen_audit.gd`.
+- Kiểm tra lại bằng `tools/ui/window_audit.gd`: mở từng bảng, bấm từng nút, báo bảng nào xê dịch.
 
 ## 57. Đấu tay đôi làm lại (M30e, 25/12/2026)
 Thay cảnh hai tướng lướt qua lướt lại mà vẫn mất máu. Dùng cho cả bốn chỗ: tướng địch thách đấu, thủ lĩnh cướp khiêu chiến, tướng nổi loạn trong thảo phạt, thủ lĩnh trong hầm ngục. Phần thưởng và hậu quả giữ nguyên. Tỉ thí giữ luật riêng (mục 48b).

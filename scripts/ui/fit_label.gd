@@ -32,6 +32,15 @@ func fit() -> void:
 		add_theme_font_size_override("font_size", wanted)
 
 
+## The same for a button with clip_text: its letters shrink before its text is cut.
+static func fit_button(button: Button, p_largest: int, p_smallest: int = 10) -> void:
+	button.resized.connect(func() -> void:
+		var room := button.size.x - button.get_theme_stylebox("normal").get_minimum_size().x
+		var wanted := size_for(button.text, button.get_theme_font("font"), room, p_largest, p_smallest)
+		if room > 0.0 and wanted != button.get_theme_font_size("font_size"):
+			button.add_theme_font_size_override("font_size", wanted))
+
+
 static func size_for(p_text: String, font: Font, width: float, p_largest: int, p_smallest: int) -> int:
 	for font_size in range(p_largest, p_smallest, -1):
 		if font.get_string_size(p_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= width:

@@ -55,6 +55,21 @@ func costs(amounts: Dictionary[StringName, int], stockpile: Stockpile = null, ca
 	add_child(row)
 
 
+## What the stockpile holds of every resource, on one row whose places never move (M30i): the numbers
+## are shortened like the top bar's, the exact ones are in the tooltips.
+func stock(stockpile: Stockpile, caption: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.add_child(_text(caption, TEXT_SIZE, UiPalette.MUTED))
+	for type in _resource_types:
+		var held := stockpile.get_amount(type.resource_id)
+		var chip := _chip(type.resource_id, "%s: %d" % [type.display_name, held], UiFormat.short(held), UiPalette.TEXT)
+		var number: Label = chip.get_child(1)
+		number.custom_minimum_size.x = number.get_theme_font("font").get_string_size("88,8k", HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT_SIZE + 1).x
+		row.add_child(chip)
+	add_child(row)
+
+
 ## Resource chips for incomes or upkeep (`signed` adds + / −), after an optional muted caption.
 func amounts(caption: String, values: Dictionary[StringName, int], signed: bool = false) -> void:
 	if values.is_empty():
@@ -141,7 +156,9 @@ func _add_chips(row: HFlowContainer, values: Dictionary[StringName, int], stockp
 			var held := stockpile.get_amount(type.resource_id)
 			color = MET_COLOR if held >= amount else UNMET_COLOR
 			tip = "%s: cần %d, đang có %d" % [type.display_name, amount, held]
-		row.add_child(_chip(type.resource_id, tip, "%+d" % amount if signed else str(amount), color))
+		if stockpile == null and UiFormat.short(amount) != str(amount):
+			tip += ": %d" % amount
+		row.add_child(_chip(type.resource_id, tip, UiFormat.short_signed(amount) if signed else UiFormat.short(amount), color))
 
 
 func _chip(icon_id: StringName, tip: String, text: String, color: Color) -> HBoxContainer:

@@ -10,6 +10,8 @@ enum Mode { SAVE, LOAD }
 signal load_requested(slot: String)
 
 const ACCENT := UiPalette.ACCENT
+## The slot's name and its two lines, kept for empty slots too: saving into one moves nothing.
+const TEXT_HEIGHT := 66.0
 
 var _mode: Mode
 var _system: SaveSystem
@@ -48,6 +50,8 @@ func _slot_row(slot: String) -> Control:
 	var info := _system.slot_info(slot)
 	var text := _label("", 14)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.custom_minimum_size.y = TEXT_HEIGHT
+	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	text.text = "%s\n%s" % [SaveSystem.slot_name(slot), describe(info) if not info.is_empty() else "Trống"]
 	var button := _button("", _on_slot_pressed.bind(slot))
 	button.custom_minimum_size = Vector2(190, 52)

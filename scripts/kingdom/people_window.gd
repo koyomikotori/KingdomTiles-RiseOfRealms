@@ -78,6 +78,9 @@ func _refresh() -> void:
 	_reason(reasons, "Cơ bản", "%d" % Population.BASE_ORDER, true)
 	for factor in population.factors(_state):
 		_reason(reasons, factor.text, "%+d" % factor.amount, factor.amount > 0)
+	# The tax's own row stays empty under the normal tax, so the tax buttons keep their place.
+	if Population.TAX_ORDER[population.tax] == 0:
+		_reason(reasons, "", "", true)
 
 	var taxes := RequirementView.new()
 	_box.add_child(taxes)

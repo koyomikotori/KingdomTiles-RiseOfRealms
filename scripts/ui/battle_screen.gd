@@ -59,6 +59,12 @@ var _flank_button: Button
 ## The general's skill (M20d), hidden when the side has none.
 var _skill_button: Button
 const SWAP_ROWS: Array = [[UnitData.Row.FRONT, UnitData.Row.MIDDLE], [UnitData.Row.MIDDLE, UnitData.Row.BACK]]
+## The side columns against a tenth of the screen: room for the longest unit names (M30i).
+const INFO_SHARE := 1.2
+const PAUSE_TEXT := "Tạm dừng (Space)"
+const RESUME_TEXT := "Tiếp tục (Space)"
+const RETREAT_TEXT := "Rút lui"
+const RETREAT_AGAIN_TEXT := "Chắc chắn?"
 const SWAP_TEXTS: Array[String] = ["Tiền ↔ Trung (Q)", "Trung ↔ Hậu (W)"]
 const SWAP_KEYS: Array[Key] = [KEY_Q, KEY_W]
 ## The decision on screen (M25c), null when none.
@@ -89,6 +95,7 @@ func start(simulator: BattleSimulator, player_side: int, title: String, decision
 	layout.add_child(_build_top_bar(title, simulator.record))
 	layout.add_child(_build_middle(simulator))
 	layout.add_child(_build_controls())
+	_hold_button_widths(simulator)
 	_select_speed(mini(GameSettings.battle_speed(), BattlePlayback.SPEEDS.size() - 1), false)
 	Sfx.play(&"battle_start")
 	_begin_formation(simulator.record.sides[player_side])
@@ -292,7 +299,7 @@ func _build_middle(simulator: BattleSimulator) -> Control:
 	# In a plain holder: a container would put a shaken view back in place.
 	var holder := Control.new()
 	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	holder.size_flags_stretch_ratio = 8.0
+	holder.size_flags_stretch_ratio = 8.0 / INFO_SHARE
 	holder.clip_contents = true
 	_view.clip_contents = true
 	_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -408,7 +415,7 @@ func _info_column(panel: BattleInfoPanel) -> Control:
 	scroll.size_flags_stretch_ratio = 1.0
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var margin := _margin(panel, 8)
+	var margin := _margin(panel, 6)
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(margin)
 	return scroll
@@ -418,7 +425,7 @@ func _build_controls() -> Control:
 	var bar := _margin(HBoxContainer.new(), 8)
 	var row: HBoxContainer = bar.get_child(0)
 	row.add_theme_constant_override("separation", 8)
-	_pause_button = _button(Touch.keys("Tạm dừng (Space)"), _toggle_pause)
+	_pause_button = _button(Touch.keys(PAUSE_TEXT), _toggle_pause)
 	row.add_child(_pause_button)
 	for i in BattlePlayback.SPEEDS.size():
 		var button := _button("x%d" % BattlePlayback.SPEEDS[i], _select_speed.bind(i))
@@ -439,12 +446,33 @@ func _build_controls() -> Control:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
-	_skip_button = _button("Bỏ qua tới kết quả", _on_skip)
+	_skip_button = _button("Tới kết quả", _on_skip)
 	row.add_child(_skip_button)
-	_retreat_button = _button("Rút lui", _on_retreat)
+	_retreat_button = _button(RETREAT_TEXT, _on_retreat)
 	_retreat_button.add_theme_color_override("font_color", LOSS_COLOR)
 	row.add_child(_retreat_button)
 	return bar
+
+
+## Every button is as wide as the longest text it may show, so none pushes another (or the field)
+## when it counts down or asks (M30i).
+func _hold_button_widths(simulator: BattleSimulator) -> void:
+	var skill := GeneralSkill.skill_name(simulator.skill_of(_player_side))
+	var riders := simulator.record.sides[_player_side].units.size()
+	_hold_width(_pause_button, [PAUSE_TEXT, RESUME_TEXT])
+	for i in _order_buttons.size():
+		_hold_width(_order_buttons[i], [SWAP_TEXTS[i], "%s (%ds)" % [Touch.strip_key_hint(SWAP_TEXTS[i]), 88]])
+	_hold_width(_flank_button, ["Đánh vòng ×%d (E)" % (8 if riders < 10 else 88)])
+	_hold_width(_skill_button, ["%s ×8 (R)" % skill])
+	_hold_width(_retreat_button, [RETREAT_TEXT, RETREAT_AGAIN_TEXT])
+
+
+static func _hold_width(button: Button, texts: Array[String]) -> void:
+	var shown := button.text
+	for text in texts:
+		button.text = Touch.keys(text)
+		button.custom_minimum_size.x = maxf(button.custom_minimum_size.x, ceilf(button.get_minimum_size().x))
+	button.text = shown
 
 
 func _margin(child: Control, amount: int) -> MarginContainer:
@@ -470,7 +498,7 @@ func _toggle_pause() -> void:
 	if _playback.is_finished():
 		return
 	_playback.paused = not _playback.paused
-	_pause_button.text = Touch.keys("Tiếp tục (Space)" if _playback.paused else "Tạm dừng (Space)")
+	_pause_button.text = Touch.keys(RESUME_TEXT if _playback.paused else PAUSE_TEXT)
 
 
 ## `remember`: keep it for the next battle (GameSettings, M18g).
@@ -523,7 +551,7 @@ func _refresh_orders() -> void:
 	if side.skill_uses > 1 and side.skill_count > 0 and not side.skill_used:
 		_skill_button.text = Touch.keys("%s ×%d (R)" % [GeneralSkill.skill_name(skill), side.skill_uses - side.skill_count])
 	if side.skill_used:
-		_skill_button.text = "%s (đã dùng)" % GeneralSkill.skill_name(skill)
+		_skill_button.text = GeneralSkill.skill_name(skill)
 
 
 func _on_skip() -> void:
@@ -542,8 +570,8 @@ func _on_skip() -> void:
 func _on_retreat() -> void:
 	if _playback.is_finished():
 		return
-	if _retreat_button.text == "Rút lui":
-		_retreat_button.text = "Chắc chắn rút lui?"
+	if _retreat_button.text == RETREAT_TEXT:
+		_retreat_button.text = RETREAT_AGAIN_TEXT
 		return
 	_end_formation()
 	_close_decision()

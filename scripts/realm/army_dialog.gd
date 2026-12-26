@@ -13,12 +13,12 @@ signal done
 
 ## Most height the squad list takes (it gets less on a short screen: ModalWindow.flex).
 const SQUAD_LIST_HEIGHT := 420.0
-const WIDTH := 0.62
+const WIDTH := 0.8
 const GENERAL_PORTRAIT := 0.5
 const TILE_SIZE := Vector2(126, 92)
 const TILE_ICON := 32
 const STRIP_ICON := 24
-const GRID_COLUMNS := 5
+const GRID_COLUMNS := 7
 ## Tab keys besides unit types (UnitData.Type values).
 const ALL := -1
 const CHOSEN := -2
@@ -43,7 +43,11 @@ func open(state: KingdomState, force: Realm.Force = null) -> void:
 	_force = force
 	var body := build_frame("Lập đạo quân" if force == null else "Điều chỉnh đạo quân %s" % force.general.name,
 			UiPalette.ACCENT, WIDTH)
-	body.add_child(_header("Tướng dẫn quân"))
+	_home_line = _label("", 13)
+	_home_line.add_theme_color_override("font_color", UiPalette.MUTED)
+	_home_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_home_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	body.add_child(_row([_header("Tướng dẫn quân"), _home_line]))
 	var cards := HFlowContainer.new()
 	cards.add_theme_constant_override("h_separation", 8)
 	cards.add_theme_constant_override("v_separation", 6)
@@ -58,9 +62,6 @@ func open(state: KingdomState, force: Realm.Force = null) -> void:
 		cards.add_child(_general_card(general))
 	if generals.is_empty():
 		body.add_child(_label("Chưa có tướng nào. Chiêu hiền ở thành chính.", 14))
-	_home_line = _label("", 13)
-	_home_line.add_theme_color_override("font_color", UiPalette.MUTED)
-	body.add_child(_home_line)
 	body.add_child(HSeparator.new())
 	body.add_child(_header("Bộ của tướng (chọn từ quân trấn thủ)"))
 	_load_squads()
@@ -90,6 +91,8 @@ func open(state: KingdomState, force: Realm.Force = null) -> void:
 	body.add_child(bulk)
 	_strip = HFlowContainer.new()
 	_strip.add_theme_constant_override("h_separation", 2)
+	# One row of the chosen squads is kept free before anything is picked.
+	_strip.custom_minimum_size.y = STRIP_ICON
 	body.add_child(_strip)
 	add_action("Lập đạo quân" if force == null else "Cập nhật", _confirm)
 	_refresh()
@@ -101,7 +104,7 @@ func _general_card(general: General) -> Button:
 	var card := Button.new()
 	card.toggle_mode = true
 	card.focus_mode = Control.FOCUS_NONE
-	card.custom_minimum_size = Vector2(250, 0)
+	card.custom_minimum_size = Vector2(230, 0)
 	card.disabled = _force == null and not general.is_ready()
 	card.button_pressed = general == _general
 	var row := HBoxContainer.new()
@@ -119,7 +122,8 @@ func _general_card(general: General) -> Button:
 	info.add_theme_constant_override("separation", 0)
 	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	info.add_child(_on_wood("%s %s" % [general.name, general.star_text()], 14, UiPalette.ON_WOOD))
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_child(FitLabel.of("%s %s" % [general.name, general.star_text()], 14, UiPalette.ON_WOOD))
 	info.add_child(_on_wood("Võ %d · Thống %d" % [general.total_might(), general.total_command()], 12,
 			UiPalette.ON_WOOD_MUTED))
 	if general == _state.generals.commander:
@@ -131,7 +135,7 @@ func _general_card(general: General) -> Button:
 		child.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(info)
 	card.add_child(row)
-	card.custom_minimum_size.y = 48 * GENERAL_PORTRAIT * 2 + 12
+	card.custom_minimum_size.y = 48 * GENERAL_PORTRAIT * 2 + 18
 	card.pressed.connect(_pick_general.bind(general, card))
 	_general_cards[card] = general
 	if _force != null:
@@ -247,7 +251,6 @@ func _chosen() -> Array[Army.Squad]:
 
 func _refresh() -> void:
 	_home_line.text = _home_leader_text()
-	_home_line.visible = _home_line.text != ""
 	_fill_tabs()
 	_fill_grid()
 	var chosen := _chosen()

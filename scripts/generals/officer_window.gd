@@ -33,6 +33,10 @@ signal spar_requested(general: General)
 ## the MemoryScreen.
 signal memory_requested(advisor: Advisor)
 
+## Two lines for what an advisor's post does, and the worn item's lines (more only with a set).
+const POST_HEIGHT := 38.0
+const WORN_HEIGHT := 84.0
+
 var _state: KingdomState
 var _officer: Officer
 var _resource_types: Array[ResourceTypeData] = ResourceTypeData.load_all()
@@ -230,9 +234,8 @@ func _list_row(officer: Officer) -> Control:
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(column)
-	var title := _label("%s %s" % [officer.name, officer.star_text()], 13, false)
-	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var role := _label(role_text(_state, officer), 11, false)
+	var title := FitLabel.of(officer.name, 13, UiPalette.ON_WOOD if chosen else officer.name_color())
+	var role := _label("%d★ · %s" % [officer.stars, role_text(_state, officer)], 11, false)
 	role.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	for label in [title, role]:
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -240,7 +243,6 @@ func _list_row(officer: Officer) -> Control:
 			label.theme_type_variation = &"WoodLabel"
 		column.add_child(label)
 	if not chosen:
-		title.add_theme_color_override("font_color", officer.name_color())
 		role.add_theme_color_override("font_color", MUTED_COLOR)
 	if officer.points > 0 or _state.check_limit_break(officer) == LimitBreak.Result.OK:
 		var mark := _label("●", 14, false)
@@ -472,8 +474,11 @@ func _fill_advisor(advisor: Advisor) -> void:
 		_stat_row(Advisors.STAT_NAMES[stat], advisor.get_stat(stat), advisor.stat_cap(Advisors.STAT_MAX),
 				false, Callable(), advisor.item_bonus(stat))
 	_stats.add_child(_label(advisor_passive_text(advisor), 13))
-	if advisor.post != Advisor.NO_POST:
-		_stats.add_child(_label(Advisors.describe_post(advisor.post, advisor.power_for(advisor.post)), 13))
+	# There without a post too, so giving one moves nothing under it.
+	var post := _label(Advisors.describe_post(advisor.post, advisor.power_for(advisor.post))
+			if advisor.post != Advisor.NO_POST else "Chưa giữ chức.", 13)
+	post.custom_minimum_size.y = POST_HEIGHT
+	_stats.add_child(post)
 	_stats.add_child(_label("Mưu kế (tự dùng khi theo quân, giữ chức Quân sự):", 13))
 	for line in stratagem_lines(advisor, advisors.stratagems):
 		_stats.add_child(_muted(line))
@@ -667,35 +672,37 @@ func _fill_equipment() -> void:
 		column.add_child(caption)
 		slots.add_child(column)
 	var worn: Item = _officer.items.get(_slot)
-	if worn != null:
-		_equip_box.add_child(_item_title(worn))
-		for line in worn.describe_lines():
-			_equip_box.add_child(_muted(line))
-		_add_set(worn)
-		var take_off := _button("Tháo ra", func() -> void:
-			var result := equipment.unequip(_officer, _slot)
-			if result != Equipment.Result.OK:
-				set_status(Equipment.describe(result), false))
-		take_off.custom_minimum_size = Vector2(120, 36)
-		take_off.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		_equip_box.add_child(take_off)
-	else:
-		_equip_box.add_child(_muted("%s: trống." % Item.SLOT_NAMES[_slot]))
+	var take_off := _button("Tháo ra", func() -> void:
+		var result := equipment.unequip(_officer, _slot)
+		if result != Equipment.Result.OK:
+			set_status(Equipment.describe(result), false))
+	take_off.custom_minimum_size = Vector2(120, 36)
+	take_off.disabled = worn == null
 	var forge_at := _state.forge_origin()
 	var has_forge := forge_at != KingdomState.NO_FORGE
 	var forge_busy := has_forge and _state.board.get_cell(forge_at).building_turns > 0
 	var forge := _button("Đến xưởng rèn: rèn %s" % Item.SLOT_NAMES[_slot].to_lower(), func() -> void:
 		forge_requested.emit(&"advisor" if _officer is Advisor else &"general", _slot))
 	forge.custom_minimum_size = Vector2(0, 36)
-	forge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	forge.disabled = not has_forge or forge_busy
 	if not has_forge:
 		forge.tooltip_text = "Chưa có Xưởng rèn khí giới (thành cấp 3)."
 	elif forge_busy:
 		forge.tooltip_text = "Xưởng rèn đang xây hoặc nâng cấp."
-	_equip_box.add_child(forge)
+	# The buttons right under the slots, the item's lines below them: another slot moves neither.
+	_equip_box.add_child(_row([take_off, forge]))
 	if not has_forge:
 		_equip_box.add_child(_muted("Chưa có Xưởng rèn khí giới (thành cấp 3)."))
+	var about := VBoxContainer.new()
+	about.custom_minimum_size.y = WORN_HEIGHT
+	_equip_box.add_child(about)
+	if worn != null:
+		about.add_child(_item_title(worn))
+		for line in worn.describe_lines():
+			about.add_child(_muted(line))
+		_add_set(worn, about)
+	else:
+		about.add_child(_muted("%s: trống." % Item.SLOT_NAMES[_slot]))
 	_equip_box.add_child(HSeparator.new())
 	_equip_box.add_child(_label("Kho đồ %d/%d — hợp với ô %s:" % [equipment.items.size(), Equipment.MAX_STORAGE,
 			Item.SLOT_NAMES[_slot].to_lower()], 13))
@@ -717,18 +724,18 @@ func _fill_equipment() -> void:
 
 
 ## The worn item's set: how many pieces are on, and what 2 and 3 give (green once they work).
-func _add_set(item: Item) -> void:
+func _add_set(item: Item, box: VBoxContainer) -> void:
 	if item.set_id == &"":
 		return
 	var pieces := ItemSet.count(_officer, item.set_id)
 	var title := _label("Bộ %s %d/%d" % [ItemSet.title_of(item.set_id), pieces, ItemSet.PIECES], 14)
 	title.add_theme_color_override("font_color", UiPalette.HEADER)
-	_equip_box.add_child(title)
+	box.add_child(title)
 	for need: int in [ItemSet.SMALL, ItemSet.PIECES]:
 		var line := _muted("%d món: %s" % [need, ItemSet.describe(item.set_id, need)])
 		if pieces >= need:
 			line.add_theme_color_override("font_color", UiPalette.GOOD)
-		_equip_box.add_child(line)
+		box.add_child(line)
 
 
 ## Another slot already wears a piece of this item's set.

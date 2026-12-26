@@ -22,11 +22,11 @@ static func short_signed(amount: int) -> String:
 	return ("+" if amount >= 0 else "") + short(amount)
 
 
-## "+2 Lương thực, -1 Gỗ" in `types` order; zero amounts are skipped.
+## "+2 Lương thực, -1 Gỗ" in `types` order, big numbers shortened; zero amounts are skipped.
 static func amounts(values: Dictionary[StringName, int], types: Array[ResourceTypeData], signed: bool = false) -> String:
 	var parts: Array[String] = []
 	for type in types:
 		var amount: int = values.get(type.resource_id, 0)
 		if amount != 0:
-			parts.append(("%+d %s" if signed else "%d %s") % [amount, type.display_name])
+			parts.append("%s %s" % [short_signed(amount) if signed else short(amount), type.display_name])
 	return ", ".join(parts)

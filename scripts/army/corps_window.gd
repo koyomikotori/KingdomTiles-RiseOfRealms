@@ -120,6 +120,7 @@ func open(state: KingdomState) -> void:
 	body.add_child(hint)
 	_resting_row = HBoxContainer.new()
 	_resting_row.add_theme_constant_override("separation", 6)
+	_resting_row.custom_minimum_size.y = 32
 	body.add_child(_resting_row)
 	_columns_box = HBoxContainer.new()
 	_columns_box.add_theme_constant_override("separation", 8)
@@ -465,13 +466,12 @@ func _add_formation(box: VBoxContainer, general: General) -> void:
 	box.add_child(line)
 
 
-## One job for every resting general at once (M30d); gone when nobody rests.
+## One job for every resting general at once (M30d); empty when nobody rests, its room stays.
 func _fill_resting() -> void:
 	for child in _resting_row.get_children():
 		_resting_row.remove_child(child)
 		child.queue_free()
 	var count := _state.resting_generals().size()
-	_resting_row.visible = count > 0
 	if count == 0:
 		return
 	_resting_row.add_child(_label("%d tướng đang nghỉ, giao tất cả:" % count, 14, false))

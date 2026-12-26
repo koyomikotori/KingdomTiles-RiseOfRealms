@@ -13,6 +13,10 @@ func _title() -> String:
 	return "Tuyên chiến với %s" % clan_data().display_name
 
 
+func _leader_answers() -> bool:
+	return true
+
+
 func _build(content: VBoxContainer) -> void:
 	_consequences = _label("", 14)
 	content.add_child(_consequences)

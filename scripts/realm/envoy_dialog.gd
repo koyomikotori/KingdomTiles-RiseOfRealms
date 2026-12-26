@@ -10,6 +10,8 @@ enum Mode { PEACE, ALLIANCE, VISIT, DEMAND }
 
 const WIDTH := 0.56
 const PORTRAIT := 0.5
+## Room for a peace offer with goods.
+const PEACE_HEIGHT := 92.0
 ## Goods choices (value) for a peace offer.
 const GOODS_STEPS: Array[int] = [0, 100, 200, 400, 600]
 
@@ -68,6 +70,8 @@ func open(state: KingdomState, nation: Realm.Nation, mode: Mode) -> void:
 			body.add_child(_return_town)
 	body.add_child(HSeparator.new())
 	_preview = RequirementView.new()
+	if mode == Mode.PEACE:
+		_preview.custom_minimum_size.y = PEACE_HEIGHT
 	body.add_child(_preview)
 	add_action("Gửi sứ giả", _send)
 	if best != null:
@@ -81,7 +85,7 @@ func _card(advisor: Advisor) -> Button:
 	var card := Button.new()
 	card.toggle_mode = true
 	card.focus_mode = Control.FOCUS_NONE
-	card.custom_minimum_size = Vector2(230, 48 * PORTRAIT * 2 + 12)
+	card.custom_minimum_size = Vector2(250, 48 * PORTRAIT * 2 + 12)
 	card.disabled = not advisor.is_ready()
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -98,7 +102,8 @@ func _card(advisor: Advisor) -> Button:
 	info.add_theme_constant_override("separation", 0)
 	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	info.add_child(_on_wood("%s %s" % [advisor.name, advisor.star_text()], 14, UiPalette.ON_WOOD))
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_child(FitLabel.of("%s %s" % [advisor.name, advisor.star_text()], 14, UiPalette.ON_WOOD))
 	info.add_child(_on_wood("Ngoại giao %d" % advisor.stat_for(&"diplomacy"), 12, UiPalette.ON_WOOD_MUTED))
 	if card.disabled:
 		info.add_child(_on_wood(advisor.away_text() if advisor.away else "Bị thương, còn %d lượt" % advisor.wounded_turns,

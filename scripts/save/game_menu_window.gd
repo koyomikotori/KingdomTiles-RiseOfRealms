@@ -18,7 +18,7 @@ func open(state: KingdomState, system: SaveSystem, host: Node) -> void:
 	_state = state
 	_system = system
 	_host = host
-	var body := build_frame("Menu", ACCENT, 0.3)
+	var body := build_frame("Menu", ACCENT, 0.34)
 	body.add_child(_menu_button("Tiếp tục chơi", close))
 	body.add_child(_menu_button("Lưu game", _open_slots.bind(SaveSlotWindow.Mode.SAVE)))
 	body.add_child(_menu_button("Tải game", _open_slots.bind(SaveSlotWindow.Mode.LOAD)))

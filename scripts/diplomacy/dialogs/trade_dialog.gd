@@ -74,5 +74,5 @@ func _on_trade_pressed() -> void:
 	var text := _describe(result, get_id)
 	if ok:
 		Sfx.play(&"coins")
-		text += " Nhận %d %s." % [state.stockpile.get_amount(get_id) - before, _resource_name(get_id)]
+		text += " Nhận %s %s." % [UiFormat.short(state.stockpile.get_amount(get_id) - before), _resource_name(get_id)]
 	set_status(text, ok)
