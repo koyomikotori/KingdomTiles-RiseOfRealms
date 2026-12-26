@@ -10,8 +10,9 @@ const DEFAULT_AMOUNT := 5
 var state: KingdomState
 var clan_id: StringName
 var resource_types: Array[ResourceTypeData] = []
-var _stock_label: Label
-## M26b: the clan leader's answer (portrait + words), shown after an offer or a declaration.
+var _stock: RequirementView
+## M26b: the clan leader (portrait + name, then the answer to an offer or a declaration), there from
+## the start in the dialogs they answer in (_leader_answers), so the answer moves nothing (M30i).
 var _leader_box: HBoxContainer
 var _leader_words: Label
 
@@ -21,18 +22,18 @@ func open(p_state: KingdomState, p_resource_types: Array[ResourceTypeData], p_cl
 	resource_types = p_resource_types
 	clan_id = p_clan_id
 	var body := build_frame(_title(), clan_data().color)
-	_stock_label = _label("", 14)
-	_stock_label.add_theme_color_override("font_color", MUTED_COLOR)
-	_stock_label.visible = _shows_stockpile()
-	body.add_child(_stock_label)
+	_stock = RequirementView.new()
+	_stock.visible = _shows_stockpile()
+	body.add_child(_stock)
 	body.add_child(HSeparator.new())
 	_leader_box = HBoxContainer.new()
 	_leader_box.add_theme_constant_override("separation", 10)
-	_leader_box.visible = false
+	_leader_box.visible = _leader_answers()
 	var portrait := PortraitView.new()
 	portrait.setup(state.clan_leaders.leader_of(state, clan_id), 0.6, clan_data().color)
 	_leader_box.add_child(portrait)
-	_leader_words = _label("", 15)
+	_leader_words = _label(state.clan_leaders.title_of(state, clan_id), 15)
+	_leader_words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_leader_words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_leader_box.add_child(_leader_words)
 	body.add_child(_leader_box)
@@ -46,10 +47,8 @@ func open(p_state: KingdomState, p_resource_types: Array[ResourceTypeData], p_cl
 
 func refresh() -> void:
 	if _shows_stockpile():
-		var parts: Array[String] = []
-		for type in resource_types:
-			parts.append("%s %d" % [type.display_name, state.stockpile.get_amount(type.resource_id)])
-		_stock_label.text = "Kho của bạn: " + " · ".join(parts)
+		_stock.clear()
+		_stock.stock(state.stockpile, "Kho")
 	_refresh()
 
 
@@ -59,7 +58,6 @@ func leader_says(topic: StringName) -> void:
 	if words.is_empty():
 		return
 	_leader_words.text = "%s: “%s”" % [state.clan_leaders.title_of(state, clan_id), words]
-	_leader_box.visible = true
 
 
 func clan_data() -> ClanData:
@@ -73,6 +71,11 @@ func _title() -> String:
 
 
 func _shows_stockpile() -> bool:
+	return false
+
+
+## Whether the clan's leader answers here (leader_says).
+func _leader_answers() -> bool:
 	return false
 
 

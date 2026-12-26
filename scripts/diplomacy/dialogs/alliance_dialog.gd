@@ -13,6 +13,10 @@ func _title() -> String:
 	return "Liên minh với %s" % clan_data().display_name
 
 
+func _leader_answers() -> bool:
+	return true
+
+
 func _build(content: VBoxContainer) -> void:
 	var rules := _label(("Đồng minh gửi %d%% quân hiện có vào mọi trận của bạn (bị cướp, bị xâm lược, đi đánh), trừ khi "
 			+ "kẻ địch là bạn của họ hoặc quân họ dưới %d%%. Liên minh %d lượt, quan hệ +%d suốt thời gian đó; "

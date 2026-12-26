@@ -70,10 +70,13 @@ func open(state: KingdomState, since: RealmSnapshot = null) -> void:
 	row.add_child(_map)
 	var paper := PanelContainer.new()
 	paper.custom_minimum_size.x = PANEL_WIDTH
+	paper.clip_contents = true
 	row.add_child(paper)
 	var scroll := ScrollContainer.new()
 	_scroll = scroll
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	# Its bar has its room from the start: a longer page never narrows the texts (M30i).
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	paper.add_child(scroll)
 	_panel = VBoxContainer.new()
 	_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -208,6 +211,7 @@ func _fill_roster() -> void:
 		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.add_theme_font_size_override("font_size", 13)
+		FitLabel.fit_button(button, 13)
 		if force.has_order():
 			button.add_theme_color_override("font_color", RealmMapView.order_color(force.order).lightened(0.55))
 		row.add_child(button)
@@ -267,6 +271,7 @@ func _fill_nations() -> void:
 					_refresh())
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.add_theme_font_size_override("font_size", 13)
+		FitLabel.fit_button(button, 13)
 		button.custom_minimum_size.y = 32
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if dip.in_bloc(nation.id) and nation.vassal == null:

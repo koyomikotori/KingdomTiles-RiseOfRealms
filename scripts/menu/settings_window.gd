@@ -5,26 +5,32 @@ extends ModalWindow
 ## `GameSettings.notifier.changed`.
 
 const ACCENT := UiPalette.ACCENT
-const SLIDER_WIDTH := 220.0
+const SLIDER_WIDTH := 320.0
 const SCALE_STEP := 10
 
 
 func open() -> void:
-	var body := build_frame("Cài đặt", ACCENT, 0.34)
+	var body := build_frame("Cài đặt", ACCENT, 0.52)
 	body.add_child(_volume_row("Nhạc nền", GameSettings.music_volume(), GameSettings.set_music_volume, false))
 	body.add_child(_volume_row("Âm thanh hiệu ứng", GameSettings.sound_volume(), GameSettings.set_sound_volume, true))
 	body.add_child(_volume_row("Âm thanh nền", GameSettings.ambience_volume(), GameSettings.set_ambience_volume, false))
 	body.add_child(_speed_row())
-	body.add_child(_toggle("Hiệu ứng bản đồ", GameSettings.map_effects, GameSettings.set_map_effects))
-	body.add_child(_toggle("Ngày đêm", GameSettings.day_night, GameSettings.set_day_night))
-	body.add_child(_toggle("Hoạt cảnh", GameSettings.cutscenes, GameSettings.set_cutscenes))
-	body.add_child(_toggle("Rung màn hình", GameSettings.screen_shake, GameSettings.set_screen_shake))
-	body.add_child(_toggle("Nhắc việc trước khi hết lượt", GameSettings.end_turn_reminder,
+	# Two columns: everything shows without scrolling on a 720p screen (M30i).
+	var toggles := GridContainer.new()
+	toggles.columns = 2
+	toggles.add_theme_constant_override("h_separation", 8)
+	toggles.add_theme_constant_override("v_separation", 8)
+	body.add_child(toggles)
+	toggles.add_child(_toggle("Hiệu ứng bản đồ", GameSettings.map_effects, GameSettings.set_map_effects))
+	toggles.add_child(_toggle("Ngày đêm", GameSettings.day_night, GameSettings.set_day_night))
+	toggles.add_child(_toggle("Hoạt cảnh", GameSettings.cutscenes, GameSettings.set_cutscenes))
+	toggles.add_child(_toggle("Rung màn hình", GameSettings.screen_shake, GameSettings.set_screen_shake))
+	toggles.add_child(_toggle("Nhắc việc trước khi hết lượt", GameSettings.end_turn_reminder,
 			GameSettings.set_end_turn_reminder))
-	body.add_child(_toggle("Luôn để máy chọn quyết sách trong trận", GameSettings.auto_decisions,
+	toggles.add_child(_toggle("Máy tự chọn quyết sách", GameSettings.auto_decisions,
 			GameSettings.set_auto_decisions))
 	if not OS.has_feature("mobile"):
-		body.add_child(_toggle("Toàn màn hình", GameSettings.fullscreen, GameSettings.set_fullscreen))
+		toggles.add_child(_toggle("Toàn màn hình", GameSettings.fullscreen, GameSettings.set_fullscreen))
 	body.add_child(_scale_row())
 	var hint := _label("Hiệu ứng bản đồ: công trình chuyển động, người và vật đi lại, pháo hoa. Âm thanh nền: tiếng mùa, chim và công trình trên bản đồ.", 13)
 	hint.add_theme_color_override("font_color", MUTED_COLOR)
@@ -118,6 +124,8 @@ func _scale_row() -> Control:
 func _toggle(title: String, getter: Callable, setter: Callable) -> Button:
 	var button := _button("", func() -> void: pass)
 	button.custom_minimum_size = Vector2(0, 48)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.clip_text = true
 	var refresh := func() -> void: button.text = "%s: %s" % [title, "Bật" if getter.call() else "Tắt"]
 	refresh.call()
 	button.pressed.connect(func() -> void:

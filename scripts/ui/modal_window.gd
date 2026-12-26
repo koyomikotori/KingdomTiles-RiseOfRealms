@@ -30,6 +30,10 @@ var _close_button: Button
 var _closable := true
 ## The top edge is fixed (_pin_top): the window only grows downward.
 var _pinned := false
+## While true the window never gets smaller than it has been (_hold): only another tab or another
+## screen size lets it.
+var _holding := false
+var _hold_queued := false
 ## The body sits in this: a window taller than the screen keeps its size and its body scrolls
 ## (drag with a finger, M15a) instead of the whole window shrinking.
 var _frame_scroll: ScrollContainer
@@ -63,6 +67,7 @@ func build_frame(title_text: String, accent: Color, width_share: float = WIDTH_S
 	add_child(panel)
 	# A small game window: a window taller or wider than it shrinks to fit (GDD §10.2).
 	panel.resized.connect(func() -> void:
+		_hold_soon(panel)
 		_keep_on_screen(panel)
 		ScreenFit.shrink_to_fit(panel, get_viewport_rect().size))
 	_pin_top.call_deferred(panel)
@@ -84,6 +89,8 @@ func build_frame(title_text: String, accent: Color, width_share: float = WIDTH_S
 	# body's width, so wrapped text changed its height, which changed whether the bar was needed —
 	# an endless layout loop that crashed the game in full screen (pay_demand event, M18a fix).
 	_frame_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
+	# Height held from a taller page goes to the body, so the buttons under it stay where they are.
+	_frame_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layout.add_child(_frame_scroll)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 8)
@@ -92,7 +99,10 @@ func build_frame(title_text: String, accent: Color, width_share: float = WIDTH_S
 	_frame_body = body
 	_frame_panel = panel
 	body.minimum_size_changed.connect(_fit_body)
-	get_viewport().size_changed.connect(_fit_body)
+	get_viewport().size_changed.connect(func() -> void:
+		_fit_body()
+		if _pinned:
+			_center(panel))
 	_status = _label("", 14)
 	_status.custom_minimum_size.y = STATUS_HEIGHT
 	layout.add_child(_status)
@@ -113,7 +123,8 @@ func _fit_body() -> void:
 		return
 	_fitting = true
 	var wanted := _frame_body.get_combined_minimum_size().y
-	var others := _frame_panel.get_combined_minimum_size().y - _frame_scroll.custom_minimum_size.y
+	# The panel's own minimum, without the height it holds (_hold).
+	var others := _frame_panel.get_minimum_size().y - _frame_scroll.custom_minimum_size.y
 	var room := maxf(MIN_BODY_HEIGHT, get_viewport_rect().size.y - SCREEN_MARGIN * 2.0 - others)
 	if is_instance_valid(_flex):
 		# Everything but the flexible part, then the flexible part gets what is left (up to its
@@ -139,6 +150,10 @@ func _pin_top(panel: Control) -> void:
 	if not is_instance_valid(panel):
 		return
 	_pinned = true
+	# An inner list keeps the room of its scrollbar too: the cards in it do not move aside when it comes.
+	for scroll: ScrollContainer in panel.find_children("*", "ScrollContainer", true, false):
+		if scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_AUTO:
+			scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	for tabs: TabContainer in panel.find_children("*", "TabContainer", true, false):
 		tabs.tab_changed.connect(func(_tab: int) -> void: _center(panel))
 
@@ -146,6 +161,8 @@ func _pin_top(panel: Control) -> void:
 ## Centers the window on its current height, once the containers have sorted (a frame or two),
 ## and fixes its top edge there.
 func _center(panel: Control) -> void:
+	_holding = false
+	panel.custom_minimum_size = Vector2.ZERO
 	for i in 2:
 		await get_tree().process_frame
 	if not is_instance_valid(panel):
@@ -156,9 +173,30 @@ func _center(panel: Control) -> void:
 	panel.offset_top = top
 	panel.offset_bottom = top
 	_keep_on_screen(panel)
+	_holding = true
+	_hold(panel)
 
 
-## The window shows another page (an answer's result instead of its choices): it centers itself again
+## Holds the new size once it has settled: wrapped text is very tall for a frame, until it knows its width.
+func _hold_soon(panel: Control) -> void:
+	if not _holding or _hold_queued:
+		return
+	_hold_queued = true
+	for i in 2:
+		await get_tree().process_frame
+	_hold_queued = false
+	if is_instance_valid(panel):
+		_hold(panel)
+
+
+## A window that got taller or wider stays that size (M30i): a line that goes away, or an answer shorter than
+## its question, never makes the frame shrink or its buttons jump.
+func _hold(panel: Control) -> void:
+	if _holding:
+		panel.custom_minimum_size = panel.custom_minimum_size.max(panel.size)
+
+
+## The window shows another, taller page (picking a general after an answer): it centers itself again
 ## for it, out of sight for the moment that takes.
 func recenter() -> void:
 	_frame_panel.modulate.a = 0.0

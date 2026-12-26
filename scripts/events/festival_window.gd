@@ -5,6 +5,7 @@ extends ModalWindow
 ## window closes (already over when the general fought alone). Also shows how a bout ended.
 
 const WIDTH := 0.74
+const PICKER_COLUMNS := 4
 const ICONS: Dictionary[StringName, StringName] = {Festivals.FEAST: &"people", Festivals.TROOPS: &"achievement_military",
 		Festivals.GIFTS: &"renown", Festivals.LANTERNS: &"people", Festivals.BOUT: &"achievement_officers",
 		Festivals.ENVOYS: &"achievement_diplomacy"}
@@ -29,6 +30,10 @@ func open(state: KingdomState) -> void:
 	body.add_child(_cards)
 	for choice: StringName in Festivals.CHOICES[festival]:
 		_cards.add_child(_card(choice))
+	if Festivals.CHOICES[festival].has(Festivals.BOUT):
+		# As tall as the general picker that takes its place: a line and rows of PICKER_COLUMNS cards.
+		var rows := ceili(FestivalBout.fighters(state).size() / float(PICKER_COLUMNS))
+		_cards.custom_minimum_size.y = 34.0 + 64.0 * rows
 	_picker = VBoxContainer.new()
 	_picker.add_theme_constant_override("separation", 10)
 	_picker.hide()

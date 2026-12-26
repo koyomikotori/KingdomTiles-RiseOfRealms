@@ -17,6 +17,10 @@ func _shows_stockpile() -> bool:
 	return true
 
 
+func _leader_answers() -> bool:
+	return true
+
+
 func _build(content: VBoxContainer) -> void:
 	_info = _label("", 14)
 	content.add_child(_info)

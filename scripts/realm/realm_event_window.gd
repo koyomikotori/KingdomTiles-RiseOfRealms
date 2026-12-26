@@ -38,6 +38,8 @@ func open(state: KingdomState) -> void:
 	body.add_child(_helpers)
 	_done = add_action("Đóng", close)
 	_done.hide()
+	# Its room is there from the start: "Đóng" comes with the answer.
+	_actions.custom_minimum_size.y = _done.custom_minimum_size.y
 	match kind:
 		RealmEvents.DISASTER:
 			_story.text = _events.story(realm)
@@ -286,7 +288,6 @@ func _tell(result: Dictionary) -> void:
 	_story.text = result.text
 	_story.add_theme_color_override("font_color", UiPalette.TEXT if result.good else UiPalette.WARNING)
 	_done.show()
-	recenter()
 
 
 func _show_crowned() -> void:

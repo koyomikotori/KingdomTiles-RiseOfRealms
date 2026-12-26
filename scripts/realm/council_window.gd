@@ -6,6 +6,8 @@ extends ModalWindow
 ## closable before every petition is answered.
 
 const WIDTH := 0.66
+## Room for the longest answers, so every petition of a council has the same window.
+const CHOICES_HEIGHT := 164.0
 
 var _state: KingdomState
 var _hall: CouncilHall
@@ -29,8 +31,10 @@ func open(state: KingdomState) -> void:
 	body.add_child(_speech)
 	_choices = HBoxContainer.new()
 	_choices.add_theme_constant_override("separation", 10)
+	_choices.custom_minimum_size.y = CHOICES_HEIGHT
 	body.add_child(_choices)
 	_next = add_action("Bãi triều", _go_on)
+	_actions.custom_minimum_size.y = _next.custom_minimum_size.y
 	_show_petition()
 
 

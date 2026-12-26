@@ -10,6 +10,10 @@ func _title() -> String:
 	return "Bất tương xâm với %s" % clan_data().display_name
 
 
+func _leader_answers() -> bool:
+	return true
+
+
 func _build(content: VBoxContainer) -> void:
 	var rules := _label(("Trong %d lượt, %s không tuyên chiến với bạn dù quan hệ có xấu đi, quan hệ +%d, và họ không "
 			+ "gửi quân giúp bạn của họ khi bạn đánh bạn họ. Nếu bạn tuyên chiến với họ, hiệp định bị phá và mọi gia tộc "

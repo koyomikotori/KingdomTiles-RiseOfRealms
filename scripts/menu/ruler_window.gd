@@ -8,6 +8,9 @@ extends ModalWindow
 ## The ruler is chosen: Ruler.PRESETS index, name, honor ("" none) and frame id ("" the gold one).
 signal chosen(preset: int, ruler_name: String, honor: String, frame: String)
 
+## The background's lines keep this room, so stepping through the rulers moves nothing.
+const ORIGIN_HEIGHT := 42.0
+
 var _preset := 0
 var _color := KingdomState.PLAYER_COLOR
 var _portrait: PortraitView
@@ -31,23 +34,35 @@ func open(preset: int, ruler_name: String, color: Color, honor: String = "", fra
 	_frames.append_array(Achievements.unlocked_rewards("frame"))
 	_honor = maxi(0, _honors.find(honor))
 	_frame = maxi(0, _frames.find(frame))
-	var body := build_frame("Chúa công", UiPalette.TEXT, 0.4)
+	var body := build_frame("Chúa công", UiPalette.TEXT, 0.62)
 	_portrait = PortraitView.new()
 	_portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	body.add_child(_portrait)
+	# The portrait with its arrows on the left, everything written on the right: no scrolling (M30i).
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 20)
+	body.add_child(columns)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 10)
+	columns.add_child(left)
+	left.add_child(_portrait)
+	body = VBoxContainer.new()
+	body.add_theme_constant_override("separation", 10)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(body)
 	_title = _label("", 16, false)
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var previous := _button("←", _step.bind(-1))
 	var next := _button("→", _step.bind(1))
 	for button in [previous, next]:
-		button.custom_minimum_size = Vector2(56, 44)
-	body.add_child(_row([previous, _title, next]))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_child(_row([previous, next]))
+	body.add_child(_title)
 	_origin = _label("", 14)
 	_origin.add_theme_color_override("font_color", MUTED_COLOR)
+	_origin.custom_minimum_size.y = ORIGIN_HEIGHT
 	body.add_child(_origin)
 	body.add_child(_label("Tên gọi (cố vấn vẫn gọi là \"Chúa công\"):", 15, false))
 	_name_edit = LineEdit.new()
+	_name_edit.add_theme_color_override("font_placeholder_color", MUTED_COLOR)
 	_name_edit.placeholder_text = Ruler.DEFAULT_NAME
 	_name_edit.max_length = Ruler.MAX_NAME_LENGTH
 	_name_edit.text = ruler_name if ruler_name != Ruler.DEFAULT_NAME else ""

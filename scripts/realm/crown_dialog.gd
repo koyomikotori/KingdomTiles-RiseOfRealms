@@ -9,6 +9,8 @@ signal done
 
 const WIDTH := 0.56
 const PORTRAIT := 0.5
+## Room for what a king brings, kept before one is picked.
+const PREVIEW_HEIGHT := 180.0
 
 var _state: KingdomState
 var _nation: Realm.Nation
@@ -34,6 +36,7 @@ func open(state: KingdomState, nation: Realm.Nation) -> void:
 	body.add_child(_label("Võ lực, Thống suất tính không kèm trang bị (trang bị được thu về kho).", 13))
 	body.add_child(HSeparator.new())
 	_preview = RequirementView.new()
+	_preview.custom_minimum_size.y = PREVIEW_HEIGHT
 	body.add_child(_preview)
 	add_action("Phong vương", _ask, true)
 	_refresh()
