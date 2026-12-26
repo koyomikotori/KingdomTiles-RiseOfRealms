@@ -84,6 +84,24 @@ func test_skipping_still_ends_the_turn() -> void:
 		overlay.free()
 
 
+func test_a_skipped_night_after_a_quiet_turn_gets_bright_again() -> void:
+	for before: float in [0.1, 0.9, 1.4]:
+		var overlay := DayOverlay.new()
+		overlay.set_phase(DayCycle.Phase.MORNING, false)
+		var night := NightScene.new()
+		night.start(overlay, Rect2(0, 0, 800, 600), func() -> Dictionary: return {"title": "", "line": ""})
+		var gone := 0.0
+		while gone < before:
+			night.advance(0.05)
+			gone += 0.05
+		night.skip()
+		# No piece was placed: the new morning is the phase the old day already had.
+		overlay.set_phase(DayCycle.Phase.MORNING, false)
+		check(overlay._tint_now().is_equal_approx(DayOverlay.TINTS[DayCycle.Phase.MORNING]), "Morning light, skipped at %.1f" % before)
+		check(overlay.darkness() < 0.01, "Lamps out")
+		overlay.free()
+
+
 func test_torches_come_from_the_enemys_side() -> void:
 	var night := NightScene.new()
 	night.area = Rect2(0, 50, 1000, 600)

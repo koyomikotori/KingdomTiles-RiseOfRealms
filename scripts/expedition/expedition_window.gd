@@ -9,6 +9,7 @@ extends ModalWindow
 signal replay_requested(index: int)
 
 const LIST_HEIGHT := 360
+const NOTES_HEIGHT := 38.0
 
 var _state: KingdomState
 var _general: General
@@ -88,36 +89,45 @@ func _refresh_pick() -> void:
 		_pick_box.remove_child(child)
 		child.queue_free()
 	_pick_box.add_child(_label("Tướng dẫn đội:", 15, false))
-	var generals := HFlowContainer.new()
+	var generals := PickCard.grid(3)
 	_pick_box.add_child(generals)
-	generals.add_child(_choice("Không cử", _general == null, func() -> void:
+	generals.add_child(_choice("Không cử", "", _general == null, func() -> void:
 		_general = null
 		_refresh_pick()))
 	for general in _state.generals.generals:
-		var button := _choice("%s %s · %d đơn vị" % [general.name, general.star_text(), _state.army.corps_of(general).size()],
+		var free := _state.general_free(general)
+		var card := _choice("%s %s" % [general.name, general.star_text()],
+				"%d đơn vị" % _state.army.corps_of(general).size() if free else PickCard.busy_text(general),
 				_general == general, func() -> void:
 			_general = general
 			_chosen = _state.army.corps_of(general)
 			_refresh_pick())
-		button.disabled = not _state.general_free(general)
-		generals.add_child(button)
+		if not free:
+			card.lock()
+		generals.add_child(card)
 	_pick_box.add_child(_label("Mưu sĩ:", 15, false))
-	var advisors := HFlowContainer.new()
+	var advisors := PickCard.grid(3)
 	_pick_box.add_child(advisors)
-	advisors.add_child(_choice("Không cử", _advisor == null, func() -> void:
+	advisors.add_child(_choice("Không cử", "", _advisor == null, func() -> void:
 		_advisor = null
 		_refresh_pick()))
 	for advisor in _state.advisors.advisors:
-		var post := " · " + Advisors.POST_NAMES[advisor.post] if advisor.post != Advisor.NO_POST else ""
-		var button := _choice("%s %s%s" % [advisor.name, advisor.star_text(), post], _advisor == advisor, func() -> void:
+		var post: String = Advisors.POST_NAMES[advisor.post] if advisor.post != Advisor.NO_POST else "Chưa giữ chức"
+		var card := _choice("%s %s" % [advisor.name, advisor.star_text()], post, _advisor == advisor, func() -> void:
 			_advisor = advisor
 			_refresh_pick())
-		button.disabled = not advisor.is_ready()
-		advisors.add_child(button)
+		if not advisor.is_ready():
+			card.lock()
+		advisors.add_child(card)
+	# Always takes its two lines, so the squads below stay where they are.
+	var notes: Array[String] = []
 	if _advisor != null and _advisor.post != Advisor.NO_POST:
-		_pick_box.add_child(_muted("Mưu sĩ giữ chức %s: chức này tạm mất tác dụng tới khi họ về." % Advisors.POST_NAMES[_advisor.post]))
+		notes.append("Mưu sĩ giữ chức %s: chức này tạm mất tác dụng tới khi họ về." % Advisors.POST_NAMES[_advisor.post])
 	if _general != null and _general == _state.generals.commander:
-		_pick_box.add_child(_muted("Tổng tướng đi vắng: tướng ở nhà nhiều sao nhất tạm chỉ huy quân giữ nhà."))
+		notes.append("Tổng tướng đi vắng: tướng ở nhà nhiều sao nhất tạm chỉ huy quân giữ nhà.")
+	var note_label := _muted("\n".join(notes))
+	note_label.custom_minimum_size.y = NOTES_HEIGHT
+	_pick_box.add_child(note_label)
 	_count_label = _label("", 15, false)
 	_pick_box.add_child(_count_label)
 	var squads := GridContainer.new()
@@ -185,12 +195,8 @@ func _team_text(expedition: Expedition) -> String:
 	return "Đội thảo phạt: %s. Đã thắng %d trận." % [", ".join(parts), expedition.wins]
 
 
-func _choice(text: String, chosen: bool, on_pressed: Callable) -> Button:
-	var button := _button(text, on_pressed)
-	button.toggle_mode = true
-	button.button_pressed = chosen
-	button.custom_minimum_size = Vector2(140, 38)
-	return button
+func _choice(title: String, note: String, chosen: bool, on_pressed: Callable) -> PickCard:
+	return PickCard.of(title, note, "✓" if chosen else "", chosen, on_pressed)
 
 
 func _muted(text: String) -> Label:

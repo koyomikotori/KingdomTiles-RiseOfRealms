@@ -26,6 +26,11 @@ var _marks_most := 0
 ## Progress of what goes on (a stage growing, a technique studied), 0–1; < 0: no bar.
 var _progress := -1.0
 var _body: VBoxContainer
+## The card is at least this tall, so cards of one page can match.
+var least_height := 0.0:
+	set(value):
+		least_height = value
+		_fit()
 
 
 func setup(picture: Texture2D, title: String, state: State, marks: int = 0, marks_most: int = 0, progress: float = -1.0) -> void:
@@ -76,7 +81,8 @@ func _picture_size() -> Vector2:
 
 func _fit() -> void:
 	var inside := _body.get_combined_minimum_size()
-	custom_minimum_size = Vector2(_picture_size().x + EDGE * 2.0, EDGE * 2.0 + _picture_size().y + RIBBON + 3.0 + inside.y)
+	custom_minimum_size = Vector2(_picture_size().x + EDGE * 2.0,
+			maxf(least_height, EDGE * 2.0 + _picture_size().y + RIBBON + 3.0 + inside.y))
 	_body.size = inside
 
 

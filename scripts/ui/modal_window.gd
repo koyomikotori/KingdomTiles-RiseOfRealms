@@ -158,6 +158,15 @@ func _center(panel: Control) -> void:
 	_keep_on_screen(panel)
 
 
+## The window shows another page (an answer's result instead of its choices): it centers itself again
+## for it, out of sight for the moment that takes.
+func recenter() -> void:
+	_frame_panel.modulate.a = 0.0
+	await _center(_frame_panel)
+	if is_instance_valid(_frame_panel):
+		_frame_panel.modulate.a = 1.0
+
+
 ## A pinned window that grew past the bottom of the screen (a taller tab) moves up just enough;
 ## one taller than the screen goes back to the middle, where ScreenFit shrinks it to fit.
 func _keep_on_screen(panel: Control) -> void:

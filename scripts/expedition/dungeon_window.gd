@@ -50,22 +50,24 @@ func _refresh() -> void:
 		_box.remove_child(child)
 		child.queue_free()
 	_box.add_child(_label("Tướng dẫn đội:", 15, false))
-	var generals := HFlowContainer.new()
+	var generals := PickCard.grid(3)
 	_box.add_child(generals)
-	generals.add_child(_choice("Không cử", _general == null, func() -> void:
+	generals.add_child(_choice("Không cử", "", _general == null, func() -> void:
 		_general = null
 		_chosen.clear()
 		_refresh()))
 	for general in _state.generals.generals:
-		var button := _choice("%s %s · %d đơn vị" % [general.name, general.star_text(), _state.army.corps_of(general).size()],
+		var free := _state.general_free(general)
+		var card := _choice("%s %s" % [general.name, general.star_text()],
+				"%d đơn vị" % _state.army.corps_of(general).size() if free else PickCard.busy_text(general),
 				_general == general, func() -> void:
 			_general = general
 			_chosen = _state.army.corps_of(general)
 			_refresh())
-		button.disabled = not _state.general_free(general)
-		generals.add_child(button)
-	var squads := GridContainer.new()
-	squads.columns = 2
+		if not free:
+			card.lock()
+		generals.add_child(card)
+	var squads := PickCard.grid(2)
 	if _general != null:
 		_box.add_child(_label("Bộ của %s (%d đơn vị):" % [_general.name, _chosen.size()], 15, false))
 		_box.add_child(squads)
@@ -80,11 +82,11 @@ func _refresh() -> void:
 	_box.add_child(squads)
 	for squad in _state.army.garrison():
 		var unit := _state.units[squad.unit_id]
-		var button := _choice("%s (%d/%d)" % [unit.display_name, squad.soldiers, unit.squad_size], _chosen.has(squad),
+		var card := _choice(unit.display_name, "%d/%d lính" % [squad.soldiers, unit.squad_size], _chosen.has(squad),
 				_toggle.bind(squad))
-		button.custom_minimum_size.x = 260
-		button.disabled = squad.away or (not _chosen.has(squad) and _chosen.size() >= Dungeon.MAX_TEAM)
-		squads.add_child(button)
+		if squad.away or (not _chosen.has(squad) and _chosen.size() >= Dungeon.MAX_TEAM):
+			card.lock()
+		squads.add_child(card)
 	_finish()
 
 
@@ -102,12 +104,8 @@ func _toggle(squad: Army.Squad) -> void:
 	_refresh()
 
 
-func _choice(text: String, chosen: bool, on_pressed: Callable) -> Button:
-	var button := _button("✓ " + text if chosen else text, on_pressed)
-	button.toggle_mode = true
-	button.button_pressed = chosen
-	button.custom_minimum_size = Vector2(140, 38)
-	return button
+func _choice(title: String, note: String, chosen: bool, on_pressed: Callable) -> PickCard:
+	return PickCard.of(title, note, "✓" if chosen else "", chosen, on_pressed)
 
 
 func _enter() -> void:
