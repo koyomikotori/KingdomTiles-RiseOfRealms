@@ -310,6 +310,12 @@ func update_view(battle_delta: float, new_events: Array[Dictionary]) -> void:
 	queue_redraw()
 
 
+## The battle goes on here after the wall (M31b): only those who are left, each at home.
+func settle() -> void:
+	snap_to_end()
+	relayout()
+
+
 ## After a skip: jump every unit to its final place and drop pending effects.
 func snap_to_end() -> void:
 	_projectiles.clear()
@@ -937,6 +943,7 @@ func _draw_backdrop() -> void:
 	var bands := 6
 	var weather := _simulator.record.weather if _simulator != null else BattleField.Weather.SUNNY
 	var terrain := _simulator.record.terrain if _simulator != null else BattleField.Terrain.PLAIN
+	var siege := _simulator.record.siege if _simulator != null else {}
 	var before := _simulator.record.weather_before if _simulator != null else weather
 	var turned := _weather_turned()
 	var grey := GREY_SKY_SHARE * lerpf(float(before in GREY_WEATHERS), float(weather in GREY_WEATHERS), turned)
@@ -948,6 +955,9 @@ func _draw_backdrop() -> void:
 		for i in 3:
 			var x := fposmod(i * size.x / 3.0 + _clock * CLOUD_SPEED * (1 + i * 0.3), size.x + 120.0) - 100.0
 			_draw_scaled(cloud, Vector2(x, horizon * (0.12 + i * 0.13)), BACKDROP_SCALE)
+	if not siege.is_empty() and not siege.sally:
+		_draw_city(siege.style, horizon)
+		return
 	var mountains := GameArt.battle(&"mountains")
 	if mountains != null:
 		var height := mountains.get_size().y * BACKDROP_SCALE
@@ -971,6 +981,9 @@ func _draw_backdrop() -> void:
 	if terrain == BattleField.Terrain.FOREST:
 		_draw_tree_line(horizon)
 	var defending := _left_side == BattleRecord.DEFENDER
+	if not siege.is_empty():  # they came out: their castle behind them (M31b)
+		_draw_castle(siege, horizon)
+		return
 	var piece := GameArt.battle(&"town" if defending else &"camp")
 	if piece == null:
 		return
@@ -982,6 +995,35 @@ func _draw_backdrop() -> void:
 		var team := GameArt.battle(&"camp_team")
 		if team != null:
 			_draw_scaled(team, at, BACKDROP_SCALE, _simulator.record.sides[1 - _left_side].color)
+
+
+## The second stage of a siege (M31b): a street of the nation's own houses, its paving underfoot.
+func _draw_city(style: StringName, horizon: float) -> void:
+	_draw_street(style, horizon + 4.0)
+	var floor_tile := GameArt.siege(style, &"floor")
+	draw_set_transform(Vector2(0, horizon), 0.0, Vector2.ONE * GROUND_SCALE)
+	draw_texture_rect(floor_tile, Rect2(0, 0, size.x / GROUND_SCALE + 1, (size.y - horizon) / GROUND_SCALE + 1), true)
+	draw_set_transform(Vector2.ZERO)
+
+
+## The row of houses with its foot on `foot`.
+func _draw_street(style: StringName, foot: float) -> void:
+	var street := GameArt.siege(style, &"city")
+	draw_set_transform(Vector2(0, foot - street.get_size().y * BACKDROP_SCALE), 0.0, Vector2.ONE * BACKDROP_SCALE)
+	draw_texture_rect(street, Rect2(0, 0, size.x / BACKDROP_SCALE + 1, street.get_size().y), true)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_castle(siege: Dictionary, horizon: float) -> void:
+	var castle := GameArt.nation_castle(siege.style, siege.capital)
+	if castle == null:
+		castle = GameArt.battle(&"town")
+	var extent := castle.get_size() * BACKDROP_SCALE
+	var at := Vector2(24.0 if _defender_screen_side() == 0 else size.x - extent.x - 24.0, horizon - extent.y + 12.0)
+	_draw_scaled(castle, at, BACKDROP_SCALE)
+	var team := GameArt.nation_castle(siege.style, siege.capital, "_team")
+	if team != null:
+		_draw_scaled(team, at, BACKDROP_SCALE, siege.color)
 
 
 # --- Terrain and weather (M21b) -----------------------------------------------------------

@@ -29,7 +29,15 @@ const LOSS_COLOR := Color(1.0, 0.5, 0.45)
 var _playback: BattlePlayback
 ## The battle side controlled by the player, drawn on the left.
 var _player_side := BattleRecord.DEFENDER
+## The field shown now: _field, or the wall in the first stage of a siege (M31b).
 var _view: BattleView
+var _field: BattleView
+var _siege: SiegeView
+## Everything over the field: cut-ins, scrolls, panels.
+var _overlay: Control
+## Real seconds left of the scene at the gate before a siege, and of the rush into the city.
+var _intro := 0.0
+var _rush := 0.0
 var _cut_in: SkillCutIn
 var _stratagem_cut_in: StratagemCutIn
 var _tense := false
@@ -98,7 +106,46 @@ func start(simulator: BattleSimulator, player_side: int, title: String, decision
 	_hold_button_widths(simulator)
 	_select_speed(mini(GameSettings.battle_speed(), BattlePlayback.SPEEDS.size() - 1), false)
 	Sfx.play(&"battle_start")
+	if _siege != null:
+		_playback.paused = true
+		_pause_button.disabled = true
+		_intro = SiegeView.INTRO_TIME
+		_add_battle_line("Địch mở cổng nghênh chiến!" if simulator.record.siege.sally else "Địch đóng cổng cố thủ!")
+		_stratagem_timer = SiegeView.INTRO_TIME
+		return
 	_begin_formation(simulator.record.sides[player_side])
+
+
+## The gate has opened or shut (M31b): now the lines are arranged.
+func _end_intro() -> void:
+	_intro = 0.0
+	_stratagem_label.text = ""
+	_stratagem_timer = 0.0
+	_playback.paused = false
+	_pause_button.disabled = false
+	if _playback.simulator.record.siege.sally:
+		_enter_field()
+	else:
+		_siege.begin()
+	_begin_formation(_playback.simulator.record.sides[_player_side])
+
+
+## From the wall to the field or the city behind it.
+func _enter_field() -> void:
+	_rush = 0.0
+	if _siege == null:
+		return
+	ScreenFade.cut()
+	_siege.queue_free()
+	_siege = null
+	_view = _field
+	_field.visible = true
+	_field.settle()
+
+
+## The first stage of a siege is on.
+func _at_the_wall() -> bool:
+	return _siege != null
 
 
 ## The pre-battle step: paused, the formation panel over the battlefield.
@@ -107,13 +154,14 @@ func _begin_formation(side: BattleSide) -> void:
 		return
 	_playback.paused = true
 	_formation = FormationPanel.new()
+	_formation.siege = _at_the_wall()
 	_formation.setup(side, get_viewport_rect().size - FORMATION_AROUND if is_inside_tree() else FormationPanel.MAX_SIZE)
 	_formation.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_formation.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_formation.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_formation.changed.connect(func() -> void: _view.relayout())
 	_formation.started.connect(_end_formation)
-	_view.add_child(_formation)
+	_overlay.add_child(_formation)
 	_pause_button.disabled = true
 
 
@@ -136,6 +184,22 @@ func hide_retreat() -> void:
 func _process(delta: float) -> void:
 	if _playback == null:
 		return
+	if _intro > 0.0:
+		_intro -= delta
+		_refresh_orders()
+		_siege.play(delta)
+		_shake_field(delta)
+		if _intro <= 0.0:
+			_end_intro()
+		return
+	if _rush > 0.0:
+		if not _user_paused():
+			_rush -= delta * sqrt(_playback.speed)
+			_siege.play(delta * sqrt(_playback.speed))
+		_shake_field(delta)
+		if _rush <= 0.0:
+			_enter_field()
+		return
 	# A general's skill holds the battle for a moment.
 	var held := _cut_in.is_playing()
 	_cut_in.advance(delta, _playback.speed)
@@ -144,7 +208,11 @@ func _process(delta: float) -> void:
 		events = _playback.advance(delta)
 	var battle_delta := 0.0 if _playback.paused or held else delta * _playback.pace()
 	_view.update_view(battle_delta, events)
-	_view.position = _view.shake_offset(delta)
+	_shake_field(delta)
+	if _at_the_wall() and events.any(func(event: Dictionary) -> bool: return event.type == &"breached"):
+		_rush = SiegeView.RUSH_TIME
+		Sfx.play(&"demolish")
+		Sfx.play(&"horn")
 	if not _tense and not _playback.is_finished() and is_tense(_playback.simulator.record):
 		_tense = true
 		Sfx.music(&"battle_tense")
@@ -172,6 +240,15 @@ func _process(delta: float) -> void:
 			queue_free()
 
 
+func _user_paused() -> bool:
+	return _playback.paused
+
+
+func _shake_field(delta: float) -> void:
+	_view.position = _view.shake_offset(delta)
+	_overlay.position = _view.position
+
+
 ## One side is close to breaking.
 static func is_tense(record: BattleRecord) -> bool:
 	for side in record.sides:
@@ -189,6 +266,8 @@ static func is_tense(record: BattleRecord) -> bool:
 ## lines are in melee (CLASH_INTERVAL real seconds, faster at higher speeds).
 func _play_sounds(events: Array[Dictionary], delta: float) -> void:
 	for event in events:
+		if event.side == BattleRecord.NO_SIDE:
+			continue
 		var side := _playback.simulator.record.sides[event.side]
 		var unit: BattleSide.Unit = side.units[event.unit] if event.unit >= 0 and event.unit < side.units.size() else null
 		match event.type:
@@ -218,7 +297,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if is_instance_valid(_decision) and event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2, KEY_KP_1, KEY_KP_2]:
 		_decision.answer(0 if event.keycode in [KEY_1, KEY_KP_1] else 1)
 	elif event.pressed and not event.echo and event.keycode == KEY_SPACE:
-		if _formation != null:
+		if _intro > 0.0:
+			_end_intro()
+		elif _formation != null:
 			_end_formation()
 		else:
 			_toggle_pause()
@@ -265,8 +346,10 @@ static func field_row(record: BattleRecord, font_size: int) -> Control:
 	row.add_theme_constant_override("separation", 6)
 	var parts := [[BattleField.TERRAIN_ICONS[record.terrain], BattleField.TERRAIN_NAMES[record.terrain]],
 			[BattleField.WEATHER_ICONS[record.weather], BattleField.WEATHER_NAMES[record.weather]]]
+	if not record.siege.is_empty() and not record.siege.sally:
+		parts[0] = [&"", "Thành trì cấp %d" % record.siege.level]
 	for part in parts:
-		var texture := GameArt.icon(part[0])
+		var texture := GameArt.icon(part[0]) if part[0] != &"" else null
 		if texture != null:
 			var icon := TextureRect.new()
 			icon.texture = texture
@@ -305,13 +388,26 @@ func _build_middle(simulator: BattleSimulator) -> Control:
 	_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_view.setup(simulator, _player_side)
 	holder.add_child(_view)
+	_field = _view
+	if not simulator.record.siege.is_empty():
+		_siege = SiegeView.new()
+		_siege.clip_contents = true
+		_siege.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_siege.setup(simulator, _player_side)
+		holder.add_child(_siege)
+		_field.visible = false
+		_view = _siege
+	_overlay = Control.new()
+	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(_overlay)
 	row.add_child(holder)
 	_cut_in = SkillCutIn.new()
 	_cut_in.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_view.add_child(_cut_in)
+	_overlay.add_child(_cut_in)
 	_stratagem_cut_in = StratagemCutIn.new()
 	_stratagem_cut_in.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_view.add_child(_stratagem_cut_in)
+	_overlay.add_child(_stratagem_cut_in)
 	row.add_child(_info_column(_info_panels[1]))
 	_stratagem_label = Label.new()
 	_stratagem_label.add_theme_font_size_override("font_size", 24)
@@ -321,7 +417,7 @@ func _build_middle(simulator: BattleSimulator) -> Control:
 	_stratagem_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stratagem_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_stratagem_label.offset_top = 12
-	_view.add_child(_stratagem_label)
+	_overlay.add_child(_stratagem_label)
 	return row
 
 
@@ -351,7 +447,7 @@ func _show_decision(situation: StringName) -> void:
 	var record := _playback.simulator.record
 	_decision = DecisionPanel.new()
 	_decision.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_view.add_child(_decision)
+	_overlay.add_child(_decision)
 	_decision.setup(situation, record.sides[_player_side], record.sides[1 - _player_side])
 	_decision.answered.connect(func(choice: int) -> void:
 		if choice >= 0:
@@ -388,7 +484,7 @@ func _add_decree(title: String, word: String, seal: StringName, hold: float) -> 
 	_stratagem_cut_in.clear()
 	_decree = DecreeScroll.new()
 	_decree.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_view.add_child(_decree)
+	_overlay.add_child(_decree)
 	_decree.setup(title, word, seal, hold)
 
 
@@ -534,7 +630,9 @@ func _order_skill() -> void:
 ## Cooldown and availability of the order buttons.
 func _refresh_orders() -> void:
 	var simulator := _playback.simulator
-	var locked := _formation != null or _playback.is_finished()
+	var locked := _intro > 0.0 or _formation != null or _playback.is_finished()
+	for button: Button in _order_buttons + [_flank_button]:
+		button.visible = not _at_the_wall()
 	var wait := simulator.swap_wait(_player_side)
 	for i in _order_buttons.size():
 		var button := _order_buttons[i]
@@ -545,7 +643,7 @@ func _refresh_orders() -> void:
 	_flank_button.text = Touch.keys("Đánh vòng (E)") if riders == 0 else Touch.keys("Đánh vòng ×%d (E)" % riders)
 	var skill := simulator.skill_of(_player_side)
 	var side := simulator.record.sides[_player_side]
-	_skill_button.visible = skill != &""
+	_skill_button.visible = skill != &"" and not _at_the_wall()
 	_skill_button.disabled = locked or not simulator.can_use_skill(_player_side)
 	_skill_button.text = Touch.keys("%s (R)" % GeneralSkill.skill_name(skill))
 	if side.skill_uses > 1 and side.skill_count > 0 and not side.skill_used:
@@ -555,6 +653,8 @@ func _refresh_orders() -> void:
 
 
 func _on_skip() -> void:
+	if _intro > 0.0:
+		_end_intro()
 	_end_formation()
 	_close_decision()
 	# The AI commands the player's side for the rest of the battle, but not its general's skill (M20d).
@@ -563,6 +663,8 @@ func _on_skip() -> void:
 	_playback.skip()
 	_cut_in.clear()
 	_stratagem_cut_in.clear()
+	if _at_the_wall() and (_playback.simulator as SiegeSimulator).stage == SiegeSimulator.Stage.CITY:
+		_enter_field()
 	_view.snap_to_end()
 
 

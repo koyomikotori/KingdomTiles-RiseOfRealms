@@ -29,10 +29,18 @@ func is_finished() -> bool:
 func advance(real_delta: float) -> Array[Dictionary]:
 	if not paused and not simulator.finished:
 		_pending += real_delta * pace()
+		var walls := _at_the_wall()
 		while _pending >= BattleSimulator.TICK - 0.000001 and not simulator.finished:
 			simulator.step()
 			_pending -= BattleSimulator.TICK
+			if walls and not _at_the_wall():  # into the city: the screen changes first (M31b)
+				_pending = 0.0
+				break
 	return _take_new_events()
+
+
+func _at_the_wall() -> bool:
+	return simulator is SiegeSimulator and (simulator as SiegeSimulator).stage == SiegeSimulator.Stage.WALL
 
 
 ## Battle seconds per real second now.

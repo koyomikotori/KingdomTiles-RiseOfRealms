@@ -178,8 +178,7 @@ func test_marching_and_sieges() -> void:
 	var food := state.stockpile.get_amount(&"food")
 	var simulator := state.start_siege([force], target)
 	check(simulator != null, "The siege starts")
-	var walls := simulator.record.sides[BattleRecord.DEFENDER].units[0]
-	check(walls.defense_mult > 1.0, "Defenders behind walls")
+	check(simulator is SiegeSimulator, "Thirty soldiers stay behind their wall")
 	var result := state.finish_siege([force], target, _run(simulator))
 	check(result.won, "Thirty soldiers fall to twenty royal squads")
 	check_eq(town.owner, Realm.PLAYER, "The town is ours")

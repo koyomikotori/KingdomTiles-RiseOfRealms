@@ -302,7 +302,8 @@ Mỗi mốc bàn kỹ trước khi làm.
 
 | Milestone | Nội dung | Ghi chú |
 |---|---|---|
-| M31a | Thành riêng cho từng nước trên bản đồ Thiên hạ; tranh lâu đài ở thẻ Thông tin của thành chính | đã làm, chơi thử ổn |
-| M31b | Công thành: cổng và tường có máu; phá cổng, leo thang hoặc vây thành; ta giữ thành theo cùng luật | |
+| M31a | Thành riêng cho từng nước trên bản đồ Thiên hạ; tranh lâu đài ở thẻ Thông tin của thành chính | đã merge (PR #122) |
+| M31b-1 | Ta công thành hai ải (tường thành, trong thành), địch tự chọn cố thủ hay mở cổng, cấp thành trì | đã làm, chờ chơi thử |
+| M31b-2 | Ta giữ thành theo cùng luật: xếp quân trên tường, mở cổng ra đánh, nâng cấp thành trì | |
 | M31c | Tình nghĩa giữa các tướng: kết nghĩa, kình địch | |
 | M31d | Đo lại thời gian lên ngôi, đóng gói v0.4 | |

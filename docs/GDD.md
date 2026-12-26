@@ -2583,10 +2583,29 @@ Thay cảnh hai tướng lướt qua lướt lại mà vẫn mất máu. Dùng c
 
 Bốn mốc: M31a hình thành của các nước, M31b công thành, M31c tình nghĩa giữa các tướng, M31d cân bằng và đóng gói v0.4. Mỗi mốc chốt chi tiết trước khi làm.
 
-### 58a. Thành riêng cho từng nước (M31a) — đã làm, chơi thử ổn
+### 58a. Thành riêng cho từng nước (M31a) — đã merge (PR #122)
 Chỉ đổi hình, không đổi luật chơi và file lưu.
 - Mỗi nước có kiểu thành riêng, gồm một hình trấn thường và một hình kinh đô lớn hơn: Xích Viêm tường gạch đỏ có chảo lửa; Bắc Mạc rào gỗ và lều; Thương Lan thành trên nước với tháp canh; Hoàng Thổ thành đất có pháo; Tử Vân chùa tháp trên núi; Thanh Khâu thành đá rêu tựa vách núi; Hắc Phong pháo đài đá đen; Bạch Ngọc tường trắng mái ngọc viền vàng.
 - Thành đổi chủ vẫn giữ kiểu của nước đã xây, chỉ đổi màu cờ (kể cả khi Man tộc hay quân nổi loạn chiếm).
 - Kinh đô của ta hiện đúng thành chính theo cấp, mái và cờ theo màu vương quốc. Trấn quê nhà và bản đồ gia tộc giữ thành cũ.
 - Thẻ Thông tin của thành chính có tranh lâu đài theo 6 cấp và 4 mùa; phố xá đông dần theo cấp.
 - Phông nền trận công thành theo từng nước làm ở M31b, khi đã chốt vị trí cổng và tường.
+
+### 58b. Công thành hai ải (M31b)
+Chỉ có ở Thiên hạ, không có vây thành. Trận của các gia tộc, dẹp loạn, đánh chặn giữ nguyên; các nước đánh nhau vẫn tính nhanh. Chia hai phần: **M31b-1** ta công thành (đã làm), **M31b-2** ta giữ thành: bảng xếp quân trên tường, chọn mở cổng ra đánh, nâng cấp thành trì.
+
+**Địch chọn khi ta tới**, theo tỉ lệ quân ta : địch: từ 7:3 luôn cố thủ; 6:4–7:3 cố thủ 70%; 5:5–6:4 cố thủ 50%; địch đông hơn 25%. Mở cổng nghênh chiến = trận dã chiến thường, địch không được cộng gì từ tường. Người chơi chỉ thấy cảnh cổng mở hoặc đóng, không thấy tỉ lệ.
+
+**Cấp thành trì 1–6** thay cho phần trăm phòng thủ của tường: cổng trụ 12/16/20/25/30/36 giây trước đạo quân ngang sức, tường chứa 3/4/5/6/7/8 đội. Trấn địch cấp 1–3 theo khoảng cách, kinh đô +2; trấn bị chiếm giữ nguyên cấp.
+
+**Ải 1, tường thành** (tối đa 120 giây):
+- Hàng Tiền đẩy cổng. Hàng Trung leo thang (6 giây) rồi đánh đội giữ tường. Hàng Hậu bắn lên, sát thương giảm 25%; khi địch không còn đội bắn nào trên tường thì ngừng. Kỵ binh và tướng chờ ngoài. Hết người phá cổng và leo thang thì quân phía sau lên thay.
+- Pháo của ta bắn đúng một lượt mở đầu, trúng cả cổng lẫn quân trên tường; vào thành thì đã nạp lại đạn, bắn như trận thường.
+- Lính trên thành nạp đạn, lắp tên nhanh hơn 25%, sát thương mỗi loạt như thường, riêng quân đang trên thang chịu thêm 25%. Quân leo thang hút phần lớn tên, nên hàng phá cổng và hàng Hậu đỡ bị bắn.
+- Đội giữ tường mất nửa quân hoặc nửa nhuệ khí thì rút, đội ta chiếm chỗ rồi đánh sang chỗ bên cạnh. Quân leo thang đánh tới khi cạn nhuệ khí hoặc hết quân.
+- Qua ải khi cổng vỡ hoặc chiếm hết tường; hết giờ hoặc không còn ai đánh được là thua.
+- Trên tường chỉ vẽ 2 lính mỗi đội địch, 1–2 lính mỗi đội ta; cờ trên từng chỗ cho biết đang thuộc bên nào. Thang dựng một lần, đứng yên tới hết ải.
+
+**Ải 2, trong thành**: hò reo, tràn vào khoảng 3 giây rồi chuyển cảnh. Đánh như trận thường trên phố của nước đó. Thương vong giữ nguyên, nhuệ khí đã mất hồi một nửa, kỵ binh lên hàng Tiền, không xếp lại quân. Kỹ năng tướng, mưu kế và lệnh đổi hàng chỉ dùng ở ải 2.
+
+Đo với quân ta đông gấp 1,5: tỉ lệ thắng và thương vong gần bằng luật cũ (quân hỗn hợp mất khoảng 45–53%, có 20% pháo khoảng 17%, luật cũ 26%).

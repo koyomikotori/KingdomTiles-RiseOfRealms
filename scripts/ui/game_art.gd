@@ -113,6 +113,18 @@ static func nation_castle(nation: StringName, capital: bool, layer: String = "")
 	return world(StringName("castle_%s_%s%s" % [nation, "capital" if capital else "town", layer]))
 
 
+## A piece of the siege pictures (M31b): &"wall", &"gate", &"door", &"city", &"floor" of whoever built the
+## town (a nation id, anything else = the kingdom's own style).
+static func siege(style: StringName, piece: StringName) -> Texture2D:
+	var path := "res://assets/siege/%s_%s.png"
+	return _load(path % [style if ResourceLoader.exists(path % [style, piece]) else &"home", piece])
+
+
+## &"ladder", &"ram".
+static func siege_tool(piece: StringName) -> Texture2D:
+	return _load("res://assets/siege/%s.png" % piece)
+
+
 static func building(building_id: StringName) -> Texture2D:
 	return _load(BUILDING_DIR + String(building_id) + ".png")
 
