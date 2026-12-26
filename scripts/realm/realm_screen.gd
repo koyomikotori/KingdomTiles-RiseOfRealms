@@ -341,8 +341,7 @@ func _fill_town(town: Realm.Town) -> void:
 	if crisis != null and (town.owner == crisis.nation or (realm.vassal_of(town) != null and realm.vassal_of(town).id == crisis.nation)):
 		_panel.add_child(_line("%s đang tranh ngôi, còn %d lượt" % [realm.nations[crisis.nation].name, crisis.turns_left], 14, UiPalette.WARNING))
 	if town.owner != Realm.PLAYER:
-		_panel.add_child(_line("Quân thủ %d/%d lính · tường thành +%d%% phòng thủ" % [town.garrison, town.max_garrison,
-				roundi((Realm.CAPITAL_WALL_DEFENSE if town.is_capital() else Realm.WALL_DEFENSE) * 100)], 14))
+		_panel.add_child(_line("Quân thủ %d/%d lính · thành trì cấp %d" % [town.garrison, town.max_garrison, town.fort], 14))
 		_fill_armies(town, null)
 		if not Realm.is_outsider(town.owner):
 			_panel.add_child(_line("Ngân khố %s: %d/%d (lập đạo quân mới tốn %d)" % [realm.nations[town.owner].name,
@@ -771,7 +770,7 @@ func _fill_target(town: Realm.Town) -> void:
 		var compare := ForceCompare.new()
 		_panel.add_child(compare)
 		compare.setup(total, _state.player_color, realm.town_soldiers(town), realm.owner_color(town, _state.player_color),
-				Realm.CAPITAL_WALL_DEFENSE if town.is_capital() else Realm.WALL_DEFENSE, "tường thành")
+				SiegeSimulator.worth(town.fort), "thành trì cấp %d" % town.fort)
 		if check == Realm.Result.OK:
 			_panel.add_child(_button("Ra lệnh công thành", _give_order.bind([force], town.id)))
 			if not mates.is_empty():

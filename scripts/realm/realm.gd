@@ -81,6 +81,10 @@ const CAPITAL_WALL_MORALE := 4.0
 ## and losing it loses the game.
 const HOME_WALL_DEFENSE := 0.5
 const HOME_WALL_MORALE := 6.0
+## M31b: capitals start with this many fortress levels more, and the chance that the defenders of a town
+## stay behind their wall by our share of all the soldiers.
+const CAPITAL_FORT := 2
+const HOLD_CHANCES: Array = [[0.7, 1.1], [0.6, 0.7], [0.5, 0.5], [0.0, 0.25]]
 ## The share of a squad's full size an army regains a turn on a town of ours: the kingdom's own
 ## replenishment × TOWN_REPLENISH_SHARE up to TOWN_REPLENISH_CAP, on a capital (ours or taken) the
 ## whole of it up to CAPITAL_REPLENISH_CAP. TOWN_REPLENISH per captured town is added to the
@@ -175,6 +179,8 @@ class Town:
 	var garrison := 0
 	var max_garrison := 0
 	var captured_turn := -100
+	## The fortress level (M31b, SiegeSimulator); our own capital's is the main castle's (fort_level).
+	var fort := 1
 
 	func is_capital() -> bool:
 		return RealmMap.is_capital(id)
@@ -374,6 +380,7 @@ func start(state: KingdomState) -> void:
 			town.name = town_name(nation.id, id)
 			town.max_garrison = garrison_for(id, state.wars.enemy_scale)
 			town.garrison = town.max_garrison
+		town.fort = fort_for(id)
 		towns.append(town)
 	for nation in RealmWar.live_nations(self):
 		for i in RealmWar.start_armies(state.difficulty):
@@ -403,6 +410,16 @@ static func _home_names(state: KingdomState) -> Array[String]:
 static func town_name(nation_id: StringName, town: int) -> String:
 	var data := RealmMap.nation_data(nation_id)
 	return data.capital if RealmMap.is_capital(town) else data.towns[_ring_index(town)]
+
+
+## A town's fortress at the start: stronger the farther from home, capitals CAPITAL_FORT more.
+static func fort_for(town: int) -> int:
+	return clampi(RealmMap.region_distance(RealmMap.region_of(town)), 1, 3) + (CAPITAL_FORT if RealmMap.is_capital(town) else 0)
+
+
+## The fortress level our attackers or the enemy's meet at `town` now.
+func fort_level(town: Town, castle_level: int) -> int:
+	return castle_level if town.id == HOME_CAPITAL and town.owner == PLAYER else town.fort
 
 
 static func garrison_for(town: int, scale: float) -> int:
@@ -903,8 +920,23 @@ func create_siege(state: KingdomState, group: Array, town_id: int) -> BattleSimu
 	var guard := RealmWar.leader_of(armies_at(town.id))
 	if guard != null:
 		state.generals.lead_officer(defenders, guard.general, true)
-	man_walls(defenders, town)
-	return state.place_battle(BattleSimulator.new(attackers, defenders, rng.randi()), town_terrain(town.id))
+	var level := fort_level(town, state.castle_level)
+	var holds := holds_wall(attackers.start_total(), defenders.start_total(), rng.randf())
+	var simulator: BattleSimulator = SiegeSimulator.new(attackers, defenders, rng.randi(), level) if holds \
+			else BattleSimulator.new(attackers, defenders, rng.randi())
+	simulator.record.siege = {"style": town.nation, "capital": town.is_capital(), "level": level, "sally": not holds,
+			"color": nations[town.owner].color}
+	return state.place_battle(simulator, BattleField.Terrain.PLAIN if holds else town_terrain(town.id))
+
+
+## Whether a town's defenders stay behind their wall (GDD §58b) or come out: the more we are, the more
+## they stay. `roll` 0 … 1.
+static func holds_wall(ours: int, theirs: int, roll: float) -> bool:
+	var share := float(ours) / maxi(1, ours + theirs)
+	for step in HOLD_CHANCES:
+		if share >= step[0]:
+			return roll < step[1]
+	return false
 
 
 ## The army as a battle side, led by its general.
@@ -2136,7 +2168,7 @@ func to_save(state: KingdomState) -> Dictionary:
 	var town_saves: Array = []
 	for town in towns:
 		town_saves.append({"name": town.name, "nation": String(town.nation), "owner": String(town.owner),
-				"garrison": town.garrison, "max": town.max_garrison, "captured_turn": town.captured_turn})
+				"garrison": town.garrison, "max": town.max_garrison, "captured_turn": town.captured_turn, "fort": town.fort})
 	var nation_saves := {}
 	for nation in nations.values():
 		var entry := {"region": nation.region, "destroyed": nation.destroyed}
@@ -2241,6 +2273,7 @@ func load_save(data: Dictionary, state: KingdomState) -> void:
 		town.garrison = int(entry.garrison)
 		town.max_garrison = int(entry.max)
 		town.captured_turn = int(entry.captured_turn)
+		town.fort = int(entry.get("fort", fort_for(i)))
 		# Governors were removed in M18g: one saved before comes home.
 		var governor := _officer_from(state, entry.get("governor", {}))
 		if governor != null:

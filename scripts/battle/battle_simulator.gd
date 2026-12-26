@@ -821,8 +821,12 @@ func _fire_arrows(s: int) -> void:
 
 ## Arrows rain on every row; bullets hit the front row. Damage within a row is split by soldiers.
 func _ranged_attack(s: int, source: BattleSide.Unit, factor: float, spread_over_rows: bool) -> void:
+	_shoot_at(s, source, factor, _pick_targets(1 - s, spread_over_rows))
+
+
+## One volley of `source` at `targets` (unit index of the other side -> its share of the volley).
+func _shoot_at(s: int, source: BattleSide.Unit, factor: float, targets: Dictionary) -> void:
 	factor *= shooting_factor(s, source.data, source) * source.shot_mult
-	var targets := _pick_targets(1 - s, spread_over_rows)
 	for target_index in targets:
 		var target := _sides[1 - s].units[target_index]
 		var armor := target.data.armor * target.defense_mult * (1.0 - minf(0.9, source.data.armor_pierce + source.pierce_bonus))

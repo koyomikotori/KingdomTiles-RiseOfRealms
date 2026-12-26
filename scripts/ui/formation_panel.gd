@@ -34,9 +34,12 @@ const PREVIEW_ICON := 48
 ## Seconds a press must last to pick the icon up; moving DRAG_SLOP pixels picks it up sooner.
 const HOLD_TIME := 0.22
 const DRAG_SLOP := 10.0
+const SIEGE_HINT := "Tiền phá cổng, Trung leo thang chiếm tường, Hậu bắn lên thành; pháo bắn một lượt mở đầu. Kỵ binh chờ ngoài, vào thành trước."
 const PICKED_COLOR := Color(1.0, 0.85, 0.35)
 const SHOWN_COLOR := Color(0.55, 0.85, 1.0)
 
+## Before a town's wall (M31b) the rows have other work.
+var siege := false
 var _side: BattleSide
 ## Indexes in _side.units of the units the player may move (no commander's guard, no duelist).
 var _movable: Array[int] = []
@@ -148,7 +151,7 @@ func setup(side: BattleSide, space := MAX_SIZE) -> void:
 	title.add_theme_font_size_override("font_size", 22)
 	box.add_child(title)
 	var hint := Label.new()
-	hint.text = "Kéo biểu tượng sang hàng khác. Bấm đúp: chọn cả loại (Ctrl / Shift + bấm: chọn thêm). Chỉ hàng Tiền đánh cận chiến."
+	hint.text = SIEGE_HINT if siege else "Kéo biểu tượng sang hàng khác. Bấm đúp: chọn cả loại (Ctrl / Shift + bấm: chọn thêm). Chỉ hàng Tiền đánh cận chiến."
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 14)
 	box.add_child(hint)

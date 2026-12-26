@@ -31,6 +31,9 @@ var terrain: int = BattleField.Terrain.PLAIN
 var weather: int = BattleField.Weather.SUNNY
 var weather_before: int = BattleField.Weather.SUNNY
 var weather_since := 0.0
+## A siege of a town (GDD §58b, M31b), else {}: "style" (whose walls: a nation id), "capital", "level" (the
+## fortress), "sally" (the defenders came out to fight: no wall, a SiegeSimulator otherwise), "color".
+var siege := {}
 
 
 func _init(attacker: BattleSide, defender: BattleSide) -> void:
