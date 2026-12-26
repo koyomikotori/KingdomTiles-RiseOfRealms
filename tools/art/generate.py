@@ -27,6 +27,7 @@ import seal_art
 import duel_art
 import policy_art
 import tech_art
+import castle_art
 
 
 # --- Tiles (24×24, seamless, no outline) -------------------------------------------------------
@@ -1052,6 +1053,7 @@ def main() -> None:
     duel_art.draw_all()
     policy_art.draw_all()
     tech_art.draw_all()
+    castle_art.draw_all()
     print("Art written to", ASSETS)
 
 

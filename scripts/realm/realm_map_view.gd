@@ -2,8 +2,8 @@ class_name RealmMapView
 extends Control
 ## Draws the realm map (Phân Chia Thiên Hạ, GDD §33, M18f-a) on paper, fitted to the view: the land
 ## around each town tinted by its owner (territory, M18g: blobs that follow the towns, borders
-## darker), the roads, a fort per town flying its owner's
-## banner (capitals bigger, with a crown), enemy garrisons, and the kingdom's armies as flags.
+## darker), the roads, a castle per town in the style of the nation that built it (GDD §58a), flying its
+## owner's banner (capitals bigger, with a crown), enemy garrisons, and the kingdom's armies as flags.
 ## Armies with an order (GDD §34, M18g) fly a ringed flag and a dashed line that crawls and blinks
 ## toward where they go (green march, red siege, gold the way home, purple an interception).
 ## The nations' armies (M18f-b1) fly their nation's flags on the left of a town, an attack they
@@ -21,7 +21,11 @@ extends Control
 signal town_clicked(town: int)
 
 const ART_SCALE := 2.0
-const CAPITAL_SCALE := 2.6
+## The nations' castles and the kingdom's own (GDD §58a): the capitals' pictures are bigger, not scaled up.
+const CASTLE_SCALE := 1.7
+const HOME_CASTLE_SCALE := 2.1
+## Army flags stand this much farther out and higher at a capital, clear of its bigger castle.
+const CAPITAL_ROOM := Vector2(8, 14)
 const ROAD_COLOR := Color(0.47, 0.32, 0.18, 0.8)
 ## Territory: one cell per TERRITORY_CELL map units, tinted by the nearest town's owner up to
 ## TERRITORY_REACH away; border cells darker.
@@ -93,6 +97,7 @@ var _press_position := Vector2.ZERO
 var _time := 0.0
 
 var realm: Realm
+var castle_level := 1
 var player_color := KingdomState.PLAYER_COLOR
 var kingdom_name := ""
 var selected_town := -1
@@ -728,18 +733,33 @@ func _draw_town(town: Realm.Town) -> void:
 	var banner := _shown_color(town)
 	if town.id == selected_town:
 		draw_arc(center, 34.0, 0.0, TAU, 40, SELECTED_COLOR, 4.0)
-	var art_scale := CAPITAL_SCALE if town.is_capital() else ART_SCALE
-	var fort := GameArt.world(&"fort")
+	var look := _castle_look(town, banner)
+	var fort: Texture2D = look[0]
 	if fort != null:
+		var art_scale: float = look[2]
 		var draw_size := fort.get_size() * art_scale
 		# The wall's foot stays FORT_FOOT art pixels below the town (the art is taller than it was).
-		var rect := Rect2(center - Vector2(draw_size.x * 0.5, draw_size.y - WorldMapView.FORT_FOOT * art_scale), draw_size)
+		var rect := Rect2(center - Vector2(draw_size.x * 0.5, draw_size.y - WorldMapView.FORT_FOOT * ART_SCALE), draw_size)
 		draw_texture_rect(fort, rect, false)
-		var team := GameArt.world(&"fort_team")
+		var team: Texture2D = look[1]
 		if team != null:
 			draw_texture_rect(team, rect, false, banner)
 	else:
 		draw_circle(center, 18.0 if town.is_capital() else 13.0, banner)
+
+
+## [picture, banner layer or null, scale]: towns keep the look of the nation that built them whoever holds
+## them; the home region has plain forts around the player's own castle.
+func _castle_look(town: Realm.Town, banner: Color) -> Array:
+	var region := RealmMap.region_of(town.id)
+	if town.id == Realm.HOME_CAPITAL:
+		return [GameArt.castle(castle_level, banner), null, HOME_CASTLE_SCALE]
+	var builder := realm.nation_in(region)
+	if region != RealmMap.HOME_REGION and builder != null:
+		var castle := GameArt.nation_castle(builder.id, town.is_capital())
+		if castle != null:
+			return [castle, GameArt.nation_castle(builder.id, town.is_capital(), "_team"), CASTLE_SCALE]
+	return [GameArt.world(&"fort"), GameArt.world(&"fort_team"), ART_SCALE]
 
 
 func _draw_town_labels(town: Realm.Town) -> void:
@@ -798,6 +818,8 @@ func _draw_forces(town_id: int) -> void:
 	var rows := ceili(here.size() / float(FLAGS_PER_ROW))
 	# One row stands over the town's right shoulder; more go down its right side, clear of the next town.
 	var base := RealmMap.position(town_id) + (Vector2(20, -30) if rows == 1 else Vector2(26, 6 + rows * (ArmyFlag.POLE + 5)))
+	if RealmMap.is_capital(town_id) and rows == 1:
+		base += CAPITAL_ROOM * Vector2(1, -1)
 	var plate := Rect2(base + Vector2(-6, -ArmyFlag.POLE - 8), Vector2(mini(here.size(), FLAGS_PER_ROW) * FLAG_STEP + 8, ArmyFlag.POLE + 12))
 	plate = plate.grow_individual(0, (rows - 1) * (ArmyFlag.POLE + 5), 0, 0)
 	if _plate == null:
@@ -824,7 +846,7 @@ func _draw_forces(town_id: int) -> void:
 ## One flag per enemy army in the town, above it to the left, in its nation's color, pointing left.
 func _draw_armies(town_id: int) -> void:
 	var here := realm.armies_at(town_id).filter(func(army: NationArmy) -> bool: return not _is_marching(army))
-	var base := RealmMap.position(town_id) + Vector2(-18, -30)
+	var base := RealmMap.position(town_id) + Vector2(-18, -30) - (CAPITAL_ROOM if RealmMap.is_capital(town_id) else Vector2.ZERO)
 	for i in here.size():
 		_draw_pennant(base - Vector2(i * 14.0, 0.0), here[i])
 
