@@ -10,6 +10,7 @@ const UNIT_DIR := "res://assets/units/"
 const BATTLE_DIR := "res://assets/battle/"
 const EFFECT_DIR := "res://assets/effects/"
 const PORTRAIT_DIR := "res://assets/portraits/"
+const SEASON_FILES: Array[String] = ["spring", "summer", "autumn", "winter"]
 const WORLD_DIR := "res://assets/world/"
 const ITEM_DIR := "res://assets/items/"
 const MAP_DIR := "res://assets/map/"
@@ -100,6 +101,16 @@ static func key_frame() -> Texture2D:
 ## With `team` (alpha > 0), the roofs and banners are in that color (the kingdom's, M14h).
 static func castle(level: int, team := Color(0, 0, 0, 0)) -> Texture2D:
 	return team_tinted(_load(BUILDING_DIR + "castle_%d.png" % clampi(level, 1, 6)), team)
+
+
+## The painted castle of the "Thông tin" tab (GDD §58a), by level and season (Seasons.Season), in the kingdom's color.
+static func castle_scene(level: int, season: int, team := Color(0, 0, 0, 0)) -> Texture2D:
+	return team_tinted(_load("res://assets/castles/level_%d_%s.png" % [clampi(level, 1, 6), SEASON_FILES[season]]), team)
+
+
+## A nation's own castle on the realm map (GDD §58a): `layer` "" the walls, "_team" the banner in grays.
+static func nation_castle(nation: StringName, capital: bool, layer: String = "") -> Texture2D:
+	return world(StringName("castle_%s_%s%s" % [nation, "capital" if capital else "town", layer]))
 
 
 static func building(building_id: StringName) -> Texture2D:

@@ -27,6 +27,7 @@ const WIDTH_SHARE_BUILDING := 0.52
 ## The castle and the Học quán: room for the policies' and the techniques' pictures (M30a).
 const WIDTH_SHARE_PICTURES := 0.66
 const CANDIDATE_PORTRAIT_SCALE := 1
+const CASTLE_PICTURE_SCALE := 3.0
 
 enum Action { NONE, UPGRADE, MOVE, DEMOLISH, CUSTOM, CANCEL_UPGRADE }
 
@@ -91,6 +92,7 @@ func open(state: KingdomState, origin: Vector2i, start_tab: String = "") -> void
 	area.add_child(_tabs)
 	_info = _tab_label("Thông tin")
 	if _is_castle:
+		_info.get_parent().add_child(_castle_picture())
 		_info.get_parent().add_child(_ruler_row())
 		_info.get_parent().move_child(_info, -1)
 	_info_view = _view_under(_info)
@@ -161,6 +163,19 @@ func _open_construction(body: VBoxContainer, cell: CellData) -> void:
 		add_action("Hủy nâng cấp", _ask.bind(Action.CANCEL_UPGRADE), true)
 	else:
 		add_action("Phá hủy", _ask.bind(Action.DEMOLISH), true)
+
+
+## The castle as it stands, by level and season (GDD §58a), across the top of its info tab.
+func _castle_picture() -> Control:
+	var picture := TextureRect.new()
+	picture.texture = GameArt.castle_scene(_state.castle_level, _state.season(), _state.player_color)
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if picture.texture != null:
+		picture.custom_minimum_size = picture.texture.get_size() * CASTLE_PICTURE_SCALE
+	return picture
 
 
 ## The ruler at the top of the castle's info tab (M16h): portrait (as big as the Chiêu hiền

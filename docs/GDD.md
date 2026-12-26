@@ -2552,7 +2552,7 @@ Vẫn chia đất và đặt đất như trước; Thiên hạ chỉ bớt chuy�
 - **Quốc sách:** 9 thẻ cao bằng nhau, 9 cửa sổ cùng kích thước dù đã ban hành hay chưa.
 - **Sửa lỗi:** bấm bỏ qua cảnh đêm khi lượt đó chưa đặt mảnh nào thì sáng hôm sau trời vẫn tối.
 
-### 56i. Rà lại mọi bảng (M30i) — đã làm, chờ chơi thử
+### 56i. Rà lại mọi bảng (M30i) — đã merge (PR #121)
 - **Luật chung:** cửa sổ đã cao hoặc rộng tới đâu thì giữ nguyên tới đó cho đến khi đóng (đổi thẻ thì tính lại). Bảng sự kiện, thiên tai, tranh ngôi, hội đồng chư hầu không co lại sau khi chọn.
 - **Ván mới, Chúa công, Cài đặt:** xếp lại để vừa màn hình 720p, không phải cuộn mới thấy độ khó; đổi độ khó hay nhân vật thì nút không xê dịch.
 - **Chừa chỗ sẵn:** ô lưu trống, Phong vương, Cầu hòa, Hội võ, dòng thuế ở Dân chúng, hàng giao việc cho tướng nghỉ ở Giao quân.
@@ -2578,3 +2578,15 @@ Thay cảnh hai tướng lướt qua lướt lại mà vẫn mất máu. Dùng c
 - Nút Bỏ qua cho kết quả ngay. Một trận dài khoảng 40–55 giây.
 - Tỉ lệ thắng (đo bằng mô phỏng): 3★ gặp 3★ 50%, 5★ gặp 3★ 59%, 3★ gặp 5★ 41%. Không hiện cho người chơi.
 - Trong thảo phạt và hầm ngục, trận đấu diễn ra ngay khi nhận lời, trước khi vào ải, cùng địa hình với ải.
+
+## 58. Đợt 15: Công thành (M31a–d), bản 0.4
+
+Bốn mốc: M31a hình thành của các nước, M31b công thành, M31c tình nghĩa giữa các tướng, M31d cân bằng và đóng gói v0.4. Mỗi mốc chốt chi tiết trước khi làm.
+
+### 58a. Thành riêng cho từng nước (M31a) — đã làm, chơi thử ổn
+Chỉ đổi hình, không đổi luật chơi và file lưu.
+- Mỗi nước có kiểu thành riêng, gồm một hình trấn thường và một hình kinh đô lớn hơn: Xích Viêm tường gạch đỏ có chảo lửa; Bắc Mạc rào gỗ và lều; Thương Lan thành trên nước với tháp canh; Hoàng Thổ thành đất có pháo; Tử Vân chùa tháp trên núi; Thanh Khâu thành đá rêu tựa vách núi; Hắc Phong pháo đài đá đen; Bạch Ngọc tường trắng mái ngọc viền vàng.
+- Thành đổi chủ vẫn giữ kiểu của nước đã xây, chỉ đổi màu cờ (kể cả khi Man tộc hay quân nổi loạn chiếm).
+- Kinh đô của ta hiện đúng thành chính theo cấp, mái và cờ theo màu vương quốc. Trấn quê nhà và bản đồ gia tộc giữ thành cũ.
+- Thẻ Thông tin của thành chính có tranh lâu đài theo 6 cấp và 4 mùa; phố xá đông dần theo cấp.
+- Phông nền trận công thành theo từng nước làm ở M31b, khi đã chốt vị trí cổng và tường.

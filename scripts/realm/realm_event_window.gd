@@ -96,6 +96,7 @@ func _add_map(body: Control, town: int, zoom: float) -> void:
 	map.custom_minimum_size = MAP_SIZE
 	map.realm = _state.realm
 	map.player_color = _state.player_color
+	map.castle_level = _state.castle_level
 	map.kingdom_name = _state.kingdom_name
 	map.turn = _state.turn
 	map.zoom = zoom

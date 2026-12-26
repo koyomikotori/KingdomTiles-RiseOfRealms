@@ -65,6 +65,7 @@ func open(state: KingdomState, since: RealmSnapshot = null) -> void:
 	_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_map.realm = state.realm
 	_map.player_color = state.player_color
+	_map.castle_level = state.castle_level
 	_map.kingdom_name = state.kingdom_name
 	_map.town_clicked.connect(_on_town_clicked)
 	row.add_child(_map)

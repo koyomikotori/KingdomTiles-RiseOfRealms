@@ -295,5 +295,14 @@ Từ kết quả bot chơi nhiều ván. Chi tiết ở GDD §55.
 | M30f | Giao diện và đồ họa: khung hướng dẫn, chữ bị cắt, núi trên hai bản đồ, ô sao dịu lại, đạo quân di chuyển | đã merge (PR #118) |
 | M30g | Đóng gói Windows v0.3 | đã merge (PR #119) |
 | M30h | Bố cục đứng yên (thanh trên, thẻ chọn người, sự kiện, quốc sách), sửa trời tối sau đêm | đã merge (PR #120) |
-| M30i | Rà lại mọi bảng: khung không co giãn sau khi bấm, Ván mới / Chúa công / Cài đặt vừa màn hình | đã làm, chờ chơi thử |
-| Sau v0.3 | Thành riêng cho từng nước trên bản đồ Thiên hạ; tranh lâu đài ở thẻ Thông tin của thành chính | |
+| M30i | Rà lại mọi bảng: khung không co giãn sau khi bấm, Ván mới / Chúa công / Cài đặt vừa màn hình | đã merge (PR #121) |
+
+## Đợt 15 (26/12/2026): Công thành, bản 0.4
+Mỗi mốc bàn kỹ trước khi làm.
+
+| Milestone | Nội dung | Ghi chú |
+|---|---|---|
+| M31a | Thành riêng cho từng nước trên bản đồ Thiên hạ; tranh lâu đài ở thẻ Thông tin của thành chính | đã làm, chơi thử ổn |
+| M31b | Công thành: cổng và tường có máu; phá cổng, leo thang hoặc vây thành; ta giữ thành theo cùng luật | |
+| M31c | Tình nghĩa giữa các tướng: kết nghĩa, kình địch | |
+| M31d | Đo lại thời gian lên ngôi, đóng gói v0.4 | |
